@@ -76,6 +76,12 @@ struct ArchiveLayout: Codable, Equatable, Sendable {
     var filenameLength = 230
     var naming = OutputNaming()
 
+    /// The same folder and filename templates, saved under a different archive folder.
+    func moved(to root: URL) -> ArchiveLayout {
+        ArchiveLayout(root: root, template: template, filenameStyle: filenameStyle,
+                      filenameLength: filenameLength, naming: naming)
+    }
+
     var isValid: Bool {
         let components = template.split(separator: "/", omittingEmptySubsequences: false)
         return !components.isEmpty && components.count <= 12

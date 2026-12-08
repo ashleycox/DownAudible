@@ -79,6 +79,22 @@ final class WorkspaceModel {
     var bookFilesRequest: BookFilesRequest?
     var notice: Notice?
 
+    /// Unfinished jobs whose batch saves to a different folder from the current download folder.
+    struct RetryDestinationRequest: Identifiable {
+        let id = UUID()
+        let ids: [UUID]
+        let restartIncomplete: Bool
+        let historyID: UUID?
+        let batchFolder: URL
+        let currentFolder: URL
+    }
+
+    enum RetryDestination: Sendable {
+        case ask, batchFolder, currentFolder
+    }
+
+    var retryDestinationRequest: RetryDestinationRequest?
+
     var outputDirectory: URL {
         didSet {
             defaults.set(outputDirectory.path, forKey: "OutputDirectory")
@@ -1528,7 +1544,8 @@ final class WorkspaceModel {
 
     func retryBatch() { retryTransfers(displayedTransfers.map(\.id), historyID: transferHistorySelection) }
 
-    func retryTransfers(_ ids: [UUID], restartIncomplete: Bool = false, historyID: UUID? = nil) {
+    func retryTransfers(_ ids: [UUID], restartIncomplete: Bool = false, historyID: UUID? = nil,
+                        destination: RetryDestination = .ask) {
         guard canRetryBatch(historyID) else { return }
         let historicalBatch = transferHistory.first { $0.id == historyID }
         guard var batch = historicalBatch?.batch ?? lastBatch else { return }
@@ -1542,6 +1559,21 @@ final class WorkspaceModel {
         guard batch.layout.isValid else {
             show("Check the folder and filename templates", error: ArchiveError.invalidTemplate)
             return
+        }
+        let currentFolder = outputDirectory
+        if !Self.sameFolder(batch.layout.root, currentFolder) {
+            switch destination {
+            case .ask:
+                retryDestinationRequest = RetryDestinationRequest(
+                    ids: Array(ids), restartIncomplete: restartIncomplete, historyID: historyID,
+                    batchFolder: batch.layout.root, currentFolder: currentFolder
+                )
+                return
+            case .currentFolder:
+                batch.layout = batch.layout.moved(to: currentFolder)
+            case .batchFolder:
+                break
+            }
         }
         for index in selected {
             if case .library(let book, _) = batch.work[index], activeAccountID == batch.account?.id {
@@ -1562,6 +1594,13 @@ final class WorkspaceModel {
             transfers = historicalBatch.transfers
         }
         run(batch, indices: selected, restartIncomplete: restartIncomplete)
+    }
+
+    private static func sameFolder(_ first: URL, _ second: URL) -> Bool {
+        func key(_ url: URL) -> String {
+            (url.resolvingSymlinksInPath().path(percentEncoded: false) as NSString).standardizingPath
+        }
+        return key(first) == key(second)
     }
 
     func clearCompletedTransfers() {

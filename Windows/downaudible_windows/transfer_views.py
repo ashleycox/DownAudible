@@ -1,5 +1,6 @@
 """Download options and the Downloads workspace."""
 
+import os
 from copy import deepcopy
 from datetime import datetime
 from functools import partial
@@ -573,6 +574,22 @@ class TransfersPanel(WorkspacePanel):
         self.retry_batch(batch["id"], identifiers, restart=restart)
 
     def retry_batch(self, batch_id, identifiers, **options):
+        current = self.frame.settings["archive_root"]
+        same = lambda folder: os.path.normcase(os.path.normpath(folder)) == os.path.normcase(os.path.normpath(current))
+        folders = self.frame.queue.retry_folders(batch_id, identifiers, restart=options.get("restart", False))
+        original = next((folder for folder in folders if not same(folder)), None)
+        if original:
+            message = (f"This batch started with \u201c{original}\u201d.\n"
+                       f"Your download folder is now \u201c{current}\u201d.\n\n"
+                       "Partial downloads in the original folder are only resumed if you keep it.")
+            with wx.MessageDialog(self, message, "Save these downloads to your current download folder?",
+                                  wx.YES_NO | wx.CANCEL | wx.YES_DEFAULT | wx.ICON_QUESTION) as dialog:
+                dialog.SetYesNoCancelLabels("Use Current Folder", "Use Original Folder", "Cancel")
+                answer = dialog.ShowModal()
+            if answer == wx.ID_CANCEL:
+                return
+            if answer == wx.ID_YES:
+                options["destination"] = current
         if self.frame.queue.retry(batch_id, identifiers, **options):
             self.active_batch = None
             self.refresh()

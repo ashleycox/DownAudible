@@ -4,6 +4,8 @@
 
 Choose **Downloads** from the sidebar or press **Ctrl+2**. Each row names the title, job type, status, progress and details. **Cancel Batch** stops pending work and asks running jobs to stop. **Retry Incomplete** queues unfinished jobs again. A warning can appear when a job saves audio but fails to save a companion file.
 
+When you retry or restart jobs from a batch that started with a different download folder, DownAudible asks where to save them. Choose **Use Current Folder** to save them to the download folder in Settings, or **Use Original Folder** to keep the folder the batch started with. Partial downloads in the original folder resume only when you keep it. Choose another folder in Settings first if the original folder is full or unavailable.
+
 ![Downloads with sample jobs in completed, failed, and interrupted states, plus the batch progress bar.](images/transfers.png)
 
 ## Work with selected jobs

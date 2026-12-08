@@ -252,6 +252,37 @@ class BatchQueueTests(TestCase):
             self.assertNotIn("activation_reference", queue.snapshot()["current"]["jobs"][0])
             self.assertEqual(credentials["edit"], "")
 
+    def test_retry_reports_and_moves_the_download_folder(self):
+        settings = dict(SETTINGS, archive_root="/Batch Archive")
+        jobs = [
+            failed_job("saved", "Download", book={"asin": "DEMO000001"}, options={}),
+            failed_job("chosen", "Download", book={"asin": "DEMO000002"}, options={"destination": "/Chosen Archive"}),
+            failed_job("conversion", "Conversion", source="Other.aax", destination="/Converted"),
+        ]
+        write_json(self.path, {"current": {"id": "batch", "date": DATE, "jobs": jobs, "settings": settings}, "history": []})
+        folders = {}
+
+        def run(job, settings, *args):
+            folders[job["id"]] = BatchQueue.download_folder(job, settings) if job["kind"] == "Download" else None
+            raise RuntimeError("Synthetic retry failure")
+
+        queue = self.create(run)
+        self.assertEqual(queue.retry_folders("batch"), ["/Batch Archive", "/Chosen Archive"])
+        self.assertEqual(queue.retry_folders("batch", {"chosen"}), ["/Chosen Archive"])
+        self.assertEqual(queue.retry_folders("missing"), [])
+
+        self.assertEqual(queue.retry("batch", destination="/Current Archive"), 3)
+        self.assertTrue(self.finished.wait(5))
+        self.assertEqual(folders, {"saved": "/Current Archive", "chosen": "/Current Archive", "conversion": None})
+        saved = read_json(self.path)["current"]["jobs"]
+        self.assertEqual(saved[2]["destination"], "/Converted")
+        self.assertNotIn("destination", saved[2].get("options", {}))
+
+        self.finished.clear()
+        self.assertEqual(queue.retry("batch", {"saved"}), 1)
+        self.assertTrue(self.finished.wait(5))
+        self.assertEqual(folders["saved"], "/Current Archive")
+
     def test_aax_retry_write_failure_discards_new_vault_entry(self):
         old_reference = "activation-previous"
         original_job = failed_job("aax", "Conversion", source="Book.aax", activation_reference=old_reference)
