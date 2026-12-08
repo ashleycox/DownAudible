@@ -544,7 +544,32 @@ class BatchQueue:
             self.closing = False
             self.changed()
 
-    def retry(self, batch_id, identifiers=None, *, restart=False, prepare_activation=None):
+    def _retry_jobs(self, batch, identifiers, restart):
+        return [
+            job for job in batch["jobs"]
+            if (identifiers is None or job["id"] in identifiers)
+            and job["status"] in RETRYABLE
+            and (not restart or (
+                job["kind"] == "Download" and (self.has_partial is None or self.has_partial(job, batch["settings"]))
+            ))
+        ]
+
+    @staticmethod
+    def download_folder(job, settings):
+        return job.get("options", {}).get("destination") or settings["archive_root"]
+
+    def retry_folders(self, batch_id, identifiers=None, *, restart=False):
+        """The archive folders the retried download jobs were set to save to."""
+        with self.lock:
+            batch = next((batch for batch in [self.state["current"], *self.state["history"]]
+                          if batch and batch["id"] == batch_id), None)
+            if batch is None:
+                return []
+            folders = (self.download_folder(job, batch["settings"])
+                       for job in self._retry_jobs(batch, identifiers, restart) if job["kind"] == "Download")
+            return list(dict.fromkeys(folder for folder in folders if folder))
+
+    def retry(self, batch_id, identifiers=None, *, restart=False, prepare_activation=None, destination=None):
         with self.lock:
             if self.closing:
                 raise RuntimeError("DownAudible is closing.")
@@ -555,14 +580,7 @@ class BatchQueue:
                           if batch and batch["id"] == batch_id), None)
             if batch is None:
                 return 0
-            jobs = [
-                job for job in batch["jobs"]
-                if (identifiers is None or job["id"] in identifiers)
-                and job["status"] in RETRYABLE
-                and (not restart or (
-                    job["kind"] == "Download" and (self.has_partial is None or self.has_partial(job, batch["settings"]))
-                ))
-            ]
+            jobs = self._retry_jobs(batch, identifiers, restart)
             if not jobs:
                 return 0
             activation_jobs = [job for job in jobs if accepts_activation_bytes(job)] if prepare_activation else []
@@ -574,6 +592,8 @@ class BatchQueue:
                         self.state["history"].insert(0, current)
                     self.state["current"] = batch
                 for job in jobs:
+                    if destination and job["kind"] == "Download":
+                        job.setdefault("options", {})["destination"] = str(destination)
                     self._clear_pacing(job)
                     job.pop("refusal_attempts", None)
                     job.update(status="Waiting", detail=job["detail"] if "refusal_until" in job else "", progress=None)

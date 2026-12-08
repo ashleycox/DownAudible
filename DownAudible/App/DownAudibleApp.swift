@@ -388,6 +388,32 @@ struct WorkspaceView: View {
         .alert(item: workspaceNotice) { notice in
             Alert(title: Text(notice.title), message: Text(notice.message))
         }
+        .confirmationDialog(
+            "Save these downloads to your current download folder?",
+            isPresented: Binding { model.retryDestinationRequest != nil } set: {
+                if !$0 { model.retryDestinationRequest = nil }
+            },
+            titleVisibility: .visible,
+            presenting: model.retryDestinationRequest
+        ) { request in
+            Button("Use Current Folder") {
+                model.retryTransfers(request.ids, restartIncomplete: request.restartIncomplete,
+                                     historyID: request.historyID, destination: .currentFolder)
+            }
+            .keyboardShortcut(.defaultAction)
+            .appHelp("Save the retried jobs to the download folder set in Settings.")
+            Button("Use Original Folder") {
+                model.retryTransfers(request.ids, restartIncomplete: request.restartIncomplete,
+                                     historyID: request.historyID, destination: .batchFolder)
+            }
+            .appHelp("Save the retried jobs to the folder chosen when the batch started.")
+        } message: { request in
+            Text("""
+            This batch started with “\(request.batchFolder.path(percentEncoded: false))”. \
+            Your download folder is now “\(request.currentFolder.path(percentEncoded: false))”. \
+            Partial downloads in the original folder are only resumed if you keep it.
+            """)
+        }
     }
 
     private var remainingJobs: Int {

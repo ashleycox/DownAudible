@@ -4,6 +4,8 @@
 
 Choose the archive destination under **Settings > Files**. The Library uses saved audio from that destination when it shows which books are downloaded. To link files from another archive, open **Library Actions > Match Existing Folder…** and choose the folder. You can also select a single book and choose **Match to Audio Files…** from its context menu. When you match the parts of one book, keep all its parts available.
 
+**Library folder** shows the folder Library matches against to find audiobooks you already have, and whether it is the same as **Save to**. If they differ, books already in the **Save to** folder show as not downloaded. Click **Use Save To Folder** to scan that folder once and mark the books it holds as matched, so they aren’t downloaded again. When the folders are the same, click **Rescan Folder** after adding, changing, or removing books in the folder.
+
 DownAudible uses available book identifiers, titles, authors and audio duration to match a folder. You can match a file manually if its tags are missing or if there are multiple candidates.
 
 ![Files settings with the archive destination, folder template, and filename rules.](images/settings-files.png)

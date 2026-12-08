@@ -1018,6 +1018,15 @@ class MainFrame(wx.Frame):
             if dialog.ShowModal() != wx.ID_OK:
                 return
             directory = Path(dialog.GetPath())
+        self.match_folder(directory)
+
+    def match_folder(self, directory):
+        """Match the active account's books against the audio saved in a folder."""
+        account = self.library.active_account_id
+        if not account or self.library.all_accounts:
+            self.set_status("Choose the book’s account in Library before matching audio.")
+            return
+        directory = Path(directory)
         if directory != self.matched_folder():
             self._invalidate_match_scan()
             self.settings.setdefault("automatic_matches", {}).pop(account, None)

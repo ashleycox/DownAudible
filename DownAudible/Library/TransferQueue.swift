@@ -75,7 +75,7 @@ struct TransferBatch: Codable, Sendable {
     var work: [TransferWork]
     let account: SavedAudibleAccount?
     let apiOptions: AudibleAPIOptions
-    let layout: ArchiveLayout
+    var layout: ArchiveLayout
     let options: DownloadOptions
     let conversion: ConversionPreferences
     let appleBooks: AppleBooksDestination

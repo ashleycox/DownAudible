@@ -304,6 +304,59 @@ private struct DownloadPreferencesView: View {
     }
 }
 
+private struct DownloadFolderMatching: View {
+    let model: WorkspaceModel
+
+    var body: some View {
+        let folder = model.localMatches.directory
+        let matched = model.matchesDownloadFolder
+        LabeledContent("Library folder") {
+            Label {
+                Text(folder?.path(percentEncoded: false) ?? "None")
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .foregroundStyle(folder == nil ? .secondary : .primary)
+            } icon: {
+                Image(systemName: "books.vertical")
+                    .foregroundStyle(.secondary)
+            }
+            .appHelp(folder?.path(percentEncoded: false) ?? "Library isn’t matching a folder.")
+        }
+        LabeledContent {
+            HStack(spacing: 8) {
+                if model.isScanning { ProgressView().controlSize(.small) }
+                if matched {
+                    Button("Rescan Folder") { scan() }
+                        .disabled(!model.canMatchDownloadFolder)
+                        .appHelp("Read the folder again to find audiobooks added, changed, or removed since the last scan.")
+                } else {
+                    Button("Use Save To Folder") { scan() }
+                        .disabled(!model.canMatchDownloadFolder)
+                        .appHelp("Match Library to the Save to folder so books already saved there aren’t downloaded again.")
+                }
+            }
+        } label: {
+            if matched {
+                Label("Same as Save to", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+            } else {
+                Label(folder == nil ? "Not matching a folder" : "Different from Save to",
+                      systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+            }
+        }
+        if !matched {
+            Text("Books already in the Save to folder show as not downloaded until Library matches it.")
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    private func scan() {
+        let folder = model.outputDirectory
+        Task { await model.scanMatches(in: folder) }
+    }
+}
+
 private struct FilePreferencesView: View {
     @Bindable var model: WorkspaceModel
 
@@ -311,6 +364,7 @@ private struct FilePreferencesView: View {
         Form {
             Section("Destination") {
                 DestinationPicker(directory: $model.outputDirectory)
+                DownloadFolderMatching(model: model)
                 TextField("Folder template", text: $model.folderTemplate)
                     .font(.body.monospaced())
                     .appHelp("Arrange exported files into folders using the tokens shown in the template preview.")

@@ -4,7 +4,9 @@
 
 Choose where to save your archive in **Settings > Files**. A download sheet can also change the destination. To link audio from an existing archive, choose **Match Existing Folder…** in Library and select the archive folder.
 
-![Destination section in Files settings with the archive path and Choose button.](images/files-destination.png)
+**Library folder** shows the folder Library matches against to find audiobooks you already have, and whether it is the same as **Save to**. If they differ, books already in the **Save to** folder show as not downloaded. Click **Use Save To Folder** to scan that folder once and mark the books it holds as matched, so they aren’t downloaded again. When the folders are the same, click **Rescan Folder** after adding, changing, or removing books in the folder.
+
+![Destination section in Files settings with Save to, a Library folder that differs from it, and the Use Save To Folder button highlighted.](images/files-destination.png)
 
 ## Verify and repair the archive
 

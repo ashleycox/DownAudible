@@ -17,6 +17,12 @@ struct ArchiveChecks {
         check(try layout.directory(for: title, format: "m4b").path.hasSuffix("/m4b/Me/My Great Book"))
         check(!ArchiveLayout(root: root, template: "../{title}").isValid)
         check(!ArchiveLayout(root: root, template: "{typo}").isValid)
+        var named = ArchiveLayout(root: root, template: "{author}/{title}", filenameStyle: .ascii, filenameLength: 120)
+        named.naming.filenameTemplate = "{title} ({year})"
+        let moved = named.moved(to: outside)
+        check(moved.root == outside && moved.template == named.template && moved.filenameStyle == .ascii
+              && moved.filenameLength == 120 && moved.naming == named.naming)
+        check(try moved.directory(for: title, format: "m4b").path.hasPrefix(outside.path))
         try checkMediaChapterBounds()
         try checkBookEditing(in: workspace)
         try await checkEditedSourceReplacement(in: workspace)

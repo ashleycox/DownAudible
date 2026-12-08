@@ -4,6 +4,7 @@ from contextlib import ExitStack, contextmanager
 from copy import deepcopy
 from pathlib import Path
 
+import os
 import wx
 from wx.lib.wordwrap import wordwrap
 
@@ -456,6 +457,46 @@ class SettingsPage(Form):
         self.heading("Destination")
         root = self.choose_path(self.settings, "archive_root", "Save to", folder=True)
         root.SetToolTip("Choose the folder where DownAudible saves audiobooks.")
+        def same_folder(first, second):
+            normalize = lambda value: os.path.normcase(os.path.normpath(str(value)))
+            return bool(first) and bool(second) and normalize(first) == normalize(second)
+
+        matched = self.frame.matched_folder()
+        library = wx.TextCtrl(self, value=str(matched) if matched else "None", style=wx.TE_READONLY)
+        library.SetToolTip("The folder Library matches against to show which audiobooks you already have.")
+        self.row(wx.StaticText(self, label="Library folder"), library)
+        status = self.note("")
+        action = self.button("Use Save To Folder", lambda: match_download_folder())
+
+        def sync_library_status(event=None):
+            if event is not None:
+                event.Skip()
+            same = same_folder(matched, root.GetValue().strip())
+            if same:
+                status.SetLabel("Same as Save to.")
+            elif matched:
+                status.SetLabel("Different from Save to. Books already in the Save to folder show as not "
+                                "downloaded until Library matches it.")
+            else:
+                status.SetLabel("Not matching a folder. Books already in the Save to folder show as not "
+                                "downloaded until Library matches it.")
+            action.SetLabel("Rescan Folder" if same else "Use Save To Folder")
+            action.SetToolTip("Read the folder again to find audiobooks added, changed, or removed since the last scan."
+                              if same else
+                              "Match Library to the Save to folder so books already saved there aren’t downloaded again.")
+            self.Layout()
+
+        def match_download_folder():
+            folder = root.GetValue().strip()
+            if folder:
+                self.frame.match_folder(folder)
+                library.SetValue(folder)
+                nonlocal matched
+                matched = Path(folder)
+                sync_library_status()
+
+        root.Bind(wx.EVT_TEXT, sync_library_status)
+        sync_library_status()
         folder = self.text(self.settings, "folder_template", "Folder template",
                            value=native_folder_template(self.settings["folder_template"]), getter=native_folder_template)
         folder.SetToolTip("Use a backslash between folder names. Tokens such as format, author, and title vary by book.")

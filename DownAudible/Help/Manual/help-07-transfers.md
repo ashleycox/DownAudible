@@ -8,6 +8,8 @@ Open **Downloads** to follow downloads and conversions. Each row shows whether t
 
 **Cancel Batch** stops the current work. **Retry Incomplete** queues the unfinished items again. In the toolbar’s **Download Actions** menu, **Restart Incomplete Downloads…** discards saved partial audio and downloads those titles from the start. **Clear Completed** removes jobs that finished without warnings. The menu stays available when the list is empty, with unavailable actions dimmed.
 
+When you retry or restart jobs from a batch that started with a different download folder, DownAudible asks where to save them. Choose **Use Current Folder** to save them to the download folder in Settings, or **Use Original Folder** to keep the folder the batch started with. Partial downloads in the original folder resume only when you keep it. Choose another folder in Settings first if the original folder is full or unavailable.
+
 ![Download Actions menu showing Restart Incomplete Downloads, Clear Completed, and Remove from List.](images/transfer-actions.png)
 
 ![Downloads batch with two books done, three unfinished, and the Retry Incomplete button.](images/transfers.png)

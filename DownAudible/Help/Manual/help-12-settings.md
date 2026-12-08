@@ -102,7 +102,7 @@ See [Converting Audio](help-05-conversion.md) for chapter layouts, source creden
 
 ## Files
 
-![Files settings showing the demo archive destination, folder template, and filename controls.](images/settings-files.png)
+![Files settings showing the demo archive destination, the Library folder and its status, the folder template, and filename controls.](images/settings-files.png)
 
 ![Template preview showing the example path and available tokens.](images/files-template-preview.png)
 
