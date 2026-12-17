@@ -213,6 +213,7 @@ nonisolated struct AudibleAudioPart: Sendable {
     let asin: String
     let originalFilename: String?
     let downloadedBytes: Int64?
+    let sourceChoice: String?
 }
 
 nonisolated struct AudibleDownload: Sendable {
@@ -589,7 +590,7 @@ nonisolated struct AudibleClient: Sendable {
             }
             return AudibleAudioPart(
                 audio: audio, credentials: part.credentials, asin: part.asin, originalFilename: part.originalFilename,
-                downloadedBytes: part.downloadedBytes
+                downloadedBytes: part.downloadedBytes, sourceChoice: part.sourceChoice
             )
         }
         return try AudibleDownload(parts: parts)
@@ -815,6 +816,7 @@ private nonisolated struct DownloadResponse: Decodable, Sendable {
         let credentials: AudibleConversionCredentials
         let originalFilename: String?
         let downloadedBytes: Int64?
+        let sourceChoice: String?
     }
 
     let parts: [Part]

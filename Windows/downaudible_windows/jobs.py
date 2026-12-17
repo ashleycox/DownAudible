@@ -334,6 +334,9 @@ class JobRunner:
                         count = part.get("downloadedBytes")
                         received += count if type(count) is int and count >= 0 else source.stat().st_size
                     record(received)
+                    choices = list(dict.fromkeys(item["sourceChoice"] for item in parts if item.get("sourceChoice")))
+                    if choices:
+                        detail = "Auto selected " + " ".join(choices)
                     return sources
             finally:
                 if reserved:

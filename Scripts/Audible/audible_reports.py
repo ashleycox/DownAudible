@@ -267,7 +267,7 @@ def rank_offers(offers):
         return offers
 
     def family(row):
-        codec = row.get("codec", "").casefold()
+        codec = (row.get("codec") or "").casefold()
         if codec.startswith(("lc_", "aax_")) or codec == "mp4a.40.2":
             return "aac"
         if codec.startswith("he_"):
@@ -276,7 +276,7 @@ def rank_offers(offers):
 
     first = available[0]
     if not first.get("bitrateKbps") or first.get("bitrateEstimated") or not family(first):
-        return offers
+        return [first] + [row for row in offers if row is not first]
     comparable = [row for row in available if family(row) == family(first)
                   and row.get("channels") == first.get("channels")
                   and row.get("bitrateKbps") and not row.get("bitrateEstimated")]

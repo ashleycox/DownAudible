@@ -527,7 +527,9 @@ actor ArchiveWorker {
             }
             try await meter?.pacer.complete(permit, bytes: bytes)
             let formats = Set(download.parts.map { $0.audio.pathExtension.uppercased() })
-            await progress("Downloaded \(formats.sorted().joined(separator: ", ")) audio", 1)
+            let choices = Set(download.parts.compactMap(\.sourceChoice)).sorted()
+            await progress(choices.isEmpty ? "Downloaded \(formats.sorted().joined(separator: ", ")) audio" :
+                            "Auto selected " + choices.joined(separator: " "), 1)
             return download.parts.map {
                 Source(
                     audio: StoredAudio(url: $0.audio, asin: $0.asin), credentials: $0.credentials,

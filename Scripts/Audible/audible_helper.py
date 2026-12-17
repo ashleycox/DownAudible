@@ -763,7 +763,8 @@ async def download_audio(item, client, web, folder, progress, options, widevine=
     bandwidth = max(0, options.get("bytesPerSecond", 0))
     aaxc = grant = None
     unavailable = False
-    if mode == "auto":
+    automatic = mode == "auto"
+    if automatic:
         from audible_reports import aax_offer, license_metadata, offer, rank_offers
 
         offers = []
@@ -785,22 +786,36 @@ async def download_audio(item, client, web, folder, progress, options, widevine=
                 if failure_code(error) not in ("aaxcUnavailable", "notFound"):
                     raise
                 unavailable = True
-        best = rank_offers(offers)[0]["format"]
-        if best == "aaxc":
-            mode = "aaxcOnly"
-        elif best == "widevine":
-            mode = "preferAAX"
+        ranked = rank_offers(offers)
+        best = ranked[0]["format"]
+        mode = "aaxcOnly" if best == "aaxc" else "preferAAX" if best == "widevine" else "auto"
+
+    def selected(result, actual):
+        if automatic:
+            available = [row for row in ranked if row["status"] == "available"]
+            if best != actual:
+                reason = "The preferred source was unavailable."
+            elif len(available) < 2:
+                reason = "Only one supported offer was available."
+            elif ranked[0] != next(row for row in offers if row["status"] == "available"):
+                reason = f"Higher comparable bitrate ({ranked[0]['bitrateKbps']} kbps)."
+            else:
+                reason = "No higher comparable bitrate was reported."
+            result["sourceChoice"] = ("Widevine stereo" if actual == "widevine" else actual.upper()) + " — " + reason
+        return result
 
     if widevine is not None and mode == "preferAAX":
         from widevine_download import WidevineUnavailable
 
         try:
-            return await widevine.download(
+            result = await widevine.download(
                 item.asin, web, folder, quality, bandwidth, progress,
                 check_license_response, chapters_from, grant=grant,
             )
+            return selected(result, "widevine")
         except WidevineUnavailable:
-            pass
+            if automatic and rank_offers(offers[1:])[0]["format"] == "aaxc":
+                mode = "aaxcOnly"
     aax_providers = (
         () if mode == "aaxcOnly" else (item.get_aax_url_old, item.get_aax_url)
     )
@@ -817,13 +832,13 @@ async def download_audio(item, client, web, folder, progress, options, widevine=
                 bandwidth=bandwidth,
                 representation=fingerprint("aax", quality, codec),
             )
-            return {
+            return selected({
                 "file": target.path.name,
                 "asin": item.asin,
                 "credentials": {},
                 "originalFilename": target.original_filename,
                 "downloadedBytes": target.transferred_bytes,
-            }
+            }, "aax")
         except NotDownloadableAsAAX:
             break
         except PartsRequired:
@@ -857,18 +872,26 @@ async def download_audio(item, client, web, folder, progress, options, widevine=
             representation=representation,
         )
     except (NoDownloadUrl, NotFoundError, OperationError) as error:
+        missing = failure_code(error) in ("aaxcUnavailable", "notFound") or (
+            isinstance(error, FormatUnavailable) and error.status_code in (404, 410)
+        )
+        if automatic and mode == "aaxcOnly" and missing and any(
+            row["format"] == "aax" and row["status"] == "available" for row in offers
+        ):
+            fallback = await download_audio(item, client, web, folder, progress, dict(options, format="aaxOnly"))
+            return selected(fallback, "aax")
         if has_parts and (
             failure_code(error) in ("aaxcUnavailable", "notFound", "downloadResponse")
             or (isinstance(error, FormatUnavailable) and error.status_code in (404, 410))
         ):
             raise PartsRequired() from error
         raise
-    return {
+    return selected({
         "file": target.path.name,
         "asin": item.asin,
         "credentials": credentials,
         "downloadedBytes": target.transferred_bytes,
-    }
+    }, "aaxc")
 
 
 async def resolve_parts(item):

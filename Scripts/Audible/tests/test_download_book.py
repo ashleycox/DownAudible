@@ -98,7 +98,7 @@ class DownloadBookTests(unittest.IsolatedAsyncioTestCase):
                 filename = request.url.path.lstrip("/")
                 asin, extension = filename.split(".")
                 self.requests.append((extension, asin))
-                if extension == "aax" and asin == BOOK:
+                if extension == "aax" and asin == BOOK and delivery_type == "MultiPartBook":
                     return httpx.Response(200, text="Please download individual parts.")
                 if extension == "aaxc" and asin == BOOK and book_aaxc_status != 200:
                     return httpx.Response(book_aaxc_status)
@@ -134,11 +134,27 @@ class DownloadBookTests(unittest.IsolatedAsyncioTestCase):
         body["content_license"]["content_metadata"]["content_reference"]["codec"] = "LC_192_44100"
         result = await self.download("auto", licenses={BOOK: httpx.Response(200, json=body)})
         self.assert_files(result, [BOOK], "aaxc")
+        self.assertIn("192 kbps", result["parts"][0]["sourceChoice"])
         self.assertEqual(self.requests, [("book", BOOK), ("license", BOOK), ("aaxc", BOOK)])
         self.requests.clear()
         with self.assertRaises(RatelimitError):
             await self.download("auto", licenses={BOOK: httpx.Response(429, json={})})
         self.assertEqual(self.requests, [("book", BOOK), ("license", BOOK)])
+
+    async def test_auto_recovers_when_the_preferred_file_is_unavailable(self):
+        body = license_for(BOOK).json()
+        body["content_license"]["content_metadata"]["content_reference"]["codec"] = "LC_192_44100"
+        result = await self.download("auto", aax=[BOOK], licenses={BOOK: httpx.Response(200, json=body)},
+                                     book_aaxc_status=404, delivery_type="SinglePartBook")
+        self.assert_files(result, [BOOK], "aax")
+        self.assertIn("preferred source was unavailable", result["parts"][0]["sourceChoice"])
+
+    def test_auto_does_not_compare_incompatible_or_estimated_offers(self):
+        from audible_reports import rank_offers
+        aax = dict(status="available", format="aax", codec="aax_44100_64", channels=1, bitrateKbps=64)
+        for other in [dict(codec="HE_192_44100"), dict(channels=2), dict(bitrateEstimated=True)]:
+            alternative = dict(aax, format="aaxc", bitrateKbps=192, **other)
+            self.assertEqual(rank_offers([aax, alternative])[0], aax)
 
     def assert_files(self, result, asins, extension):
         self.assertEqual([part["asin"] for part in result["parts"]], list(asins))

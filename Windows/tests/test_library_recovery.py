@@ -34,6 +34,27 @@ class ArchiveVerificationTests(unittest.TestCase):
 
 @unittest.skipIf(MainFrame is None, "Requires the Windows application runtime or wxPython")
 class LibraryRecoveryTests(unittest.TestCase):
+    def test_manual_refresh_uses_cached_books_when_switching_accounts(self):
+        panel = Mock()
+        panel._refresh_request = None
+        panel._windows = {}
+        panel.frame.settings = {"background_library_refresh": False}
+        LibraryPanel._reload_account(panel)
+        panel.show_cached_catalogue.assert_called_once()
+        panel.refresh.assert_not_called()
+        panel.frame.settings["background_library_refresh"] = True
+        LibraryPanel._reload_account(panel)
+        panel.refresh.assert_called_once_with(background=True)
+
+    def test_background_refresh_defaults_on_but_preserves_false(self):
+        from downaudible_windows.state import load_settings
+        with tempfile.TemporaryDirectory() as folder:
+            file = Path(folder) / "Settings.json"
+            self.assertTrue(load_settings(file)["background_library_refresh"])
+            write_json(file, {"background_library_refresh": False})
+            self.assertFalse(load_settings(file)["background_library_refresh"])
+
+
     def test_title_rules_apply_independently_and_only_to_the_selected_account(self):
         settings = {"audible_account": "one", "download": {"downloadAudio": True}}
         frame = SimpleNamespace(settings=settings, save_settings=Mock(), set_status=Mock())
