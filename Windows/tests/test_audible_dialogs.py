@@ -364,7 +364,7 @@ class LibraryOfferTests(unittest.TestCase):
         library.is_signed_in.return_value = True
         library.displayed_accounts.return_value = [account]
         library.frame.queue.pending = True
-        with patch("downaudible_windows.library.run_async") as run:
+        with patch("downaudible_windows.account_catalogues.run_async") as run:
             LibraryPanel.refresh(library, all_accounts=True, background=True)
             run.assert_not_called()
             library.frame.runner.refusals.check.side_effect = RetryAfter(1_750_000_000, "Too many requests.")
