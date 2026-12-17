@@ -17,7 +17,7 @@ struct BackgroundPreferences: View {
 
     var body: some View {
         Section("Background and accessibility") {
-            Toggle("Start DownAudible at login", isOn: Binding(get: { login }, set: configure))
+            Toggle("Start DownAudible at login", isOn: Binding(get: { login }, set: { configure($0) }))
                 .appHelp("Register the bundled login helper to open DownAudible when you sign in to this Mac.")
             if approval {
                 Button("Allow in Login Items…") { SMAppService.openSystemSettingsLoginItems() }
