@@ -53,6 +53,9 @@ struct OnboardingView: View {
         }
         .frame(minWidth: 520, idealWidth: 640, minHeight: 360, idealHeight: 540)
         .interactiveDismissDisabled()
+        .sheet(item: $model.audioImport) { request in
+            AudioImportView(model: model, request: request)
+        }
         .alert(item: $model.notice) { notice in
             Alert(title: Text(notice.title), message: Text(notice.message))
         }

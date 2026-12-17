@@ -391,7 +391,7 @@ struct WorkspaceView: View {
         .sheet(item: $model.metadataBook) { book in MetadataView(model: model, book: book) }
         .sheet(isPresented: $model.organiseLibrary) { StorageReviewView(model: model, organising: true) }
         .sheet(isPresented: $model.manageStorage) { StorageReviewView(model: model) }
-        .sheet(item: $model.audioImport) { request in
+        .sheet(item: showingOnboarding ? .constant(nil) : $model.audioImport) { request in
             AudioImportView(model: model, request: request)
         }
         .sheet(item: $model.downloadRequest) { request in

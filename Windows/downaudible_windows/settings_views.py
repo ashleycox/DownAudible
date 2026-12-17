@@ -10,6 +10,7 @@ from wx.lib.wordwrap import wordwrap
 
 from .desktop import LINUX, SEPARATOR, TRASH
 from .archive import ArchiveLayout
+from .audio_import_views import can_review, review
 from .audiobookshelf_views import ShelfSettings
 from .download_presets import matching_preset, preset_values, validate_conversions
 from .library_catalog import SKIP_CONFIRMATIONS
@@ -738,10 +739,32 @@ class SettingsPage(Form, PresetActions):
             self.frame.guard(storage, self.frame, choices)
         self.button("Review Storage and Clean Up…", review_storage)
 
+    def rescan_files(self):
+        if not can_review(self.frame):
+            wx.MessageBox("Select one loaded account and wait for transfers and library refreshes to finish before scanning.",
+                          "Re-scan Files for Changes", wx.OK | wx.ICON_INFORMATION, self)
+            return
+        if self.values_for(self.settings) != self.settings:
+            with confirmation_dialog(self, "Save Files Settings?", "Save and Scan",
+                                     "Save changes on the Files page before scanning? These changes will stay "
+                                     "saved even if you cancel Settings later.") as dialog:
+                if dialog.ShowModal() != wx.ID_OK:
+                    return
+            try:
+                with save_settings_changes(self.frame):
+                    self.apply()
+            except (OSError, ValueError) as error:
+                wx.MessageBox(str(error), "Settings Could Not Be Saved", wx.OK | wx.ICON_ERROR, self)
+                return
+        review(self.frame, parent=self)
+
     def files(self):
         self.heading("Destination")
         root = self.choose_path(self.settings, "archive_root", "Save to", folder=True)
         root.SetToolTip("Choose the folder where DownAudible saves audiobooks.")
+        rescan = self.button("Re-scan Files for Changes", self.rescan_files)
+        rescan.SetToolTip("Check saved files and review unrecognised audiobooks in the Save to folder for the selected account.")
+        rescan.Bind(wx.EVT_UPDATE_UI, lambda event: event.Enable(can_review(self.frame)))
         self.check(self.settings, "keep_library_together", "Keep library data with audiobooks").SetToolTip(
             "Keep the catalogue and file records in DownAudible Library. Sign-ins stay on this PC.")
         folder = self.text(self.settings, "folder_template", "Folder template",

@@ -27,6 +27,33 @@ class SettingsPersistenceTests(TestCase):
             EndModal=Mock(),
         )
 
+    def test_rescan_only_saves_confirmed_files_settings_and_never_scans_after_a_failed_move(self):
+        self.frame.library = SimpleNamespace(all_accounts=False, books=[{"asin": "demo"}])
+        self.frame.queue = SimpleNamespace(pending=False)
+        self.settings["archive_root"] = "Original"
+        page = SimpleNamespace(frame=self.frame, settings=self.settings,
+                               values_for=lambda settings: dict(settings, archive_root="New"),
+                               apply=lambda: self.settings.update(archive_root="New"))
+        with (patch.object(self.views, "confirmation_dialog") as prompt, patch.object(self.views, "review") as review):
+            prompt.return_value.__enter__.return_value.ShowModal.side_effect = [
+                self.views.wx.ID_CANCEL, self.views.wx.ID_OK, self.views.wx.ID_OK]
+            self.views.SettingsPage.rescan_files(page)
+            self.frame.save_settings.assert_not_called()
+            self.frame.save_settings.side_effect = [ValueError("Cancelled move"), None]
+            self.views.SettingsPage.rescan_files(page)
+            review.assert_not_called()
+            self.assertEqual(self.settings["archive_root"], "Original")
+            self.views.SettingsPage.rescan_files(page)
+            self.assertEqual(self.settings["archive_root"], "New")
+            review.assert_called_once_with(self.frame, parent=page)
+            self.views.SettingsPage.rescan_files(page)
+            self.assertEqual(review.call_count, 2)
+            self.assertEqual(prompt.call_count, 3)
+            self.assertEqual(self.frame.save_settings.call_count, 2)
+            self.frame.queue.pending = True
+            self.views.SettingsPage.rescan_files(page)
+            self.assertEqual(review.call_count, 2)
+
     def test_rejected_setup_step_leaves_live_settings_and_bindings_intact(self):
         conversion = self.settings["conversion"]
 

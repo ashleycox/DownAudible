@@ -1,6 +1,20 @@
 import AppKit
 import SwiftUI
 
+struct RescanFilesButton: View {
+    let model: WorkspaceModel
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        Button("Re-scan Files for Changes") {
+            openWindow(id: "workspace")
+            Task { await model.reviewAudio(in: model.outputDirectory) }
+        }
+        .disabled(!model.canReviewAudio)
+        .appHelp("Check saved files and review unrecognised audiobooks in the Save to folder for the selected account.")
+    }
+}
+
 struct LibraryWorkspaceActions {
     let find: () -> Void
     let signIn: () -> Void
@@ -95,19 +109,15 @@ struct LibraryFolderActions: View {
 
     var body: some View {
         let folder = model.localMatches.directory
-        let busy = !model.canRemoveAccounts || model.books.isEmpty || model.audioImport != nil
+        let busy = !model.canReviewAudio
         Button("Import Audiobooks from Folder…") {
             if let folder = Panels.openFolder() { Task { await model.reviewAudio(in: folder) } }
         }
         .keyboardShortcut(shortcut("f"))
         .disabled(busy)
         .appHelp("Review matches and link, copy or move audio into this library.")
-        Button("Re-scan Files for Changes") {
-            Task { await model.reviewAudio(in: model.outputDirectory) }
-        }
-        .keyboardShortcut(inMenuBar ? KeyboardShortcut("r", modifiers: [.command, .shift]) : nil)
-        .disabled(busy)
-        .appHelp("Check saved files and review unrecognised audiobooks in the library folder.")
+        RescanFilesButton(model: model)
+            .keyboardShortcut(inMenuBar ? KeyboardShortcut("r", modifiers: [.command, .shift]) : nil)
 
         if folder != nil {
             Button("Show Matched Folder in Finder") {

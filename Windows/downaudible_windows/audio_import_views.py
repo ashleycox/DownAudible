@@ -69,13 +69,24 @@ class ReviewDialog(wx.Dialog):
         self.ok.Enable(any(c.selected for c in self.choices))
 
 
-def review(frame, *, folder=None, automatic=False):
+def can_review(frame):
+    return (not frame.library.all_accounts and bool(frame.library.books) and not frame.queue.pending
+            and not getattr(frame, "_review_open", False) and not getattr(frame, "_moving", False)
+            and not getattr(frame.library, "_refresh_request", None))
+
+
+def review(frame, *, folder=None, automatic=False, parent=None):
     if frame._closed or (frame.demo and automatic) or (not automatic and not frame.writable_library()):
         return
-    if (frame.library.all_accounts or not frame.library.books or frame.queue.active
-            or getattr(frame, "_review_open", False) or (automatic and wx.GetActiveWindow() != frame)):
+
+    def report(message):
+        frame.set_status(message)
+        if parent is not None:
+            wx.MessageBox(message, "Re-scan Files for Changes", wx.OK | wx.ICON_INFORMATION, parent)
+
+    if not can_review(frame) or (automatic and wx.GetActiveWindow() != frame):
         if not automatic:
-            frame.set_status("Select one loaded account and wait for transfers to finish before scanning.")
+            report("Select one loaded account and wait for transfers and library refreshes to finish before scanning.")
         return
     settings = deepcopy(frame.settings)
     layout = ArchiveLayout.from_settings(settings)
@@ -91,18 +102,18 @@ def review(frame, *, folder=None, automatic=False):
 
     def finish(choices):
         try:
-            if (frame._closed or frame.library.active_account_id != owner or frame.queue.active
+            if (frame._closed or frame.library.active_account_id != owner or frame.queue.pending
                     or frame.library.all_accounts or frame.settings["archive_root"] != settings["archive_root"]):
                 return
             if not choices:
                 if not automatic and choices is not None:
-                    frame.set_status("No unrecognised audiobook files were found.")
+                    report("No unrecognised audiobook files were found.")
                 return
             reviewed = frame.settings.setdefault("reviewed_files", {}).setdefault(owner, {})
             for choice in choices:
                 reviewed.update({str(f.path): r for f, r in zip(choice.files, choice.revisions)})
             frame.save_settings()
-            with ReviewDialog(frame, choices, books, layout) as dialog:
+            with ReviewDialog(parent or frame, choices, books, layout) as dialog:
                 if dialog.ShowModal() != wx.ID_OK:
                     return
                 action = dialog.action.GetStringSelection()
@@ -113,7 +124,7 @@ def review(frame, *, folder=None, automatic=False):
                         apply(frame.data_dir, owner, layout, choice, books[choice.asin], action, cancel, frame.save_library, frame.library.client)
                 return True
 
-            if frame.archive_tools.run("Import Audiobooks", import_selected):
+            if frame.archive_tools.run("Import Audiobooks", import_selected, parent=parent):
                 frame.set_status("Import complete.")
             frame.save_library()
             frame.recheck_saved_files()
@@ -135,4 +146,4 @@ def review(frame, *, folder=None, automatic=False):
         else:
             frame._review_open = False
     else:
-        finish(frame.archive_tools.run("Scan Audiobooks", scan))
+        finish(frame.archive_tools.run("Scan Audiobooks", scan, parent=parent))

@@ -28,7 +28,7 @@ Turn on **Check for updates automatically** in General to let DownAudible check 
 
 Use **General** to start at login or keep DownAudible running in the background. **Restore All Settings…** asks for confirmation before removing custom presets and resetting preferences. Your accounts, books and library location stay in place. Choose **Automation** to schedule new downloads and missing conversions. **Storage** controls which files appear for cleanup. [Review the settings](help-12-settings.md).
 
-In **Library**, choose whether to refresh automatically. **Downloads** uses **Auto** for the Audible source. Choose **Set Default Preset** for your usual downloads, or use **Manage Presets** to [save your own choices](help-04-downloads.md). Use **Add Conversion** in **Conversion** to make another copy of each book. In **Files**, choose **Save to** and whether to **Keep library data with audiobooks**. You can change these choices in Settings.
+In **Library**, choose whether to refresh automatically. **Downloads** uses **Auto** for the Audible source. Choose **Set Default Preset** for your usual downloads, or use **Manage Presets** to [save your own choices](help-04-downloads.md). Use **Add Conversion** in **Conversion** to make another copy of each book. In **Files**, choose **Save to** and whether to **Keep library data with audiobooks**. If you already have audiobooks there, select a loaded account and choose [Re-scan Files for Changes](help-06-files.md) to review matches. You can change these choices in Settings.
 
 ## Your first download
 

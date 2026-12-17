@@ -132,6 +132,7 @@ See [Converting Audio](help-05-conversion.md) for chapter layouts, source creden
 | Setting | What it does |
 | --- | --- |
 | Keep library data with audiobooks | Save library records alongside the audio. Off by default. [Choose a library](help-06-files.md#choose-a-library) |
+| Re-scan Files for Changes | Check saved files and [review suggested matches](help-06-files.md) in the destination for the selected account. |
 | Save to | Shows the archive’s destination. Use **Choose…** to change it. The default is the **Audiobooks** folder in your Documents folder. |
 | Folder template | Controls the subfolders for saved files. Use slash-separated folder names and tokens. The default is `{format}/{author}/{title}`. **Restore Default Template** restores the default. |
 | Keep Audible’s AAX filename | Uses the filename supplied by Audible for a newly saved AAX if it fits the filename rules. Off by default. |

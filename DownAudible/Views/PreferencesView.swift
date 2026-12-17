@@ -345,6 +345,7 @@ private struct FilePreferencesView: View {
                 DestinationPicker(directory: Binding(get: { model.outputDirectory }, set: { folder in
                     Task { await model.changeDestination(folder) }
                 }))
+                RescanFilesButton(model: model)
                 Toggle("Keep library data with audiobooks", isOn: Binding(
                     get: { model.keepLibraryTogether }, set: { enabled in Task { await model.setLibraryStorage(enabled) } }
                 ))

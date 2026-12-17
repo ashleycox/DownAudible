@@ -294,6 +294,14 @@ def run_capture(frame, directory, smoke=None):
                 for i, book in enumerate(sample_books[:6])]
         return ArchiveReview(frame, dict(outputs=outputs, profile=dict(books=sample_books)), rows)
 
+    def files_settings():
+        previous = frame.settings["archive_root"]
+        try:
+            frame.settings["archive_root"] = "/home/demo/Audiobooks" if wx.Platform == "__WXGTK__" else r"D:\Audiobooks"
+            return SettingsDialog(frame, "Files")
+        finally:
+            frame.settings["archive_root"] = previous
+
     def general_settings():
         previous = frame.settings[SKIP_CONFIRMATIONS]
         frame.settings[SKIP_CONFIRMATIONS] = {HIDDEN_BOOKS: True}
@@ -718,10 +726,11 @@ def run_capture(frame, directory, smoke=None):
         ("transfers-pacing", paced_transfers, restore_transfers, 400),
         ("transfers-refusal", refused_transfers, restore_transfers, 400),
         ("retry-activation", retry_activation, None, 350),
+        ("settings-files", files_settings, None, 400),
         ("settings-general", general_settings, None, 400),
         ("reset-settings", lambda: reset_settings_dialog(frame), None, 350),
         *[(f"settings-{page.lower()}", lambda page=page: SettingsDialog(frame, page), None, 400)
-          for page in PAGES if page not in {"General", "Audiobookshelf"}],
+          for page in PAGES if page not in {"General", "Files", "Audiobookshelf"}],
         ("settings-audiobookshelf", shelf_settings, None, 400),
         ("audiobookshelf-uploads", shelf_uploads, restore_shelf, 400),
         ("jobs-pacing", pacing_settings, None, 400),

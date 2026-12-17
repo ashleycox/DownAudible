@@ -74,6 +74,8 @@ Use **Add Conversion** to make another copy. Select a conversion in the list to 
 
 **Save to** selects the archive folder. Separate folders in **Folder template** with a backslash (`\`). **Restore Default Template** restores `{format}\{author}\{title}`. Use **Template Preview…** to see an example. For tokens used by **Folder template**, **Filename template**, and **Chapter filename template**, see [Naming and Folders](help-06-files.md). **Name files by**, **Maximum filename length**, **Spaces**, **Letter case**, and **Use ASCII characters** adjust filenames.
 
+**Re-scan Files for Changes** checks the **Save to** folder for the selected account. [Review suggested matches](help-06-files.md)
+
 **Keep Audible’s AAX filename** preserves it when valid. **If a file is already saved** controls whether the app reuses a completed result or creates another copy.
 
 ![Files settings with a sample destination, templates and naming controls.](images/settings-files.png)

@@ -4,9 +4,11 @@
 
 Choose **Settings > Files > Save to** to set the destination. If DownAudible knows about files there, changing folders offers **Move Files**, **Use for New Files Only** or **Cancel**. Check the file count and space needed. A move keeps the folder layout and checks the copies before removing managed originals. Linked files stay where they are. For new files only, keep the old drive connected to use existing books.
 
+If the **Save to** folder already contains audiobooks, choose **Re-scan Files for Changes** below the folder name. DownAudible checks saved files and looks for unrecognised audio. Review the suggested matches before you copy, move or link any files. You can run the same scan from the **File** menu.
+
 To use books from another folder, choose **File > Import Audiobooks from Folder…**. [Review matches](help-03-library.md)
 
-![Destination section in Files settings with the archive path and Choose button.](images/settings-files.png)
+![Files settings with Re-scan Files for Changes below Save to.](images/settings-files.png)
 
 ## Keep the library with your audiobooks
 

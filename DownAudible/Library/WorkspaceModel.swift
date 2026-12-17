@@ -2150,10 +2150,14 @@ extension WorkspaceModel {
         #endif
     }
 
+    var canReviewAudio: Bool {
+        canRemoveAccounts && !changingLibrary && !readOnlyLibrary && libraryAvailable && activeAccount != nil
+            && !books.isEmpty && audioImport == nil && downloadRequest == nil && bookEditRequest == nil && !isFinishingForQuit
+    }
+
     func reviewAudio(in folder: URL, automatic: Bool = false) async {
         guard !automatic || NSApp.isActive else { return }
-        guard canRemoveAccounts, !readOnlyLibrary, libraryAvailable, let account = activeAccount, !books.isEmpty, audioImport == nil,
-              downloadRequest == nil, bookEditRequest == nil, !isFinishingForQuit else { return }
+        guard canReviewAudio, let account = activeAccount else { return }
         if !automatic {
             discovery?.cancel()
             isScanning = true
