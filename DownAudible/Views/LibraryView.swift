@@ -21,10 +21,11 @@ struct LibraryView: View {
     @State private var showingImport = false
 
     var body: some View {
-        let rows = model.signedIn ? visibleRows : []
+        let rows = model.canBrowse ? visibleRows : []
         let visibleBooks = rows.map(\.book)
         Group {
-            if model.signedIn {
+            if model.canBrowse {
+                if model.readOnlyLibrary { Text("Read-only library").foregroundStyle(.secondary) }
                 library(rows: rows)
                     .searchable(text: $search, isPresented: $showingSearch, prompt: "Search Library")
                     .searchFocused($searchFocused)
@@ -502,6 +503,7 @@ struct DownloadOptionsView: View {
 
     @State private var options: DownloadOptions
     @State private var conversion: ConversionPreferences
+    @State private var editingConversions = false
     @State private var directory: URL
     @State private var template: String
     @State private var rememberOptions = false
@@ -542,6 +544,13 @@ struct DownloadOptionsView: View {
         }
         .frame(width: 560)
         .frame(minHeight: 280, maxHeight: 640)
+        .sheet(isPresented: $editingConversions) {
+            VStack {
+                Form { ConversionPreferencesView(preferences: $conversion) }
+                    .formStyle(.grouped)
+                Button("Done") { editingConversions = false }.keyboardShortcut(.defaultAction)
+            }.padding().frame(width: 500, height: 570)
+        }
     }
 
     private var canDownload: Bool {
@@ -603,6 +612,8 @@ struct DownloadOptionsView: View {
                         }
                         .padding(.leading, 20)
                     }
+                    Button("Conversion Options…") { editingConversions = true }
+                        .appHelp("Add, edit or remove conversions for this batch.")
                     if let message = conversion.configurationError {
                         Text(message)
                             .foregroundStyle(.secondary)

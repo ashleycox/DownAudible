@@ -25,7 +25,7 @@ from .media import (
 from .report_list import report_list
 from .settings_views import save_settings_changes
 from .workspace_layout import WorkspacePanel
-from .state import api_options
+from .state import api_options, output_formats, conversion_outputs
 
 AUDIO_WILDCARD = 'Audio files (*.aax;*.aaxc;*.aa;*.m4b;*.m4a;*.mp3)|*.aax;*.aaxc;*.aa;*.m4b;*.m4a;*.mp3|All files (*.*)|*.*'
 PLAYER_FORMATS = frozenset({'m4a', 'm4b', 'mp3'})
@@ -215,7 +215,11 @@ class ConverterPanel(WorkspacePanel):
 
     def sync_settings(self):
         self.destination.ChangeValue(str(self.frame.settings['archive_root']))
-        self.format.SetStringSelection(self.frame.settings['conversion']['format'].upper())
+        profile = self.frame.settings["conversion"]
+        multiple = len(conversion_outputs(profile)) > 1
+        self.format.Set([output_formats(profile)] if multiple else ["M4B", "M4A", "MP3"])
+        self.format.SetStringSelection(output_formats(profile))
+        self.format.Enable(not multiple)
         self.refresh_actions()
 
     def _save_preference(self, data, key, value):

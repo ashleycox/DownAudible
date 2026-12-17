@@ -29,12 +29,12 @@ struct BookFileConversionView: View {
                     if configured { Text(model.conversionPreferences.formats) }
                 }
                 if !configured || model.conversionPreferences.outputs.count == 1 {
-                Picker("Output format", selection: $format) {
-                    ForEach(ConversionFormat.allCases) { Text($0.displayName).tag($0) }
-                }
-                Picker("Chapters", selection: $chapters) {
-                    ForEach(ConversionChapterMode.allCases) { Text($0.displayName).tag($0) }
-                }
+                    Picker("Output format", selection: $format) {
+                        ForEach(ConversionFormat.allCases) { Text($0.displayName).tag($0) }
+                    }
+                    Picker("Chapters", selection: $chapters) {
+                        ForEach(ConversionChapterMode.allCases) { Text($0.displayName).tag($0) }
+                    }
                 }
             }
             if let error {

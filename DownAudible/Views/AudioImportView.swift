@@ -17,7 +17,8 @@ struct AudioImportView: View {
                 "Files already in the destination folder stay in place.")
             List($request.choices) { $choice in
                 VStack(alignment: .leading) {
-                    Toggle("\(choice.id.lastPathComponent) (\(choice.files.count) files)", isOn: $choice.selected)
+                    Toggle(choice.files.count == 1 ? choice.id.lastPathComponent :
+                           "\(choice.id.lastPathComponent) (\(choice.files.count) files)", isOn: $choice.selected)
                         .disabled(choice.asin == nil)
                     Text(choice.id.deletingLastPathComponent().path).foregroundStyle(.secondary)
                     Text(choice.reason)

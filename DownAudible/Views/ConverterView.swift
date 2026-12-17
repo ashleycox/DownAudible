@@ -29,7 +29,9 @@ struct ConverterView: View {
             Divider()
 
             Form {
-                DestinationPicker(directory: $model.outputDirectory)
+                DestinationPicker(directory: Binding(get: { model.outputDirectory }, set: { folder in
+                    Task { await model.changeDestination(folder) }
+                }))
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 12) {
                         formatPicker
@@ -118,13 +120,13 @@ struct ConverterView: View {
         if model.conversionPreferences.outputs.count > 1 {
             Text(model.conversionPreferences.formats)
         } else {
-        Picker("Format", selection: $model.conversionPreferences.format) {
-            ForEach(ConversionFormat.allCases) { format in
-                Text(format.displayName).tag(format)
+            Picker("Format", selection: $model.conversionPreferences.format) {
+                ForEach(ConversionFormat.allCases) { format in
+                    Text(format.displayName).tag(format)
+                }
             }
-        }
-        .fixedSize()
-        .appHelp("Choose the file type for the converted audio.")
+            .fixedSize()
+            .appHelp("Choose the file type for the converted audio.")
         }
     }
 

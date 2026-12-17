@@ -142,13 +142,14 @@ class DownloadReceipt:
                               if isinstance(managed, (list, tuple)) else set())
         self.cleanup = list(saved.get("cleanup", ()))
         self.output_id = saved.get("output_id", "primary")
+        self.recipe = saved.get("recipe")
 
     def save(self):
         write_json(self.path, {
             "asin": self.asin, "account_id": self.account, "root": str(self.root),
             "files": [str(path) for path in self.files], "completed": sorted(self.completed),
             "groups": self.groups, "sizes": self.sizes, "cleanup": self.cleanup,
-            "managed_files": sorted(self.managed_files), "output_id": self.output_id,
+            "managed_files": sorted(self.managed_files), "output_id": self.output_id, "recipe": self.recipe,
         })
 
     def mark(self, step, outputs=(), *, managed=()):
@@ -280,6 +281,7 @@ class JobRunner:
                     extra_id = stable_id(receipt_id, recipes[i])
                     receipts.append(DownloadReceipt(directory / f"{extra_id}.json", account, asin, layout.root, update))
                 receipts[i].output_id = output_id(output)
+                receipts[i].recipe = json.dumps(recipes[i], sort_keys=True)
         if job.get("restart"):
             update("Restarting audio from the beginning", milestone="downloadRestarted")
         files, completed, groups = receipt.files, receipt.completed, receipt.groups

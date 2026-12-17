@@ -12,7 +12,7 @@ from .download_presets import BUILT_IN_PRESETS, available_name, built_in_setting
 from .media import AUDIO_FORMATS, ConversionOptions, valid_activation_bytes
 from .queue import RETRYABLE, accepts_activation_bytes
 from .report_list import report_list
-from .settings_views import DOWNLOAD_CHOICES, Form, labeled, place_dialog, save_settings_changes
+from .settings_views import DOWNLOAD_CHOICES, Form, SettingsPage, labeled, place_dialog, save_settings_changes
 from .workspace_layout import WorkspacePanel
 from .state import DEFAULT_CONVERSION, DEFAULT_DOWNLOAD, OPEN_AFTER_SAVING, native_folder_template, conversion_outputs, output_formats, output_labels, output_id
 
@@ -125,6 +125,7 @@ class DownloadDialog(wx.Dialog):
         self.download_audio.Enable(not self.restart)
         self.output_format = self.form.choice(self.conversion, "format", "Output format", OUTPUT_FORMATS)
         self.chapters = self.form.choice(self.conversion, "chapter_mode", "Chapters", CHAPTER_MODES)
+        self.edit_conversions = self.form.button("Conversion Options…", self.conversion_options)
         self.upload_label = wx.StaticText(self.form, label="Conversion to upload")
         self.upload = self.form.row(self.upload_label, wx.Choice(self.form))
         self.upload.Bind(wx.EVT_CHOICE, lambda event: self.conversion.update(
@@ -202,6 +203,26 @@ class DownloadDialog(wx.Dialog):
         after = dict(OPEN_AFTER_SAVING)
         self.open_after_saving.SetStringSelection(after.get(options["open_after_saving"], after["off"]))
         self._update_preview()
+
+    def conversion_options(self):
+        self.form.apply()
+        settings = {"conversion": deepcopy(self.conversion)}
+        with wx.Dialog(self, title="Conversion Options", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER) as dialog:
+            box = wx.BoxSizer(wx.VERTICAL)
+            page = SettingsPage(dialog, self.frame, "Conversion", settings=settings)
+            box.Add(page, 1, wx.EXPAND)
+            box.Add(dialog.CreateStdDialogButtonSizer(wx.OK | wx.CANCEL), 0, wx.EXPAND | wx.ALL, self.FromDIP(10))
+            dialog.SetSizer(box)
+            dialog.SetSize(self.FromDIP((620, 560)))
+            dialog.CentreOnParent()
+            while dialog.ShowModal() == wx.ID_OK:
+                try:
+                    page.apply()
+                except ValueError as error:
+                    wx.MessageBox(str(error), "Conversion Options", wx.OK | wx.ICON_ERROR, self)
+                    continue
+                self.apply_audio_options(self.options, settings["conversion"])
+                break
 
     def manage_presets(self, event):
         menu = wx.Menu()
@@ -316,6 +337,7 @@ class DownloadDialog(wx.Dialog):
             labeled(self.convert, label)
         self.convert.Enable(self.options["downloadAudio"])
         converting = self.options["downloadAudio"] and self.options["convert"]
+        self.edit_conversions.Enable(converting)
         for control in (self.keep_original, self.output_format, self.chapters):
             control.Enable(converting and (control is self.keep_original or len(outputs) == 1))
         try:

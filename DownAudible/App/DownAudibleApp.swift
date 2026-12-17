@@ -51,6 +51,8 @@ struct DownAudibleApp: App {
                     .appHelp("Check for a new version of DownAudible.")
             }
             CommandGroup(replacing: .newItem) {
+                Button("Choose Library…") { Task { await model.chooseLibrary() } }
+                    .disabled(!model.canRemoveAccounts || showingOnboarding)
                 LibraryFolderActions(model: model, inMenuBar: true)
                     .disabled(showingOnboarding)
                 Divider()

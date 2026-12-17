@@ -38,7 +38,7 @@ final class DownAudibleAppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterD
         shouldPostponeRelaunchForUpdate item: SUAppcastItem,
         untilInvokingBlock installHandler: @escaping () -> Void
     ) -> Bool {
-        guard let model, model.isTransferring || model.hasPendingQueueWrite else { return false }
+        guard let model, model.isTransferring || model.hasPendingQueueWrite || model.hasLibraryChanges else { return false }
         Task {
             let canInstall = await saveQueueBeforeUpdating(model)
             // Sparkle rechecks permission to relaunch when this continuation runs.
@@ -53,7 +53,7 @@ final class DownAudibleAppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterD
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         if awaitingTransfers { return .terminateLater }
-        guard let model, model.isTransferring || model.hasPendingQueueWrite else { return .terminateNow }
+        guard let model, model.isTransferring || model.hasPendingQueueWrite || model.hasLibraryChanges else { return .terminateNow }
 
         if model.isTransferring {
             guard Self.transferQuitAlert().runModal() == .alertSecondButtonReturn else { return .terminateCancel }

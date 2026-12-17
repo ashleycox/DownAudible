@@ -212,7 +212,7 @@ actor ArchiveWorker {
         }
     }
 
-    private static let indexKey = "ArchiveIndex"
+    private var indexKey = "ArchiveIndex"
     private let defaults: UserDefaults
     private let media: MediaTools
     private let trashItem: @Sendable (URL) throws -> Void
@@ -1407,7 +1407,7 @@ actor ArchiveWorker {
     private func loadRecords() {
         guard !loaded else { return }
         loaded = true
-        if let data = defaults.data(forKey: Self.indexKey),
+        if let data = defaults.data(forKey: indexKey),
            let stored = try? JSONDecoder().decode([String: Record].self, from: data) {
             records = stored
         }
@@ -1429,7 +1429,7 @@ actor ArchiveWorker {
         record.fileSizes = sizes
         records[key] = record
         if let data = try? JSONEncoder().encode(records) {
-            defaults.set(data, forKey: Self.indexKey)
+            defaults.set(data, forKey: indexKey)
         }
     }
 }
@@ -1901,7 +1901,7 @@ extension ArchiveWorker {
         guard added > 0 else { throw PortableArchiveError.emptyArchive }
         let data = try JSONEncoder().encode(updated)
         records = updated
-        defaults.set(data, forKey: Self.indexKey)
+        defaults.set(data, forKey: indexKey)
         return added
     }
 
@@ -2009,7 +2009,7 @@ extension ArchiveWorker {
             record.excludedFromTrash = (record.excludedFromTrash ?? []).union(unmanaged)
             save(&record, for: key, written: paths)
         }
-        guard let saved = defaults.data(forKey: Self.indexKey),
+        guard let saved = defaults.data(forKey: indexKey),
               let indexed = try JSONDecoder().decode([String: Record].self, from: saved)[recordKey(layout, account, book.id)],
               copies.allSatisfy({ indexed.contains($0.target) && indexed.knownFiles.contains($0.target) }) else {
             throw ArchiveError.cannotSaveOutput
@@ -2021,5 +2021,143 @@ extension ArchiveWorker {
 extension ArchiveWorker {
     func retire(_ copies: [VerifiedCopy]) throws {
         for copy in copies { try copy.retire() }
+    }
+}
+
+extension ArchiveWorker {
+    func libraryGroups(in root: URL, account: String) -> [LiveLibrary.Group] {
+        loadRecords()
+        var result: [LiveLibrary.Group] = []
+        var seen = Set<String>()
+        for (key, record) in records.sorted(by: { $0.key < $1.key }) {
+            guard let parts = Self.recordParts(key), parts.root == root.path, parts.account == account else { continue }
+            func add(_ kind: BookFileKind, _ files: [URL], managed: Bool = true, recipe: String? = nil) {
+                let paths = files.compactMap { PortableArchive.relativePath(of: $0, in: root) }
+                guard paths.count == files.count, !files.isEmpty else { return }
+                let identity = ([parts.asin, kind.rawValue] + paths).joined(separator: "\u{0}")
+                guard seen.insert(identity).inserted else { return }
+                let id = SHA256.hash(data: Data(identity.utf8)).map { String(format: "%02x", $0) }.joined()
+                let sizes = files.map { record.fileSizes?[$0] ?? Self.fileSize($0) ?? 0 }
+                let owned = managed && kind != .linked && files.allSatisfy { record.excludedFromTrash?.contains($0) != true }
+                result.append(.init(id: id, asin: parts.asin, kind: kind, paths: paths, sizes: sizes, managed: owned,
+                                    complete: kind != .incomplete && kind != .edited, recipe: recipe))
+            }
+            add(.original, record.originals.map(\.url))
+            for (recipe, files) in (record.conversions ?? [:]).sorted(by: { $0.key < $1.key }) {
+                add(.converted, files, recipe: recipe)
+            }
+            if let converted = record.converted { add(.converted, [converted]) }
+            for files in record.history ?? [] { add(.converted, files) }
+            for variant in record.bookVariants ?? [] { add(variant.kind, variant.files, managed: variant.isExternal != true) }
+            for (kind, file) in record.companions { add(kind, [file]) }
+        }
+        return result.sorted { $0.id < $1.id }
+    }
+
+    func selectIndex(_ id: UUID?) {
+        indexKey = id.map { "ArchiveIndex.\($0)" } ?? "ArchiveIndex"
+        loaded = false
+        records = [:]
+    }
+
+    func installGroups(_ groups: [LiveLibrary.Group], account: String, layout: ArchiveLayout,
+                       previousRoot: URL? = nil, keepPrevious: Bool = false) throws {
+        loadRecords()
+        guard activeRecords.isEmpty else { throw ArchiveVerificationError.transfersRunning }
+        var updated = records
+        var links: [String: [BookFileVariant]] = [:]
+        for (key, record) in records {
+            guard let parts = Self.recordParts(key), parts.account == account,
+                  parts.root == layout.root.path || parts.root == previousRoot?.path else { continue }
+            let external = (record.bookVariants ?? []).filter {
+                ($0.kind == .linked || $0.isExternal == true) && !$0.files.allSatisfy {
+                    PortableArchive.relativePath(of: $0, in: layout.root) != nil
+                }
+            }
+            links[parts.asin, default: []] += external
+            if keepPrevious && parts.root != layout.root.path {
+                for files in record.audioGroups {
+                    links[parts.asin, default: []].append(.init(kind: .linked, files: files, added: .now,
+                                                                 isExternal: true, expectedSizes: record.fileSizes))
+                }
+            } else {
+                updated.removeValue(forKey: key)
+            }
+        }
+        for group in groups {
+            let files = try group.paths.map { try PortableArchive.file($0, in: layout.root) }
+            let key = recordKey(layout, account, group.asin)
+            var record = updated[key] ?? Record()
+            var sizes = record.fileSizes ?? [:]
+            for (url, size) in zip(files, group.sizes) where size > 0 { sizes[url] = size }
+            record.fileSizes = sizes
+            if !group.managed { record.excludedFromTrash = (record.excludedFromTrash ?? []).union(files) }
+            switch group.kind {
+            case .original where record.originals.isEmpty:
+                record.originals = files.map { StoredAudio(url: $0, asin: group.asin) }
+            case .original, .converted:
+                if let recipe = group.recipe { record.addConversion(files, key: recipe) }
+                else { record.history = (record.history ?? []) + [files] }
+            case .pdf: record.pdf = files.first
+            case .annotations: record.annotations = files.first
+            case .cover:
+                if record.cover == nil { record.cover = files.first }
+                else { var covers = record.covers ?? [:]; covers[group.id] = files.first; record.covers = covers }
+            case .chapters:
+                var chapters = record.chapters ?? [:]
+                chapters[group.id] = files.first
+                record.chapters = chapters
+            case .linked, .incomplete, .edited:
+                links[group.asin, default: []].append(.init(kind: group.kind, files: files, added: nil,
+                                                             isExternal: !group.managed, expectedSizes: sizes))
+            }
+            updated[key] = record
+        }
+        for (asin, variants) in links where !variants.isEmpty {
+            let key = recordKey(layout, account, asin)
+            updated[key, default: Record()].bookVariants = variants
+        }
+        let data = try JSONEncoder().encode(updated)
+        defaults.set(data, forKey: indexKey)
+        guard defaults.data(forKey: indexKey) == data else { throw ArchiveError.cannotSaveOutput }
+        records = updated
+    }
+
+    func stageMove(_ groups: [LiveLibrary.Group], from old: URL, to new: URL) throws -> [VerifiedCopy] {
+        guard !new.pathComponents.starts(with: old.pathComponents), !old.pathComponents.starts(with: new.pathComponents)
+        else { throw LiveLibrary.Failure("Choose folders that aren’t inside each other.") }
+        let protected = Set(groups.filter { !$0.managed }.flatMap(\.paths))
+        var entries = [String: FileRevision]()
+        var names = Set<String>()
+        for group in groups where group.managed {
+            for (path, size) in zip(group.paths, group.sizes) where entries[path] == nil {
+                let source = try PortableArchive.file(path, in: old)
+                let target = try PortableArchive.file(path, in: new)
+                guard !protected.contains(path), let revision = FileRevision(source), revision.size == size,
+                      names.insert(path.precomposedStringWithCanonicalMapping.lowercased()).inserted,
+                      !FileManager.default.fileExists(atPath: target.path) else {
+                    throw LiveLibrary.Failure("A file is missing, linked, changed or already exists at the destination. Check \(path).")
+                }
+                entries[path] = revision
+            }
+        }
+        let capacity = try new.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+        if let free = capacity.volumeAvailableCapacityForImportantUsage,
+           entries.values.reduce(UInt64(0), { $0 + $1.size }) > free { throw LiveLibrary.Failure("There isn’t enough space.") }
+        var copies: [VerifiedCopy] = []
+        do {
+            for (path, revision) in entries.sorted(by: { $0.key < $1.key }) {
+                try Task.checkCancellation()
+                copies.append(try VerifiedCopy.stage(PortableArchive.file(path, in: old), to: PortableArchive.file(path, in: new),
+                                                      root: new, revision: revision))
+            }
+        } catch {
+            for copy in copies where (try? PortableArchive.digest(copy.target)) == copy.checksum
+                && FileRevision(copy.source) == copy.revision {
+                try? FileManager.default.removeItem(at: copy.target)
+            }
+            throw error
+        }
+        return copies
     }
 }

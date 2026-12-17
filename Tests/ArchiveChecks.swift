@@ -17,6 +17,7 @@ struct ArchiveChecks {
         check(try layout.directory(for: title, format: "m4b").path.hasSuffix("/m4b/Me/My Great Book"))
         check(!ArchiveLayout(root: root, template: "../{title}").isValid)
         check(!ArchiveLayout(root: root, template: "{typo}").isValid)
+        try await checkLiveLibrary(in: workspace)
         try checkMediaChapterBounds()
         try checkBookEditing(in: workspace)
         try await checkEditedSourceReplacement(in: workspace)
@@ -689,6 +690,40 @@ struct ArchiveChecks {
         attributes["subtitle"] = subtitle
         attributes["durationSeconds"] = duration
         return try JSONDecoder().decode(AudibleBook.self, from: JSONSerialization.data(withJSONObject: attributes))
+    }
+
+    private static func checkLiveLibrary(in workspace: URL) async throws {
+        let root = workspace.appending(path: "Live", directoryHint: .isDirectory)
+        let other = workspace.appending(path: "Moved", directoryHint: .isDirectory)
+        let lease = try LiveLibrary.Lease(root, creating: true)
+        defer { withExtendedLifetime(lease) {} }
+        let book = try matchingBook("Journey", asin: "B000000011")
+        let file = root.appending(path: "Journey.m4b")
+        try Data("audio".utf8).write(to: file)
+        let group = LiveLibrary.Group(id: "copy", asin: book.id, kind: .converted,
+                                      paths: ["Journey.m4b"], sizes: [5], managed: true, complete: true, recipe: nil)
+        let account = UUID()
+        let profile = LiveLibrary.Profile(id: account, name: "One", marketplace: .unitedKingdom,
+                                          books: [book], groups: [group])
+        let document = LiveLibrary(profiles: [profile])
+        try document.write(root, replacing: nil)
+        check(try LiveLibrary.read(root, expecting: document.libraryID).profiles[0].groups.count == 1)
+        check((try? LiveLibrary.read(root, expecting: UUID())) == nil)
+        check((try? LiveLibrary.Lease(root)) == nil)
+        check((try? document.write(root, replacing: UUID())) == nil)
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        let suite = "LibraryChecks-\(UUID())"
+        defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
+        let worker = ArchiveWorker(media: MediaTools(), defaultsSuite: suite)
+        let copies = try await worker.stageMove([group], from: root, to: other)
+        check(copies.count == 1 && FileRevision(file) != nil)
+        check(try Data(contentsOf: copies[0].target) == Data("audio".utf8))
+        let layout = ArchiveLayout(root: other, template: ArchiveLayout.defaultTemplate)
+        try await worker.installGroups([group], account: account.uuidString, layout: layout)
+        let inventory = await worker.inventory(for: [book.id], account: account.uuidString, layout: layout)
+        check(inventory[book.id]?.files == [copies[0].target])
+        let repeated = try? await worker.stageMove([group], from: root, to: other)
+        check(repeated == nil && FileRevision(file) != nil)
     }
 
     private static func checkMediaChapterBounds() throws {

@@ -16,7 +16,8 @@ class ReviewDialog(wx.Dialog):
         box = wx.BoxSizer(wx.VERTICAL)
         self.action = wx.RadioBox(self, label="Selected files", choices=["Copy", "Move", "Link in Place"])
         self.list = wx.CheckListBox(self, name="Audiobooks to import",
-                                    choices=[f"{c.files[0].path.name} ({len(c.files)} files) — {c.reason}" for c in choices])
+                                    choices=[f"{c.files[0].path.name} — {c.reason}" if len(c.files) == 1 else
+                                             f"{c.files[0].path.name} ({len(c.files)} files) — {c.reason}" for c in choices])
         self.picker = wx.Choice(self, name="Match", choices=["Skip"] + [
             f"{book['title']} — {', '.join(book.get('authors', []))} ({asin})" for asin, book in books.items()])
         self.preview = wx.TextCtrl(self, name="File locations", style=wx.TE_READONLY | wx.TE_MULTILINE)
@@ -69,7 +70,7 @@ class ReviewDialog(wx.Dialog):
 
 
 def review(frame, *, folder=None, automatic=False):
-    if frame._closed or (frame.demo and automatic):
+    if frame._closed or (frame.demo and automatic) or (not automatic and not frame.writable_library()):
         return
     if (frame.library.all_accounts or not frame.library.books or frame.queue.active
             or getattr(frame, "_review_open", False) or (automatic and wx.GetActiveWindow() != frame)):
@@ -109,11 +110,12 @@ def review(frame, *, folder=None, automatic=False):
             def import_selected(cancel):
                 for choice in choices:
                     if choice.selected:
-                        apply(frame.data_dir, owner, layout, choice, books[choice.asin], action, cancel)
+                        apply(frame.data_dir, owner, layout, choice, books[choice.asin], action, cancel, frame.save_library)
                 return True
 
             if frame.archive_tools.run("Import Audiobooks", import_selected):
                 frame.set_status("Import complete.")
+            frame.save_library()
             frame.recheck_saved_files()
         except (OSError, ValueError) as exc:
             frame.error(str(exc), "Could Not Review Audiobooks")

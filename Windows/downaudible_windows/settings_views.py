@@ -246,10 +246,10 @@ class Form(wx.ScrolledWindow):
 
 
 class SettingsPage(Form):
-    def __init__(self, parent, frame, title, *, preview_conversion=None):
+    def __init__(self, parent, frame, title, *, preview_conversion=None, settings=None):
         super().__init__(parent)
         self.frame = frame
-        self.settings = frame.settings
+        self.settings = frame.settings if settings is None else settings
         self.title = title
         self.preview_conversion = preview_conversion or (lambda: self.settings["conversion"])
         self.SetName(title)
@@ -522,6 +522,8 @@ class SettingsPage(Form):
         self.heading("Destination")
         root = self.choose_path(self.settings, "archive_root", "Save to", folder=True)
         root.SetToolTip("Choose the folder where DownAudible saves audiobooks.")
+        self.check(self.settings, "keep_library_together", "Keep library data with audiobooks").SetToolTip(
+            "Keep the catalogue and file records in DownAudible Library. Sign-ins stay on this PC.")
         folder = self.text(self.settings, "folder_template", "Folder template",
                            value=native_folder_template(self.settings["folder_template"]), getter=native_folder_template)
         folder.SetToolTip("Use a backslash between folder names. Tokens such as format, author, and title vary by book.")

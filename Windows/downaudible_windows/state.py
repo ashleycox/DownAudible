@@ -40,7 +40,7 @@ DEFAULTS = {
     "audible_accounts": [], "audible_account": None,
     "api": DEFAULT_API, "download": DEFAULT_DOWNLOAD, "conversion": DEFAULT_CONVERSION,
     "download_presets": {},
-    "archive_root": "", "folder_template": DEFAULT_FOLDER_TEMPLATE, "filename_template": "",
+    "keep_library_together": False, "archive_root": "", "folder_template": DEFAULT_FOLDER_TEMPLATE, "filename_template": "",
     "chapter_filename_template": "{title} - {chapterNumber} - {chapter}",
     "keep_aax_filename": False, "filename_style": "unicode",
     "max_filename_bytes": 230, "filename_spaces": "keep", "filename_case": "original",

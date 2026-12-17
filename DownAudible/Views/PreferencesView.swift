@@ -316,7 +316,14 @@ private struct FilePreferencesView: View {
     var body: some View {
         Form {
             Section("Destination") {
-                DestinationPicker(directory: $model.outputDirectory)
+                DestinationPicker(directory: Binding(get: { model.outputDirectory }, set: { folder in
+                    Task { await model.changeDestination(folder) }
+                }))
+                Toggle("Keep library data with audiobooks", isOn: Binding(
+                    get: { model.keepLibraryTogether }, set: { enabled in Task { await model.setLibraryStorage(enabled) } }
+                ))
+                .appHelp("Keep a portable catalogue and file records in the DownAudible Library folder. Sign-ins stay on this Mac.")
+                .disabled(model.readOnlyLibrary || model.isTransferring || model.accountBusy)
                 TextField("Folder template", text: $model.folderTemplate)
                     .font(.body.monospaced())
                     .appHelp("Arrange exported files into folders using the tokens shown in the template preview.")

@@ -28,6 +28,7 @@ from .helpbook import build_help
 from .jobs import SECRET_SETTINGS, JobRunner, stable_id
 from .library import HIDDEN_TITLES, IGNORED_TITLES, LibraryPanel
 from .library_catalog import HIDDEN_BOOKS, IGNORED_BOOKS, SKIP_CONFIRMATIONS, book_has_rule, book_identity, profile_id
+from .library_location_views import change_destination, choose, open_library
 from .media import MediaTools
 from .media_views import MediaViews
 from .notification_sounds import duration_ms
@@ -77,9 +78,14 @@ def media_tools(resources, *, demo=False):
 class MainFrame(wx.Frame):
     MINIMUM_SIZE = (380, 280)
 
-    def __init__(self, data_dir, resource_dir, *, demo=False, test_mode=False):
+    def __init__(self, data_dir, resource_dir, *, demo=False, test_mode=False, store=None):
         super().__init__(None, title="DownAudible", size=(1230, 770), name="DownAudible")
         self.data_dir, self.resource_dir, self.demo = data_dir, resource_dir, demo
+        self.store = store
+        self.next_library = None
+        self._moving = False
+        if store and store.read_only:
+            self.SetTitle("DownAudible — Read Only")
         icon = resource_dir / "DownAudible.ico"
         if icon.is_file():
             self.SetIcon(wx.Icon(str(icon), wx.BITMAP_TYPE_ICO))
@@ -222,7 +228,34 @@ class MainFrame(wx.Frame):
             self.SetStatusText(value)
         self._latest_status = value
 
+    def choose_library(self, requested=None):
+        if not self.store or self.queue.pending or self.library._refresh_request or self._moving:
+            self.set_status("Wait for active transfers or library checks to finish.")
+            return
+        if requested is None:
+            requested = choose(self.store.home, self)
+        if requested:
+            self.next_library = requested
+            if not self.Close():
+                self.next_library = None
+
+    def save_library(self):
+        if getattr(self, "store", None) and not self._moving and not self._closed:
+            self.store.save(self.settings, self.library.catalogue)
+
+    def writable_library(self):
+        if getattr(self, "store", None):
+            try:
+                self.store.verify()
+            except (ValueError, OSError) as error:
+                self.error(str(error), "Library Unavailable")
+                return False
+        return True
+
     def save_settings(self):
+        if getattr(self, "store", None) and hasattr(self, "queue"):
+            change_destination(self)
+            self.save_library()
         write_json(self.settings_path, self.settings)
         if hasattr(self, "library"):
             self.library.configure_background_refresh()
@@ -302,6 +335,7 @@ class MainFrame(wx.Frame):
             self._menu_populators[menu] = populate
 
         file = wx.Menu()
+        item(file, "Choose Library…", self.choose_library)
         item(file, "Import Audiobooks from Folder…\tCtrl+Shift+F", self.import_folder)
         item(file, "Re-scan Files for Changes\tCtrl+Shift+R", lambda: review(self))
         item(file, "Show Matched Folder in File Explorer", lambda: self.open_file(self.matched_folder()) if self.matched_folder() else None)
@@ -705,6 +739,8 @@ class MainFrame(wx.Frame):
 
     def enqueue_books(self, books, options=None, *, reveal=True, expected_batch=None, pdf_backfill=False, upgrade=False,
                       batch_choices=None):
+        if not self.writable_library():
+            return
         defaults = self.settings["download"]
         if options and options.get("repair"):
             defaults = {**DEFAULT_DOWNLOAD, "convert": defaults["convert"], "keepOriginal": defaults["keepOriginal"]}
@@ -755,7 +791,7 @@ class MainFrame(wx.Frame):
             self.set_status("No downloadable books are selected.")
 
     def queue_settings(self):
-        excluded = {"matches", "match_folders", "automatic_matches", "audible_accounts", "audible_account", "library_sort",
+        excluded = {"reviewed_files", "profile_ids", "library_revision", "matches", "match_folders", "automatic_matches", "audible_accounts", "audible_account", "library_sort",
                     "library_tags", "saved_library_views", "download_presets", HIDDEN_BOOKS, IGNORED_BOOKS, SKIP_CONFIRMATIONS}
         return {key: value for key, value in self.settings.items() if key not in excluded}
 
@@ -807,6 +843,8 @@ class MainFrame(wx.Frame):
         return self.submit_local_jobs([job], code)
 
     def submit_local_jobs(self, jobs, activation_code):
+        if not self.writable_library():
+            return False
         if not jobs:
             return False
         reference = None
@@ -964,6 +1002,15 @@ class MainFrame(wx.Frame):
         self._linked_book_files = linked_audio
 
     def monitor_files(self, event=None):
+        if self._moving or self._closed or (self.store and self.store.read_only):
+            return
+        if self.store:
+            try:
+                self.store.verify()
+                self.save_library()
+            except (OSError, ValueError):
+                self.set_status("Library unavailable. Reconnect the drive or use File > Choose Library.")
+                return
         self.scan_archive()
         review(self, automatic=True)
 
@@ -1006,38 +1053,25 @@ class MainFrame(wx.Frame):
 
         Thread(target=index_files, daemon=True, name="Archive index").start()
 
-    def match_files(self, books, folder=False):
+    def match_files(self, books):
         account = self.library.active_account_id
         if not account:
             return
-        if (folder and self.library.all_accounts) or any(profile_id(book, account) != account for book in books):
+        if self.library.all_accounts or any(profile_id(book, account) != account for book in books):
             self.set_status("Choose the book’s account in Library before matching audio.")
             return
-        if not folder:
-            if len(books) != 1:
-                return
-            with wx.FileDialog(self, "Match to Audio Files", wildcard="Audiobooks (*.m4b;*.m4a;*.mp3;*.aax;*.aaxc;*.aa)|*.m4b;*.m4a;*.mp3;*.aax;*.aaxc;*.aa",
-                               style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST | wx.FD_MULTIPLE) as dialog:
-                if dialog.ShowModal() != wx.ID_OK:
-                    return
-                paths = sorted(dialog.GetPaths(), key=lambda value: Path(value).name.casefold())
-                self.settings["matches"].setdefault(account, {})[books[0]["asin"]] = paths
-                self.save_settings()
-                self.library.render()
-                self.set_status("Matched one audiobook.")
-                return
-        default = str(self.matched_folder() or self.settings["archive_root"])
-        with wx.DirDialog(self, "Match Existing Folder", defaultPath=default) as dialog:
+        if len(books) != 1:
+            return
+        with wx.FileDialog(self, "Match to Audio Files", wildcard="Audiobooks (*.m4b;*.m4a;*.mp3;*.aax;*.aaxc;*.aa)|*.m4b;*.m4a;*.mp3;*.aax;*.aaxc;*.aa",
+                           style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST | wx.FD_MULTIPLE) as dialog:
             if dialog.ShowModal() != wx.ID_OK:
                 return
-            directory = Path(dialog.GetPath())
-        if directory != self.matched_folder():
-            self._invalidate_match_scan()
-            self.settings.setdefault("automatic_matches", {}).pop(account, None)
-        self.settings["match_folders"][account] = str(directory)
-        self.save_settings()
-        self.library.render()
-        self.scan_archive(deliberate=True)
+            paths = sorted(dialog.GetPaths(), key=lambda value: Path(value).name.casefold())
+            self.settings["matches"].setdefault(account, {})[books[0]["asin"]] = paths
+            self.save_settings()
+            self.library.render()
+            self.set_status("Matched one audiobook.")
+            return
 
     def _invalidate_match_scan(self):
         self._index_generation += 1
@@ -1478,6 +1512,11 @@ class MainFrame(wx.Frame):
                 self.queue.reopen()
                 event.Veto()
                 return
+        if getattr(self, "store", None):
+            try:
+                self.save_library()
+            except (OSError, ValueError) as exc:
+                self.error(str(exc), "Could Not Save Library")
         self._closed = True
         self.library.close_catalogue()
         self.watcher.Stop()
@@ -1553,19 +1592,31 @@ def main():
     if os.name == "nt" and not demo:
         wx.adv.NotificationMessage.MSWUseToasts("DownAudible.lnk", "AshleyCox.DownAudible")
     try:
-        frame = MainFrame(data, default_resources(), demo=demo,
-                          test_mode=args.capture_help is not None or args.smoke_test is not None)
-        app.SetTopWindow(frame)
-        frame.Show()
-        if args.capture_help or args.smoke_test:
-            from .capture import run_capture, run_smoke
-            if args.capture_help:
-                wx.CallLater(750, run_capture, frame, args.capture_help, args.smoke_test)
-            else:
-                wx.CallLater(750, run_smoke, frame, args.smoke_test)
-        elif not frame.settings["setup_complete"] and not demo:
-            wx.CallAfter(frame.setup)
-        app.MainLoop()
+        requested = None
+        while True:
+            store = None if demo else open_library(data, requested)
+            if not demo and store is None:
+                return
+            try:
+                frame = MainFrame(store.data if store else data, default_resources(), demo=demo, store=store,
+                                  test_mode=args.capture_help is not None or args.smoke_test is not None)
+                app.SetTopWindow(frame)
+                frame.Show()
+                if args.capture_help or args.smoke_test:
+                    from .capture import run_capture, run_smoke
+                    if args.capture_help:
+                        wx.CallLater(750, run_capture, frame, args.capture_help, args.smoke_test)
+                    else:
+                        wx.CallLater(750, run_smoke, frame, args.smoke_test)
+                elif not frame.settings["setup_complete"] and not demo:
+                    wx.CallAfter(frame.setup)
+                app.MainLoop()
+                requested = frame.next_library
+                if requested is None:
+                    break
+            finally:
+                if store:
+                    store.close()
     except Exception:
         LOG.exception("DownAudible could not start")
         raise
