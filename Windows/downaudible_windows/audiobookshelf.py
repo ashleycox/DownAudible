@@ -223,7 +223,7 @@ def receipt_index(receipts, account, root):
     return results
 
 
-def archive_upload(book, records, root, *, matches=(), include_pdf=False):
+def archive_upload(book, records, root, *, matches=(), include_pdf=False, conversion_id=None):
     """Find one complete rendition and its recorded companion files."""
     converted, originals, cover, pdf = (), (), (), ()
     for data in records:
@@ -236,7 +236,7 @@ def archive_upload(book, records, root, *, matches=(), include_pdf=False):
                     return ()
                 return files
 
-            preferred = saved("conversion")
+            preferred = saved("conversion") if conversion_id in (None, data.get("output_id", "primary")) else ()
             original = saved("audio")
             if not converted and playable_audio(preferred):
                 converted = preferred
@@ -250,7 +250,7 @@ def archive_upload(book, records, root, *, matches=(), include_pdf=False):
                 pdf = tuple(path for path in saved("pdf") if path.suffix.casefold() == ".pdf")
         except (AttributeError, KeyError, OSError, RuntimeError, TypeError, ValueError):
             continue
-    audio = converted or originals or matches
+    audio = converted if conversion_id else converted or originals or matches
     return UploadBook.prepare(book, audio, cover, pdf)
 
 

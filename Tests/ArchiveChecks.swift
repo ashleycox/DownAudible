@@ -439,6 +439,16 @@ struct ArchiveChecks {
             )
         }
         let ready = try source("Complete")
+        var multiple = ConversionPreferences()
+        multiple.addOutput()
+        multiple.uploadID = multiple.outputs[1].outputID
+        check(multiple.outputs.count == 2 && multiple.uploadOutput?.format == .mp3)
+        check(multiple.outputRecipe == ConversionPreferences())
+        let restored = try JSONDecoder().decode(ConversionPreferences.self, from: JSONEncoder().encode(multiple))
+        check(restored == multiple && restored.configurationError == nil)
+        multiple.outputs.removeLast()
+        check(multiple.uploadOutput == nil)
+
         let written = try await convert(ready, preferences: cleanup)
         check(written.converted.count == 2 && written.converted.allSatisfy { FileManager.default.fileExists(atPath: $0.path) })
         check(written.removedAAX == [ready.url] && written.note == nil)

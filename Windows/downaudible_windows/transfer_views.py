@@ -14,7 +14,7 @@ from .queue import RETRYABLE, accepts_activation_bytes
 from .report_list import report_list
 from .settings_views import DOWNLOAD_CHOICES, Form, labeled, place_dialog, save_settings_changes
 from .workspace_layout import WorkspacePanel
-from .state import DEFAULT_CONVERSION, DEFAULT_DOWNLOAD, OPEN_AFTER_SAVING, native_folder_template
+from .state import DEFAULT_CONVERSION, DEFAULT_DOWNLOAD, OPEN_AFTER_SAVING, native_folder_template, conversion_outputs, output_formats, output_labels, output_id
 
 
 OUTPUT_FORMATS = (("m4b", "M4B"), ("m4a", "M4A"), ("mp3", "MP3"))
@@ -78,8 +78,9 @@ def download_example_paths(settings, book, options, source_format=None):
             else:
                 paths.append(str(layout.destination(book, original_format)))
         if options["convert"]:
-            chapter = (1, "First Chapter") if conversion["chapter_mode"] == "separate" else ()
-            paths.append(str(layout.destination(book, conversion["format"], *chapter)))
+            for output in conversion_outputs(conversion):
+                chapter = (1, "First Chapter") if output["chapter_mode"] == "separate" else ()
+                paths.append(str(layout.destination(book, output["format"], *chapter, occupied=list(map(Path, paths)))))
     elif any(options[key] for key in ("downloadPDF", "downloadCover", "downloadChapters", "downloadAnnotations")):
         paths.append(str(layout.directory(book, source_format or "extras")))
     return paths
@@ -124,6 +125,10 @@ class DownloadDialog(wx.Dialog):
         self.download_audio.Enable(not self.restart)
         self.output_format = self.form.choice(self.conversion, "format", "Output format", OUTPUT_FORMATS)
         self.chapters = self.form.choice(self.conversion, "chapter_mode", "Chapters", CHAPTER_MODES)
+        self.upload_label = wx.StaticText(self.form, label="Conversion to upload")
+        self.upload = self.form.row(self.upload_label, wx.Choice(self.form))
+        self.upload.Bind(wx.EVT_CHOICE, lambda event: self.conversion.update(
+            upload_id=output_id(conversion_outputs(self.conversion)[event.GetSelection()])))
         for control in (self.output_format, self.chapters):
             control.Bind(wx.EVT_CHOICE, self._update_preview)
         self.form.note("These options apply to this batch. Use as download defaults saves them for future downloads.")
@@ -189,7 +194,8 @@ class DownloadDialog(wx.Dialog):
     def apply_audio_options(self, options, conversion):
         for key, control in self.checks.items():
             control.SetValue(bool(options[key]) or (key == "downloadAudio" and self.restart))
-        self.conversion.update(conversion)
+        self.conversion.clear()
+        self.conversion.update(deepcopy(conversion))
         self.output_format.SetStringSelection(conversion["format"].upper())
         self.chapters.SetSelection(next(index for index, (mode, _) in enumerate(CHAPTER_MODES)
                                         if mode == conversion["chapter_mode"]))
@@ -227,7 +233,7 @@ class DownloadDialog(wx.Dialog):
         if name:
             preset = {
                 "download": {key: self.options[key] for key in DEFAULT_DOWNLOAD},
-                "conversion": {key: self.conversion[key] for key in DEFAULT_CONVERSION},
+                "conversion": deepcopy(self.conversion),
             }
             self.write_presets({**self.presets, name: preset})
 
@@ -259,6 +265,7 @@ class DownloadDialog(wx.Dialog):
         try:
             with save_settings_changes(self.frame):
                 self.settings["download"].update(DEFAULT_DOWNLOAD)
+                self.settings["conversion"].clear()
                 self.settings["conversion"].update(DEFAULT_CONVERSION)
         except (OSError, ValueError) as error:
             wx.MessageBox(str(error), "Download Defaults Could Not Be Restored", wx.OK | wx.ICON_ERROR, self)
@@ -294,14 +301,23 @@ class DownloadDialog(wx.Dialog):
 
     def _update_preview(self, event=None):
         self.form.apply()
-        label = f"Convert to {self.conversion['format'].upper()}"
+        outputs = conversion_outputs(self.conversion)
+        ids = [output_id(item) for item in outputs]
+        picked = self.conversion.get("upload_id", ids[0])
+        self.upload.Set(output_labels(self.conversion))
+        self.upload.SetSelection(ids.index(picked) if picked in ids else wx.NOT_FOUND)
+        self.upload.Show(len(outputs) > 1)
+        self.upload_label.Show(len(outputs) > 1)
+        self.form.Layout()
+        self.form.FitInside()
+        label = f"Convert to {output_formats(self.conversion)}"
         if self.convert.GetLabel() != label:
             self.convert.SetLabel(label)
             labeled(self.convert, label)
         self.convert.Enable(self.options["downloadAudio"])
         converting = self.options["downloadAudio"] and self.options["convert"]
         for control in (self.keep_original, self.output_format, self.chapters):
-            control.Enable(converting)
+            control.Enable(converting and (control is self.keep_original or len(outputs) == 1))
         try:
             text = self._preview_text()
         except (OSError, ValueError) as error:

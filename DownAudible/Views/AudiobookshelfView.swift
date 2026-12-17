@@ -44,6 +44,7 @@ struct AudiobookshelfPreferencesView: View {
             }
 
             Section("Uploads") {
+                UploadConversionPicker(preferences: $model.conversionPreferences)
                 Toggle("Upload new downloads automatically", isOn: $model.shelfSettings.autoUpload)
                     .disabled(model.shelfSettings.destination == nil)
                 Toggle("Include companion PDFs", isOn: $model.shelfSettings.includePDFs)

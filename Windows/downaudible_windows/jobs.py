@@ -28,7 +28,7 @@ from .media import (
 from .media_recycle import recycle_source
 from .pacing import DownloadPacer
 from .refusal import Refusals
-from .state import api_options, read_json, write_json
+from .state import api_options, conversion_outputs, output_id, read_json, write_json
 
 SECRET_SETTINGS = ("activation_bytes", "audible_key", "audible_iv")
 AUDIO_STAGING_SUFFIXES = (".aax", ".aaxc", ".aa", ".mp3", ".m4a", ".m4b")
@@ -141,13 +141,14 @@ class DownloadReceipt:
         self.managed_files = (valid.intersection(path for path in managed if isinstance(path, str))
                               if isinstance(managed, (list, tuple)) else set())
         self.cleanup = list(saved.get("cleanup", ()))
+        self.output_id = saved.get("output_id", "primary")
 
     def save(self):
         write_json(self.path, {
             "asin": self.asin, "account_id": self.account, "root": str(self.root),
             "files": [str(path) for path in self.files], "completed": sorted(self.completed),
             "groups": self.groups, "sizes": self.sizes, "cleanup": self.cleanup,
-            "managed_files": sorted(self.managed_files),
+            "managed_files": sorted(self.managed_files), "output_id": self.output_id,
         })
 
     def mark(self, step, outputs=(), *, managed=()):
@@ -266,6 +267,19 @@ class JobRunner:
             legacy_paths = tuple(directory / f"{key}.json" for key in (previous_id, legacy_id) if key != receipt_id)
         receipt = DownloadReceipt(directory / f"{receipt_id}.json", account, asin, layout.root, update,
                                   legacy_paths=legacy_paths)
+        profile = settings["conversion"]
+        outputs = conversion_outputs(profile)
+        receipts = [receipt]
+        if options.get("convert") and options.get("downloadAudio"):
+            recipes = [self._output_recipe(output) for output in outputs]
+            for i, output in enumerate(outputs):
+                ConversionOptions.read(output).validate()
+                if recipes[i] in recipes[:i]:
+                    raise ValueError("Change or remove the duplicate conversion in Settings.")
+                if i:
+                    extra_id = stable_id(receipt_id, recipes[i])
+                    receipts.append(DownloadReceipt(directory / f"{extra_id}.json", account, asin, layout.root, update))
+                receipts[i].output_id = output_id(output)
         if job.get("restart"):
             update("Restarting audio from the beginning", milestone="downloadRestarted")
         files, completed, groups = receipt.files, receipt.completed, receipt.groups
@@ -331,7 +345,7 @@ class JobRunner:
 
         saves_original = options.get("downloadAudio") and (not options.get("convert") or options.get("keepOriginal"))
         needs_original = saves_original and not saved_originals
-        needs_conversion = options.get("downloadAudio") and options.get("convert") and "conversion" not in completed
+        needs_conversion = options.get("downloadAudio") and options.get("convert") and any("conversion" not in r.completed for r in receipts)
 
         try:
             if needs_original or needs_conversion:
@@ -360,15 +374,28 @@ class JobRunner:
                     update("Audio downloaded", 1, files=files, milestone="downloadCompleted")
                 if needs_conversion:
                     update("Preparing conversion", milestone="preparingConversion")
-                    converted, cleanup = self._convert_download(
-                        parts, archive_audio, layout, book, account, options, settings, api, folder, stop, update,
-                        call=call, get_activation=account_activation, download_sources=download_sources,
-                    )
-                    receipt.cleanup.extend(cleanup)
-                    receipt.mark("conversion", converted, managed=converted)
-                    update("Conversion completed", 1, files=files, milestone="conversionCompleted")
+                    assets = {}
+                    for output, result in zip(outputs, receipts, strict=True):
+                        if "conversion" in result.completed:
+                            continue
+                        one = dict(settings, conversion=output)
+                        converted, cleanup = self._convert_download(
+                            parts, archive_audio, layout, book, account, options, one, api, folder, stop, update,
+                            call=call, get_activation=account_activation, download_sources=download_sources, assets=assets,
+                        )
+                        for entry in cleanup:
+                            if entry not in receipt.cleanup:
+                                receipt.cleanup.append(entry)
+                        result.mark("conversion", converted, managed=converted)
+                        if result is not receipt and cleanup:
+                            receipt.save()
+                        if len(converted) == 1 and output["chapter_mode"] == "separate":
+                            warnings.append(f"Only one {output['format'].upper()} file was produced. Check the chapter information.")
+                        update("Conversion completed", 1, files=converted, milestone="conversionCompleted")
 
-            if receipt.cleanup and "conversion" in completed:
+            if receipt.cleanup and all(item.groups.get("conversion") and
+                                       all(recorded_file(Path(path), item.sizes) for path in item.groups["conversion"])
+                                       for item in receipts):
                 for record in receipt.cleanup.copy():
                     if self.recycle_record(Path(record[0]), record[1]):
                         receipt.cleanup.remove(record)
@@ -390,6 +417,7 @@ class JobRunner:
             ))
             if stop.is_set():
                 raise InterruptedError("Transfer cancelled.")
+            files = list(dict.fromkeys(path for item in receipts for path in item.files))
             playback = options.get("open_after_saving", "off")
             group = None
             if playback == "original" and saves_original:
@@ -403,7 +431,16 @@ class JobRunner:
             if not files and warnings:
                 raise ValueError(" ".join(warnings))
             if self.completed_download is not None and options.get("downloadAudio"):
-                self.completed_download(book, receipt)
+                wanted = profile.get("upload_id", output_id(profile))
+                chosen = next((item for item in receipts if item.output_id == wanted), None) if options.get("convert") else receipt
+                if chosen is not None:
+                    if chosen is not receipt:
+                        # Use the primary receipt's companions without adding its audio to the chosen set.
+                        chosen.groups.update({k: v for k, v in groups.items() if k not in ("audio", "conversion")})
+                        chosen.sizes.update(receipt.sizes)
+                    self.completed_download(book, chosen)
+                elif settings.get("audiobookshelf", {}).get("auto_upload"):
+                    warnings.append("Choose a replacement conversion in Audiobookshelf settings.")
             return files, warnings
         except Exception:
             update("Saved files", files=files)
@@ -446,16 +483,18 @@ class JobRunner:
         return recipe
 
     def _convert_download(self, parts, archived, layout, book, account, options, settings, api, folder, stop, update,
-                          *, call, get_activation, download_sources):
+                          *, call, get_activation, download_sources, assets):
         preferences = settings["conversion"]
         needs_chapters = preferences.get("embed_chapters") or preferences.get("chapter_mode") == "separate"
-        chapters = artwork = None
-        if needs_chapters and len(parts) == 1:
+        chapters = assets.get("chapters") if needs_chapters else None
+        artwork = assets.get("artwork") if preferences.get("embed_artwork") else None
+        if needs_chapters and len(parts) == 1 and "chapters" not in assets:
             try:
                 chapters = call("chapters", asin=book["asin"], options=api)
             except AudibleError:
                 pass
-        if preferences.get("embed_artwork") and book.get("coverURL"):
+            assets["chapters"] = chapters
+        if preferences.get("embed_artwork") and book.get("coverURL") and "artwork" not in assets:
             try:
                 result = call("extras", asin=book["asin"], directory=str(folder), options=dict(api, coverSizes=[]),
                               cover=True, coverURL=book["coverURL"])
@@ -463,6 +502,8 @@ class JobRunner:
                     artwork = staged_file(folder, covers[0])
             except AudibleError:
                 pass
+
+            assets["artwork"] = artwork
 
         def convert(sources, activation="", refresh=None):
             inputs = []
@@ -482,6 +523,9 @@ class JobRunner:
         if (os.name == "nt" and not options.get("repair") and not options.get("keepOriginal") and preferences.get("move_aax_to_trash")
                 and preferences.get("format") == "mp3"):
             cleanup = [[str(path), list(source_revision(path))] for path in archived if path.suffix.casefold() == ".aax"]
+        if "alternative" in assets:
+            with self.transfer_slot("conversion", settings, stop, update):
+                return convert(assets["alternative"]), []
         has_aax = any(source.suffix.casefold() == ".aax" for source, _, _ in parts)
         try:
             with self.transfer_slot("conversion", settings, stop, update):
@@ -497,6 +541,7 @@ class JobRunner:
         if is_reparse(fallback):
             raise ValueError("The conversion source folder is a link.")
         alternative = download_sources(fallback, dict(api, format="aaxcOnly"), "Downloading an AAXC copy for conversion")
+        assets["alternative"] = alternative
         update("Audio downloaded", milestone="downloadCompleted")
         update("Preparing conversion", milestone="preparingConversion")
         with self.transfer_slot("conversion", settings, stop, update):
@@ -649,6 +694,25 @@ class JobRunner:
         options = dict(settings["conversion"], **job.get("options", {}))
         association = job.get("book_file")
         edited = job["kind"] == "Edit"
+        if not edited and options.get("additional"):
+            outputs = conversion_outputs(options)
+            recipes = [self._output_recipe(item) for item in outputs]
+            if any(recipe in recipes[:i] for i, recipe in enumerate(recipes)):
+                raise ValueError("Change or remove the duplicate conversion in Settings.")
+            paths, warnings = [], []
+            cleanup = []
+            if os.name == "nt" and not association and any(
+                    item["format"] == "mp3" and item.get("move_aax_to_trash") for item in outputs):
+                cleanup = [[str(path), list(source_revision(path))] for path in sources if path.suffix.casefold() == ".aax"]
+            for output in outputs:
+                one = dict(output, move_aax_to_trash=False)
+                child = dict(job, id=stable_id(job["id"], output_id(output)), options=one, grouped=True)
+                saved, notes = self.convert_local(child, dict(settings, conversion=one), stop, update)
+                paths.extend(saved)
+                warnings.extend(notes)
+            if cleanup and not warnings and not stop.is_set() and paths and all(path.is_file() for path in paths):
+                warnings.extend(self.retry_cleanup(self.data_dir / "Conversion Results" / f"{job['id']}.json", paths, cleanup))
+            return paths, warnings
         if association:
             options["move_aax_to_trash"] = False
             known_outputs = saved_output_group(self.data_dir, job["id"], association, edited=edited)
@@ -743,7 +807,7 @@ class JobRunner:
         if (job["kind"] == "Conversion" and options.get("move_aax_to_trash") and options.get("format") == "mp3"
                 and os.name == "nt"):
             cleanup = [[str(path), file_revision(source_stats[path])] for path in sources if path.suffix.casefold() == ".aax"]
-        if cleanup:
+        if cleanup or job.get("grouped"):
             write_json(receipt, {"files": [str(path) for path in paths], "cleanup": cleanup})
         warnings = self.retry_cleanup(receipt, paths, cleanup)
         update("Conversion completed", 1, files=paths, milestone="conversionCompleted")

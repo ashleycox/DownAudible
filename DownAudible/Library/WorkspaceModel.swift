@@ -1399,7 +1399,7 @@ final class WorkspaceModel {
     func convertEditedBook(_ request: BookEditRequest, prepared: PreparedBookEdit, excludedSections: Set<Int>) -> Bool {
         guard !isTransferring, !isFinishingForQuit, request.destination.isValid,
               excludedSections.count < prepared.layout.sections.count else { return false }
-        var conversion = conversionPreferences
+        var conversion = conversionPreferences.outputs[0]
         conversion.format = .m4b
         conversion.chapterMode = .single
         conversion.moveAAXToTrash = false
@@ -1817,9 +1817,14 @@ final class WorkspaceModel {
                     scheduleFileCheck()
                 }
                 if shelfSettings.autoUpload, let destination = shelfSettings.destination {
-                    let preferred = receipt.converted.isEmpty ? receipt.addedOriginal : receipt.converted
+                    let preferred = batch.conversion.outputs.firstIndex { $0.outputID == batch.conversion.uploadID }
+                        .flatMap { receipt.groups.indices.contains($0) ? receipt.groups[$0] : nil }
+                        ?? (receipt.converted.isEmpty ? receipt.addedOriginal : [])
+                    if preferred.isEmpty && !receipt.converted.isEmpty {
+                        showShelfChoiceWarning()
+                    }
                     let added = receipt.addedConverted.isEmpty ? receipt.addedOriginal : receipt.addedConverted
-                    if added.contains(where: ShelfBook.supports), let item = await archive.shelfBook(
+                    if !preferred.isEmpty, added.contains(where: ShelfBook.supports), let item = await archive.shelfBook(
                         book, account: archiveID(for: account), layout: batch.layout, preferred: preferred,
                         includePDF: shelfSettings.includePDFs
                     ) {
@@ -1839,8 +1844,10 @@ final class WorkspaceModel {
                     requestID: id, feedback: feedback, progress: progress
                 )
                 if let owner = batch.localBookOwners?[file.url.standardizedFileURL], let account = batch.account {
-                    await archive.recordBookVariant(receipt.converted, for: owner.book.id, account: archiveID(for: account),
-                                                    layout: batch.layout, kind: owner.isExcerpt ? .edited : .converted)
+                    for group in receipt.groups {
+                        await archive.recordBookVariant(group, for: owner.book.id, account: archiveID(for: account),
+                                                        layout: batch.layout, kind: owner.isExcerpt ? .edited : .converted)
+                    }
                     if activeAccountID == account.id { scheduleFileCheck() }
                 }
             case .editedBook(let work):
@@ -1919,7 +1926,9 @@ final class WorkspaceModel {
         let candidates: [URL] = switch destination {
         case .off: []
         case .original: (retry ? receipt.original : receipt.addedOriginal).filter { AppleBooks.supports($0) }
-        case .m4b: (retry ? receipt.converted : receipt.addedConverted).filter { $0.pathExtension.lowercased() == "m4b" }
+        case .m4b: receipt.groups.first { group in
+            group.first?.pathExtension.lowercased() == "m4b" && (retry || group.allSatisfy(receipt.addedConverted.contains))
+        } ?? []
         }
         guard !candidates.isEmpty else { return receipt.note }
         transfers[index].booksImportPending = true
@@ -2265,15 +2274,37 @@ final class WorkspaceModel {
         sendShelfUploads()
     }
 
+    private func showShelfChoiceWarning() {
+        let alert = NSAlert()
+        alert.messageText = "Choose a conversion in Audiobookshelf settings"
+        alert.informativeText = "The selected conversion was removed. No substitute was uploaded."
+        alert.runModal()
+    }
+
     func queueShelfBooks(_ books: [AudibleBook]) async {
         do {
             guard let account = activeAccount, let destination = shelfSettings.destination else { throw ShelfError.destination }
             let root = layout
+            var output: ConversionPreferences?
+            if conversionPreferences.outputs.count > 1 || conversionPreferences.uploadOutput == nil {
+                let choice = NSAlert()
+                choice.messageText = "Choose a conversion to upload"
+                let picker = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 320, height: 26))
+                let settings = conversionPreferences
+                picker.addItems(withTitles: settings.outputs.indices.map { settings.label(at: $0) })
+                picker.selectItem(at: settings.outputs.firstIndex { $0.outputID == settings.uploadID } ?? 0)
+                picker.setAccessibilityLabel("Conversion to upload")
+                choice.accessoryView = picker
+                choice.addButton(withTitle: "Upload")
+                choice.addButton(withTitle: "Cancel")
+                guard choice.runModal() == .alertFirstButtonReturn else { return }
+                output = settings.outputs[picker.indexOfSelectedItem]
+            }
             let includePDF = shelfSettings.includePDFs
             var items: [ShelfBook] = []
             for book in books {
                 if let item = await archive.shelfBook(
-                    book, account: archiveID(for: account), layout: root, matches: localAudio(for: book), includePDF: includePDF
+                    book, account: archiveID(for: account), layout: root, matches: localAudio(for: book), output: output, includePDF: includePDF
                 ) { items.append(item) }
             }
             guard !items.isEmpty else { throw ShelfError.noFiles }
@@ -2420,7 +2451,7 @@ extension WorkspaceModel {
     }
 
     func queueBookFileConversion(_ copy: BookFileCopy, request: BookFilesRequest, format: ConversionFormat,
-                                 chapters: ConversionChapterMode) throws {
+                                 chapters: ConversionChapterMode, useConfigured: Bool = false) throws {
         guard canManageBookFiles(request), didRestoreTransfers, copy.kind.isAudio, copy.isComplete else {
             throw BookFilesError.unavailable
         }
@@ -2429,7 +2460,7 @@ extension WorkspaceModel {
             guard let revision = FileRevision(member.url), revision == member.revision else { throw BookFilesError.stale }
             return BookEditSource(audio: member.audio, revision: revision)
         }
-        var settings = conversionPreferences
+        var settings = useConfigured ? conversionPreferences : conversionPreferences.outputs[0]
         settings.format = format
         settings.chapterMode = chapters
         settings.moveAAXToTrash = false

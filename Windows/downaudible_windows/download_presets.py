@@ -37,9 +37,16 @@ def stored_presets(settings):
             continue
         if any(type(conversion.get(key, default)) is not type(default) for key, default in DEFAULT_CONVERSION.items()):
             continue
-        conversion = {key: conversion.get(key, default) for key, default in DEFAULT_CONVERSION.items()}
+        conversion = {key: value for key, value in conversion.items()
+                      if key in DEFAULT_CONVERSION or key in ("additional", "output_id", "upload_id")}
+        conversion = {**DEFAULT_CONVERSION, **conversion}
+        if not isinstance(conversion.get("additional", []), list):
+            continue
         try:
-            ConversionOptions.read(conversion).validate()
+            for item in [conversion, *conversion.get("additional", [])]:
+                if not isinstance(item, dict):
+                    raise ValueError
+                ConversionOptions.read(item).validate()
         except ValueError:
             continue
         valid[name] = {

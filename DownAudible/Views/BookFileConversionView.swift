@@ -7,6 +7,7 @@ struct BookFileConversionView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var format: ConversionFormat
     @State private var chapters: ConversionChapterMode
+    @State private var configured = true
     @State private var error: String?
 
     init(model: WorkspaceModel, request: BookFilesRequest, copy: BookFileCopy) {
@@ -23,11 +24,17 @@ struct BookFileConversionView: View {
             Text("The new files appear under this book in Manage Book Files.")
                 .foregroundStyle(.secondary)
             Form {
+                if model.conversionPreferences.outputs.count > 1 {
+                    Toggle("Use all configured conversions", isOn: $configured)
+                    if configured { Text(model.conversionPreferences.formats) }
+                }
+                if !configured || model.conversionPreferences.outputs.count == 1 {
                 Picker("Output format", selection: $format) {
                     ForEach(ConversionFormat.allCases) { Text($0.displayName).tag($0) }
                 }
                 Picker("Chapters", selection: $chapters) {
                     ForEach(ConversionChapterMode.allCases) { Text($0.displayName).tag($0) }
+                }
                 }
             }
             if let error {
@@ -46,7 +53,8 @@ struct BookFileConversionView: View {
 
     private func start() {
         do {
-            try model.queueBookFileConversion(copy, request: request, format: format, chapters: chapters)
+            try model.queueBookFileConversion(copy, request: request, format: format, chapters: chapters,
+                                              useConfigured: configured && model.conversionPreferences.outputs.count > 1)
             dismiss()
         } catch {
             self.error = error.localizedDescription

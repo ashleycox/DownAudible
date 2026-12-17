@@ -114,7 +114,10 @@ struct ConverterView: View {
         }
     }
 
-    private var formatPicker: some View {
+    @ViewBuilder private var formatPicker: some View {
+        if model.conversionPreferences.outputs.count > 1 {
+            Text(model.conversionPreferences.formats)
+        } else {
         Picker("Format", selection: $model.conversionPreferences.format) {
             ForEach(ConversionFormat.allCases) { format in
                 Text(format.displayName).tag(format)
@@ -122,6 +125,7 @@ struct ConverterView: View {
         }
         .fixedSize()
         .appHelp("Choose the file type for the converted audio.")
+        }
     }
 
     private var conversionOptions: some View {
@@ -217,7 +221,7 @@ private struct ConversionCommandContext {
     var canConvert: Bool {
         guard model.didRestoreTransfers, !model.isTransferring, !model.isPreparingFiles, model.layout.isValid else { return false }
         let inputs = conversionFiles
-        return !inputs.isEmpty && (model.hasValidActivationBytes || !inputs.contains { $0.format == "aax" })
+        return model.conversionPreferences.configurationError == nil && !inputs.isEmpty && (model.hasValidActivationBytes || !inputs.contains { $0.format == "aax" })
     }
 
     func convert() {

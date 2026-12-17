@@ -262,6 +262,17 @@ class ShelfUploadsDialog(wx.Dialog):
             self.note.SetLabel("Select books in the Library first." if selected else "Open an Audible library first.")
             return
         account = self.frame.settings.get("audible_account")
+        from .state import conversion_outputs, output_id, output_labels
+        profile = self.frame.settings["conversion"]
+        ids = [output_id(item) for item in conversion_outputs(profile)]
+        conversion_id = None
+        if len(ids) > 1:
+            with wx.SingleChoiceDialog(self, "Conversion to upload", "Audiobookshelf", output_labels(profile)) as choice:
+                selected_id = profile.get("upload_id", ids[0])
+                choice.SetSelection(ids.index(selected_id) if selected_id in ids else 0)
+                if choice.ShowModal() != wx.ID_OK:
+                    return
+                conversion_id = ids[choice.GetSelection()]
         book_rows = [(book, profile_id(book, account), tuple(self.frame.match_paths(book))) for book in deepcopy(books)]
         receipts = self.frame.data_dir / "Receipts"
         archive = self.frame.selected_archive_root()
@@ -281,7 +292,7 @@ class ShelfUploadsDialog(wx.Dialog):
             for book, owner, matches in book_rows:
                 try:
                     prepared.append(archive_upload(book, indexes[owner].get(book["asin"], ()), archive,
-                                                   matches=matches, include_pdf=include_pdf))
+                                                   matches=matches, include_pdf=include_pdf, conversion_id=conversion_id))
                 except (OSError, ShelfError):
                     missing += 1
             try:

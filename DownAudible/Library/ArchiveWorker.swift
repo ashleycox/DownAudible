@@ -123,7 +123,7 @@ actor ArchiveWorker {
         var isCurrent: Bool { FileRevision(url) == revision }
 
         init?(url: URL) {
-            guard url.pathExtension.lowercased() == "mp3", let before = FileRevision(url),
+            guard ["mp3", "m4a", "m4b"].contains(url.pathExtension.lowercased()), let before = FileRevision(url),
                   let handle = try? FileHandle(forReadingFrom: url) else { return nil }
             defer { try? handle.close() }
             var hash = SHA256()
@@ -301,11 +301,14 @@ actor ArchiveWorker {
             if options.downloadChapters { record.chapters?.removeValue(forKey: audible.options.chapterStyle.rawValue) }
             if options.downloadAnnotations { record.annotations = nil }
         }
-        let recipe = try Self.recipeKey(conversion)
-        let cleansUpAAX = !repairAudio && conversion.cleansUpAAX && options.makesConversion && !options.keepOriginal
+        if let issue = conversion.configurationError, options.makesConversion { throw WorkError.noExtras(issue) }
+        let outputs = conversion.outputs
+        let recipes = try outputs.map(Self.recipeKey)
+        let recipe = recipes.joined(separator: "+")
+        let cleansUpAAX = !repairAudio && outputs.contains(where: \.cleansUpAAX) && options.makesConversion && !options.keepOriginal
         if !sameAttempt || !cleansUpAAX { record.aaxCleanup = nil }
-        var converted = options.makesConversion ? record.outputs(for: conversion, key: recipe) : []
-        let needsConversion = options.makesConversion && converted.isEmpty
+        var groups = options.makesConversion ? zip(outputs, recipes).map { record.outputs(for: $0, key: $1) } : []
+        let needsConversion = groups.contains(where: \.isEmpty)
         var addedOriginal: [URL] = []
         var addedConverted: [URL] = []
         var usesAudioStaging = false
@@ -367,17 +370,17 @@ actor ArchiveWorker {
         }
         let artwork = try await getArtwork(
             book, audible: audible, staging: staging, title: title, layout: layout,
-            format: extrasFormat, saveFiles: options.downloadCover, embed: needsConversion && conversion.embedArtwork,
+            format: extrasFormat, saveFiles: options.downloadCover, embed: needsConversion && outputs.contains(where: \.embedArtwork),
             record: &record, key: key, issues: &issues, feedback: feedback, progress: progress
         )
 
         if needsConversion {
             await feedback(.preparingConversion)
             await progress("Preparing conversion", nil)
-            let needsChapters = conversion.embedChapters || conversion.chapterMode == .separate
+            let needsChapters = outputs.contains { $0.embedChapters || $0.chapterMode == .separate }
             let chapters = needsChapters ? try await chapterMetadata(for: book, audible: audible) : []
             let metadata = Self.bookMetadata(book, chapters: chapters)
-            func convertSources(_ sources: [Source]) async throws -> [URL] {
+            func convertSources(_ sources: [Source], output: ConversionPreferences) async throws -> [URL] {
                 var inputs: [MediaInput] = []
                 for source in sources {
                     let audio = StoredAudio(url: source.originalURL ?? source.audio.url, asin: source.audio.asin)
@@ -387,8 +390,8 @@ actor ArchiveWorker {
                     inputs.append(MediaInput(url: source.audio.url, credentials: credentials))
                 }
                 return try await convertAudio(
-                    inputs, audible: audible, title: title, layout: layout, preferences: conversion,
-                    metadata: metadata, artwork: artwork, progress: progress
+                    inputs, audible: audible, title: title, layout: layout, preferences: output,
+                    metadata: metadata, artwork: output.embedArtwork ? artwork : nil, progress: progress
                 )
             }
 
@@ -397,35 +400,47 @@ actor ArchiveWorker {
             } else {
                 []
             }
-            do {
-                converted = try await convertSources(sources)
-                record.aaxCleanup = originalsToTrash.isEmpty ? nil
-                    : AAXCleanup(recipe: recipe, sources: originalsToTrash, converted: converted)
-            } catch {
+            var inputs = sources
+            var fellBack = false
+            for index in outputs.indices where groups[index].isEmpty {
                 try Task.checkCancellation()
-                guard audible.options.format.allowsFallback, book.isDownloadable,
-                      sources.contains(where: { $0.audio.url.pathExtension.lowercased() == "aax" }),
-                      (error as? AudibleError) == .activation || (error as? MediaError) == .activationRequired else {
-                    throw error
+                let output = outputs[index]
+                await progress("Converting \(conversion.label(at: index))", nil)
+                do {
+                    groups[index] = try await convertSources(inputs, output: output)
+                } catch {
+                    try Task.checkCancellation()
+                    guard !fellBack, audible.options.format.allowsFallback, book.isDownloadable,
+                          inputs.contains(where: { $0.audio.url.pathExtension.lowercased() == "aax" }),
+                          (error as? AudibleError) == .activation || (error as? MediaError) == .activationRequired else {
+                        throw error
+                    }
+                    await feedback(.downloading)
+                    usesAudioStaging = true
+                    inputs = try await downloadSources(
+                        book, account: account, audible: audible, root: layout.root, format: .aaxcOnly,
+                        meter: meter, progress: progress
+                    )
+                    fellBack = true
+                    await feedback(.downloaded)
+                    await feedback(.preparingConversion)
+                    groups[index] = try await convertSources(inputs, output: output)
                 }
-                await feedback(.downloading)
-                usesAudioStaging = true
-                let fallback = try await downloadSources(
-                    book, account: account, audible: audible, root: layout.root, format: .aaxcOnly,
-                    meter: meter, progress: progress
-                )
-                await feedback(.downloaded)
-                await feedback(.preparingConversion)
-                converted = try await convertSources(fallback)
-                record.aaxCleanup = nil
+                let files = groups[index]
+                guard !files.isEmpty else { throw ArchiveError.noAudio }
+                if output.chapterMode == .separate && files.count == 1 {
+                    issues.append("One \(output.format.displayName) file was saved because there were no further chapter boundaries.")
+                }
+                addedConverted += files
+                record.addConversion(files, key: recipes[index])
+                if record.conversionDates == nil { record.conversionDates = [:] }
+                for file in files { record.conversionDates?[file] = .now }
+                if !fellBack, !originalsToTrash.isEmpty, !groups.contains(where: \.isEmpty) {
+                    record.aaxCleanup = AAXCleanup(recipe: recipe, sources: originalsToTrash, converted: groups.flatMap { $0 })
+                }
+                save(&record, for: key, written: files)
+                await feedback(.converted)
             }
-            addedConverted = converted
-            record.addConversion(converted, key: recipe)
-            let finished = Date.now
-            if record.conversionDates == nil { record.conversionDates = [:] }
-            for file in converted { record.conversionDates?[file] = finished }
-            save(&record, for: key, written: converted)
-            await feedback(.converted)
             if usesAudioStaging {
                 do {
                     try IncompleteDownloads.clear(for: book.id, account: account, root: layout.root)
@@ -463,6 +478,7 @@ actor ArchiveWorker {
             options: options, record: &record, key: key, issues: &issues, feedback: feedback, progress: progress
         )
 
+        let converted = groups.flatMap { $0 }
         let replacement = converted.isEmpty ? record.originals.map(\.url) : converted
         if repairAudio && !replacement.isEmpty && replacement.allSatisfy(record.contains) {
             // Complete copies and extra files stay indexed. Repair never deletes files from disk.
@@ -483,7 +499,7 @@ actor ArchiveWorker {
         return ExportReceipt(
             url: output, original: originals, converted: converted,
             addedOriginal: addedOriginal, addedConverted: addedConverted,
-            removedAAX: cleanup.removed, note: note
+            removedAAX: cleanup.removed, note: note, outputGroups: groups
         )
     }
 
@@ -510,6 +526,8 @@ actor ArchiveWorker {
                 total + (part.downloadedBytes ?? Int64(Self.fileSize(part.audio) ?? 0))
             }
             try await meter?.pacer.complete(permit, bytes: bytes)
+            let formats = Set(download.parts.map { $0.audio.pathExtension.uppercased() })
+            await progress("Downloaded \(formats.sorted().joined(separator: ", ")) audio", 1)
             return download.parts.map {
                 Source(
                     audio: StoredAudio(url: $0.audio, asin: $0.asin), credentials: $0.credentials,
@@ -533,6 +551,36 @@ actor ArchiveWorker {
         feedback: @escaping @Sendable (FeedbackMilestone) async -> Void = { _ in },
         progress: @escaping Progress
     ) async throws -> ExportReceipt {
+        if let error = conversion.configurationError { throw WorkError.noExtras(error) }
+        if conversion.outputs.count > 1 {
+            let attempt = requestID ?? UUID()
+            let original = conversion.outputs.contains(where: \.cleansUpAAX) ? AAXOriginal(url: file.url) : nil
+            var groups: [[URL]] = [], added: [URL] = []
+            for var output in conversion.outputs {
+                try Task.checkCancellation()
+                output.moveAAXToTrash = false
+                let result = try await convert(file, audible: audible, layout: layout, activationBytes: activationBytes,
+                                               existingFiles: existingFiles, conversion: output, requestID: attempt,
+                                               feedback: feedback, progress: progress)
+                groups.append(result.converted)
+                added += result.addedConverted
+            }
+            let files = groups.flatMap { $0 }
+            guard let first = files.first else { throw ArchiveError.noAudio }
+            var result = ExportReceipt(url: first, converted: files, addedConverted: added, outputGroups: groups)
+            if let original, !added.isEmpty {
+                let key = recordKey(layout, "Local file", file.url.standardizedFileURL.path)
+                var record = existingRecord(key)
+                let recipe = try conversion.outputs.map(Self.recipeKey).joined(separator: "+")
+                record.aaxCleanup = AAXCleanup(recipe: recipe, sources: [original], converted: files)
+                save(&record, for: key, written: [])
+                let cleanup = try finishAAXCleanup(record: &record, key: key, recipe: recipe,
+                                                   converted: files, forgetArchivedOriginals: true)
+                result.removedAAX = cleanup.removed
+                if !cleanup.issues.isEmpty { result.note = cleanup.issues.joined(separator: " ") }
+            }
+            return result
+        }
         let key = recordKey(layout, "Local file", file.url.standardizedFileURL.path)
         guard activeRecords.insert(key).inserted else { throw WorkError.alreadyRunning }
         defer { activeRecords.remove(key) }
@@ -959,7 +1007,7 @@ actor ArchiveWorker {
 
     func shelfBook(
         _ book: AudibleBook, account: String, layout: ArchiveLayout, preferred: [URL] = [],
-        matches: [URL] = [], includePDF: Bool
+        matches: [URL] = [], output: ConversionPreferences? = nil, includePDF: Bool
     ) -> ShelfBook? {
         loadRecords()
         let currentKey = recordKey(layout, account, book.id)
@@ -974,6 +1022,13 @@ actor ArchiveWorker {
         }
         var selected = candidates.first { record in preferred.contains(where: record.contains) }
         var audio = valid(preferred) ? preferred : []
+        if let output, let key = try? Self.recipeKey(output) {
+            guard let record = candidates.first(where: { valid($0.outputs(for: output, key: key)) }) else { return nil }
+            selected = record
+            audio = record.outputs(for: output, key: key)
+        } else if !preferred.isEmpty && audio.isEmpty {
+            return nil
+        }
         if audio.isEmpty {
             for record in candidates {
                 let converted = record.conversions?.keys.sorted().compactMap { record.conversions?[$0] } ?? []
@@ -1634,6 +1689,18 @@ extension ArchiveWorker {
     func convertBookFile(_ work: BookFileConversion, account: String, audible: AudibleClient, layout: ArchiveLayout,
                          conversion: ConversionPreferences, requestID: UUID,
                          feedback: @escaping @Sendable (FeedbackMilestone) async -> Void, progress: @escaping Progress) async throws -> ExportReceipt {
+        if let error = conversion.configurationError { throw WorkError.noExtras(error) }
+        if conversion.outputs.count > 1 {
+            var groups: [[URL]] = []
+            for output in conversion.outputs {
+                let result = try await convertBookFile(work, account: account, audible: audible, layout: layout,
+                                                       conversion: output, requestID: requestID, feedback: feedback, progress: progress)
+                groups.append(result.converted)
+            }
+            let files = groups.flatMap { $0 }
+            guard let first = files.first else { throw ArchiveError.noAudio }
+            return ExportReceipt(url: first, converted: files, addedConverted: files, outputGroups: groups)
+        }
         let key = recordKey(layout, "Book File Conversion", requestID.uuidString)
         guard activeRecords.insert(key).inserted else { throw WorkError.alreadyRunning }
         defer { activeRecords.remove(key) }

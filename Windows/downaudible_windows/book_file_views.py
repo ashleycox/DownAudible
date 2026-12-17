@@ -185,6 +185,10 @@ class BookCopyConversionDialog(wx.Dialog):
         layout = wx.BoxSizer(wx.VERTICAL)
         note = wx.StaticText(self, label="Save a new copy and track it with this book.")
         layout.Add(note, 0, wx.EXPAND | wx.ALL, gap)
+        self.use_all = wx.CheckBox(self, label="Use all configured conversions")
+        self.use_all.SetValue(bool(self.options.get("additional")))
+        self.use_all.Show(self.use_all.IsChecked())
+        layout.Add(self.use_all, 0, wx.ALL, gap)
         choices = wx.FlexGridSizer(cols=2, vgap=gap, hgap=gap)
         choices.AddGrowableCol(1)
         self.format = wx.Choice(self, choices=[name.upper() for name in sorted(OUTPUT_FORMATS)], name="Output format")
@@ -196,6 +200,12 @@ class BookCopyConversionDialog(wx.Dialog):
             if wx.Platform == "__WXMSW__":
                 control.SetAccessibleName(name)
             choices.Add(control, 1, wx.EXPAND)
+        def update(_event=None):
+            self.format.Enable(not self.use_all.IsChecked())
+            self.chapters.Enable(not self.use_all.IsChecked())
+
+        self.use_all.Bind(wx.EVT_CHECKBOX, update)
+        update()
         layout.Add(choices, 0, wx.EXPAND | wx.ALL, gap)
         controls = self.CreateStdDialogButtonSizer(wx.OK | wx.CANCEL)
         accept = self.FindWindowById(wx.ID_OK)
@@ -208,6 +218,8 @@ class BookCopyConversionDialog(wx.Dialog):
         self.format.SetFocus()
 
     def accept(self, _event):
+        if not self.use_all.IsChecked():
+            self.options["additional"] = []
         self.options.update(format=self.format.GetStringSelection().lower(),
                             chapter_mode=CHAPTER_MODES[self.chapters.GetSelection()][0])
         try:

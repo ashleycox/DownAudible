@@ -235,7 +235,7 @@ private struct DownloadPreferencesView: View {
                 Toggle("Prefer whole-book downloads", isOn: $model.apiOptions.prefersWholeBookDownloads)
                     .disabled(!model.downloadOptions.downloadAudio)
                     .appHelp("Ask for the whole book before requesting individual parts.")
-                Toggle("Convert downloads to \(model.conversionPreferences.format.displayName)", isOn: $model.downloadOptions.convert)
+                Toggle("Convert downloads to \(model.conversionPreferences.formats)", isOn: $model.downloadOptions.convert)
                     .disabled(!model.downloadOptions.downloadAudio)
                     .appHelp("Convert downloaded audio using the current Conversion settings.")
                 Toggle("Keep the original after conversion", isOn: $model.downloadOptions.keepOriginal)
@@ -290,7 +290,7 @@ private struct DownloadPreferencesView: View {
                     }
                 }
                 .appHelp("Choose which newly saved audio to send to Apple Books.")
-                if model.appleBooksDestination == .m4b && model.conversionPreferences.format != .m4b {
+                if model.appleBooksDestination == .m4b && !model.conversionPreferences.outputs.contains(where: { $0.format == .m4b }) {
                     Text("Choose M4B in Conversion to send converted files to Apple Books.")
                         .foregroundStyle(.secondary)
                 }

@@ -15,6 +15,72 @@ struct ConversionPreferences: Codable, Hashable, Sendable {
     private var losslessChapterAudio: Bool?
     private var trashConvertedAAX: Bool?
 
+    // Older preferences, presets and queues contain the first conversion inline.
+    private var identifier: String?
+    private var additional: [Self]?
+    private var uploadChoice: String?
+
+    var outputID: String { identifier ?? "primary" }
+    var outputs: [Self] {
+        get {
+            var first = self
+            first.additional = nil
+            first.uploadChoice = nil
+            return [first] + (additional ?? [])
+        }
+        set {
+            guard let first = newValue.first else { return }
+            let selected = uploadID
+            self = first
+            additional = newValue.count > 1 ? Array(newValue.dropFirst()) : nil
+            uploadChoice = selected == outputID ? nil : selected
+        }
+    }
+
+    var uploadID: String {
+        get { uploadChoice ?? outputID }
+        set { uploadChoice = newValue == outputID ? nil : newValue }
+    }
+
+    var uploadOutput: Self? { outputs.first { $0.outputID == uploadID } }
+    var formats: String { outputs.map { $0.format.displayName }.joined(separator: " + ") }
+    var configurationError: String? {
+        if outputs.contains(where: \.hasIncompatibleBitrate) { return "Choose a compatible bitrate and sample rate." }
+        if Set(outputs.map(\.outputRecipe)).count != outputs.count { return "Change or remove the duplicate conversion." }
+        return nil
+    }
+
+    @discardableResult mutating func addOutput() -> Int {
+        var next = Self()
+        next.identifier = UUID().uuidString
+        let used = Set(outputs.map(\.outputRecipe))
+        outer: for rate in ConversionBitrate.allCases {
+            for format in [ConversionFormat.mp3, .m4b, .m4a] {
+                for chapters in [ConversionChapterMode.separate, .single] {
+                    next.format = format
+                    next.chapterMode = chapters
+                    next.bitrate = rate
+                    if !used.contains(next.outputRecipe) { break outer }
+                }
+            }
+        }
+        outputs.append(next)
+        return outputs.count - 1
+    }
+
+    func label(at index: Int) -> String {
+        let item = outputs[index]
+        var name = item.summary
+        if item.format == .mp3 && item.mp3BitrateMode == .variable {
+            name += " · \(item.mp3Quality.displayName)"
+        } else if item.bitrate != .automatic {
+            name += " · \(item.bitrate.displayName)"
+        }
+        if item.channels != .automatic { name += " · \(item.channels.displayName)" }
+        if outputs.filter({ $0.summary == item.summary }).count > 1 { name += " (\(index + 1))" }
+        return name
+    }
+
     var copyChapterAudio: Bool {
         get { losslessChapterAudio == true }
         set { losslessChapterAudio = newValue ? true : nil }
@@ -42,6 +108,9 @@ struct ConversionPreferences: Codable, Hashable, Sendable {
 
     var outputRecipe: Self {
         var recipe = self
+        recipe.identifier = nil
+        recipe.additional = nil
+        recipe.uploadChoice = nil
         if format != .mp3 { recipe.mp3BitrateMode = .automatic }
         if recipe.mp3BitrateMode != .variable {
             recipe.mp3Quality = .high

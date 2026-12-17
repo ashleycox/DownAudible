@@ -124,6 +124,8 @@ struct ExportReceipt: Sendable {
     var removedAAX: Set<URL> = []
     var note: String?
 
+    var outputGroups: [[URL]] = []
+    var groups: [[URL]] { outputGroups.isEmpty && !converted.isEmpty ? [converted] : outputGroups }
     var audioFiles: [URL] { original + converted }
 }
 

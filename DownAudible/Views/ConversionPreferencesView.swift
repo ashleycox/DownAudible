@@ -3,6 +3,59 @@ import SwiftUI
 struct ConversionPreferencesView: View {
     @Binding var preferences: ConversionPreferences
 
+    @State private var selected = 0
+
+    var body: some View {
+        Section {
+            if preferences.outputs.count > 1 {
+                List(selection: Binding<Int?>(get: { selected }, set: { if let index = $0 { selected = index } })) {
+                    ForEach(preferences.outputs.indices, id: \.self) { index in
+                        Text(preferences.label(at: index)).tag(index)
+                    }
+                }
+                .frame(height: 90)
+                .accessibilityLabel("Conversions")
+            }
+            HStack {
+                Button("Add Conversion", systemImage: "plus") { selected = preferences.addOutput() }
+                    .appHelp("Create another output from the same source audio.")
+                if preferences.outputs.count > 1 {
+                    Button("Remove Conversion", systemImage: "minus") {
+                        let index = min(selected, preferences.outputs.count - 1)
+                        selected = max(0, index - 1)
+                        preferences.outputs.remove(at: index)
+                    }
+                    .appHelp("Remove this conversion from future jobs. Saved audio stays in place.")
+                }
+            }
+            if let error = preferences.configurationError { Text(error).foregroundStyle(.red) }
+            if preferences.uploadOutput == nil {
+                Text("Choose a replacement conversion in Audiobookshelf settings.").foregroundStyle(.secondary)
+            }
+        }
+        ConversionEditor(preferences: $preferences.outputs[min(selected, preferences.outputs.count - 1)])
+    }
+}
+
+struct UploadConversionPicker: View {
+    @Binding var preferences: ConversionPreferences
+
+    var body: some View {
+        if preferences.outputs.count > 1 || preferences.uploadOutput == nil {
+            Picker("Conversion to upload", selection: $preferences.uploadID) {
+                if preferences.uploadOutput == nil { Text("Choose a conversion…").tag(preferences.uploadID) }
+                ForEach(preferences.outputs.indices, id: \.self) { index in
+                    Text(preferences.label(at: index)).tag(preferences.outputs[index].outputID)
+                }
+            }
+            .appHelp("Send this complete set of audio files to Audiobookshelf.")
+        }
+    }
+}
+
+private struct ConversionEditor: View {
+    @Binding var preferences: ConversionPreferences
+
     var body: some View {
         Section {
             Picker("Output format", selection: $preferences.format) {

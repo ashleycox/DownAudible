@@ -551,7 +551,7 @@ struct DownloadOptionsView: View {
 
     private var canDownload: Bool {
         layout.isValid && options.hasSelection && !eligibleBooks.isEmpty && model.canStartDownloads
-            && (!options.makesConversion || !conversion.hasIncompatibleBitrate)
+            && (!options.makesConversion || conversion.configurationError == nil)
     }
 
     private var eligibleBooks: [AudibleBook] {
@@ -582,27 +582,34 @@ struct DownloadOptionsView: View {
                 Toggle("Download audio", isOn: $options.downloadAudio)
                     .disabled(request.restartsIncomplete)
                     .appHelp("Include audiobook audio in this batch.")
-                Toggle("Convert to \(conversion.format.displayName)", isOn: $options.convert)
+                Toggle("Convert to \(conversion.formats)", isOn: $options.convert)
                     .disabled(!options.downloadAudio)
                     .appHelp("Convert downloaded audio using the output format below.")
                 if options.downloadAudio && options.convert {
                     Toggle("Keep the original after conversion", isOn: $options.keepOriginal)
                         .padding(.leading, 20)
                         .appHelp("Keep the original audio alongside the converted files.")
-                    Picker("Output format", selection: $conversion.format) {
-                        ForEach(ConversionFormat.allCases) { format in
-                            Text(format.displayName).tag(format)
+                    if conversion.outputs.count > 1 {
+                        ForEach(conversion.outputs.indices, id: \.self) { index in
+                            Text(conversion.label(at: index))
                         }
-                    }
-                    .padding(.leading, 20)
-                    Picker("Chapters", selection: $conversion.chapterMode) {
-                        ForEach(ConversionChapterMode.allCases) { mode in
-                            Text(mode.displayName).tag(mode)
+                        UploadConversionPicker(preferences: $conversion)
+                    } else {
+                        Picker("Output format", selection: $conversion.format) {
+                            ForEach(ConversionFormat.allCases) { format in
+                                Text(format.displayName).tag(format)
+                            }
                         }
+                        .padding(.leading, 20)
+                        Picker("Chapters", selection: $conversion.chapterMode) {
+                            ForEach(ConversionChapterMode.allCases) { mode in
+                                Text(mode.displayName).tag(mode)
+                            }
+                        }
+                        .padding(.leading, 20)
                     }
-                    .padding(.leading, 20)
-                    if conversion.hasIncompatibleBitrate {
-                        Text("Choose a compatible bitrate and sample rate in Conversion settings.")
+                    if let message = conversion.configurationError {
+                        Text(message)
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -676,11 +683,13 @@ struct DownloadOptionsView: View {
                         .lineLimit(nil)
                 }
             }
-            if options.makesConversion, let path = previewPath(
-                for: book, format: conversion.format.fileExtension,
-                separateChapter: conversion.chapterMode == .separate
-            ) {
-                Text(path).appHelp(path)
+            if options.makesConversion {
+                ForEach(conversion.outputs, id: \.outputID) { output in
+                    if let path = previewPath(for: book, format: output.format.fileExtension,
+                                              separateChapter: output.chapterMode == .separate) {
+                        Text(path).appHelp(path)
+                    }
+                }
             }
             if !options.downloadAudio && options.hasSelection,
                let path = previewPath(for: book, format: existingFormat ?? "extras", folderOnly: true) {

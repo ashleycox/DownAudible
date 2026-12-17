@@ -55,6 +55,38 @@ class LibraryJobTests(TestCase):
         self.assertEqual(audio.read_bytes(), b"synthetic original")
         self.client.run.assert_not_called()
 
+    def test_multiple_outputs_retry_only_unfinished_group_and_send_selected_copy(self):
+        audio = self.root / "Source.m4a"
+        audio.write_bytes(b"original")
+        self.job["matched_sources"] = [str(audio)]
+        profile = self.settings["conversion"]
+        profile.update(additional=[dict(profile, format="mp3", chapter_mode="separate", output_id="chapters")],
+                       upload_id="chapters")
+        attempted, sent = [], []
+        self.runner.completed_download = lambda book, receipt: sent.append(receipt.groups["conversion"])
+
+        def convert(inputs, directory, options, *, destinations, **fields):
+            attempted.append(options["format"])
+            if len(attempted) == 2:
+                raise InterruptedError
+            specs = [OutputSpec("mp3", chapter_number=i, chapter_title=f"Part {i}") for i in (1, 2)]
+            files = destinations(specs if options["format"] == "mp3" else [OutputSpec("m4b")])
+            for file in files:
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_bytes(b"synthetic")
+            return files
+
+        self.tools.convert.side_effect = convert
+        with self.assertRaises(InterruptedError):
+            self.run_job()
+        self.assertFalse(sent)
+        files, warnings = self.run_job()
+        self.assertEqual(warnings, [])
+        self.assertEqual(attempted, ["m4b", "mp3", "mp3"])
+        self.assertEqual(sent, [[str(path) for path in files if path.suffix == ".mp3"]])
+        self.assertEqual(len(sent[0]), 2)
+        self.assertTrue(all(call.args[0] == "chapters" for call in self.client.run.call_args_list))
+
     def test_library_bound_conversions_keep_original_and_track_outputs_individually(self):
         audio = self.root / "Source.m4a"
         audio.write_bytes(b"synthetic original")

@@ -55,6 +55,33 @@ DEFAULTS = {
 }
 
 
+def conversion_outputs(profile):
+    primary = {k: v for k, v in profile.items() if k not in ("additional", "upload_id")}
+    return [primary, *profile.get("additional", [])]
+
+
+def output_id(profile):
+    return profile.get("output_id", "primary")
+
+
+def output_labels(profile):
+    labels = []
+    for item in conversion_outputs(profile):
+        name = item["format"].upper() + (" · by chapter" if item["chapter_mode"] == "separate" else " · one file")
+        if item["format"] == "mp3" and item.get("mp3_bitrate_mode") == "variable":
+            name += f" · V{item['mp3_quality']}"
+        elif item.get("bitrate"):
+            name += f" · {item['bitrate']} kbps"
+        if item.get("channels"):
+            name += " · Mono" if item["channels"] == 1 else " · Stereo"
+        labels.append(name)
+    return [f"{name} ({i + 1})" if labels.count(name) > 1 else name for i, name in enumerate(labels)]
+
+
+def output_formats(profile):
+    return " + ".join(item["format"].upper() for item in conversion_outputs(profile))
+
+
 def default_archive() -> Path:
     return Path.home() / "Documents" / "Audiobooks"
 
