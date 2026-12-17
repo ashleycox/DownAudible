@@ -1943,3 +1943,83 @@ extension ArchiveWorker {
         return try PortableArchive.perform(plan)
     }
 }
+
+extension ArchiveWorker {
+    func trackedFiles() -> Set<URL> {
+        loadRecords()
+        return Set(records.values.flatMap { record in
+            Array(record.knownFiles) + (record.bookVariants ?? []).flatMap(\.files)
+        })
+    }
+
+    func discover(in folder: URL, books: [AudibleBook], existing: Set<String>, excluded: Set<URL>,
+                  dismissed: [URL: FileRevision], automatic: Bool) async throws -> [AudioImport.Choice] {
+        let known = trackedFiles().union(excluded)
+        let paths = try MediaTools.audioFiles(at: folder).filter { !known.contains($0) }
+        let changed = paths.filter { dismissed[$0] != FileRevision($0) }
+        guard !changed.isEmpty else { return [] }
+        let parents = Set(changed.map { $0.deletingLastPathComponent() })
+        let candidates = paths.filter { parents.contains($0.deletingLastPathComponent()) }
+        let before = candidates.map(FileRevision.init)
+        if automatic { try await Task.sleep(for: .seconds(2)) }
+        let files = try await media.scan(files: candidates)
+        guard candidates.map(FileRevision.init) == before else { return [] }
+        let stillUnknown = trackedFiles().union(excluded)
+        return try AudioImport.matches(files.filter { !stillUnknown.contains($0.url) }, books: books, existing: existing)
+    }
+
+    func importAudio(_ choice: AudioImport.Choice, book: AudibleBook, account: String,
+                     layout: ArchiveLayout, action: AudioImport.Action) throws -> [VerifiedCopy] {
+        guard activeRecords.isEmpty, !choice.incomplete, choice.files.map({ FileRevision($0.url) }) == choice.revisions else {
+            throw BookFilesError.stale
+        }
+        let title = ArchiveTitle(book)
+        var copies: [VerifiedCopy] = []
+        var paths: [URL] = []
+        for (i, file) in choice.files.enumerated() {
+            try Task.checkCancellation()
+            if action == .link {
+                paths.append(file.url)
+                continue
+            }
+            let directory = try layout.directory(for: title, format: file.format)
+            let multi = choice.files.count > 1
+            let chapter = multi && PortableArchive.playableAudio.contains(file.format)
+            let target = try availableURL(in: directory, title: title, layout: layout, extension: file.format,
+                chapterNumber: chapter ? i + 1 : nil, chapterTitle: chapter ? file.title : nil,
+                partNumber: multi && !chapter ? i + 1 : nil, originalFilename: file.url.lastPathComponent)
+            if file.url.deletingLastPathComponent().standardizedFileURL == directory.standardizedFileURL {
+                paths.append(file.url)
+            } else {
+                copies.append(try VerifiedCopy.stage(file.url, to: target, root: layout.root, revision: choice.revisions[i]))
+                paths.append(target)
+            }
+        }
+        if action == .link {
+            recordBookVariant(paths, for: book.id, account: account, layout: layout, kind: .linked)
+        } else {
+            let key = recordKey(layout, account, book.id)
+            var record = existingRecord(key)
+            if record.originals.isEmpty && ["aa", "aax", "aaxc"].contains(choice.files[0].format) {
+                record.originals = paths.map { StoredAudio(url: $0, asin: book.asin) }
+            } else {
+                record.history = (record.history ?? []) + [paths]
+            }
+            let unmanaged = Set(paths).subtracting(copies.map(\.target))
+            record.excludedFromTrash = (record.excludedFromTrash ?? []).union(unmanaged)
+            save(&record, for: key, written: paths)
+        }
+        guard let saved = defaults.data(forKey: Self.indexKey),
+              let indexed = try JSONDecoder().decode([String: Record].self, from: saved)[recordKey(layout, account, book.id)],
+              copies.allSatisfy({ indexed.contains($0.target) && indexed.knownFiles.contains($0.target) }) else {
+            throw ArchiveError.cannotSaveOutput
+        }
+        return copies
+    }
+}
+
+extension ArchiveWorker {
+    func retire(_ copies: [VerifiedCopy]) throws {
+        for copy in copies { try copy.retire() }
+    }
+}

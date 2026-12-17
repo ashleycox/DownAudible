@@ -559,6 +559,17 @@ struct ArchiveChecks {
     }
 
     private static func checkFolderMatching(in workspace: URL) async throws {
+        let book = try matchingBook("Journey", asin: "B000000011", duration: 60)
+        let tracks = try [2, 1].map { number in
+            let url = workspace.appending(path: "\(number).mp3")
+            try Data("Track \(number)".utf8).write(to: url)
+            return LocalAudioFile(url: url, format: "mp3", title: "Track", author: nil, asin: book.id,
+                                  durationSeconds: 30, trackNumber: number, trackTotal: 2)
+        }
+        let suggestions = try AudioImport.matches(tracks, books: [book], existing: [])
+        precondition(suggestions.count == 1 && suggestions[0].selected && suggestions[0].files[0].trackNumber == 1)
+        let incomplete = try AudioImport.matches([tracks[0]], books: [book], existing: [])
+        precondition(incomplete[0].incomplete && !incomplete[0].selected)
         let tools = workspace.appending(path: "ScanTools", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: tools, withIntermediateDirectories: false)
         let probe = tools.appending(path: "ffprobe")

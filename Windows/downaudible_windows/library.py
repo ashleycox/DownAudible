@@ -1605,10 +1605,13 @@ class LibraryPanel(WorkspacePanel):
 
     def populate_folder_actions(self, menu):
         folder = self.frame.matched_folder()
-        self._menu_action(menu, "Match Existing Folder…", lambda: self.frame.match_files([], folder=True),
-                          self.signed_in and not self.all_accounts)
-        self._menu_action(menu, "Rescan Matched Folder", lambda: self.frame.scan_archive(deliberate=True),
-                          self.signed_in and folder is not None)
+        from .audio_import_views import review
+        self._menu_action(menu, "Import Audiobooks from Folder…", self.frame.import_folder,
+                          self.browsing and not self.all_accounts)
+        self._menu_action(menu, "Re-scan Files for Changes", lambda: review(self.frame),
+                          self.browsing and not self.all_accounts)
+        if folder is None:
+            return
         self._menu_action(menu, "Show Matched Folder in File Explorer", lambda: self.frame.open_file(folder),
                           self.signed_in and folder is not None and folder.is_dir())
         self._menu_action(menu, "Stop Matching This Folder", self.frame.stop_matching_folder,
@@ -1657,7 +1660,6 @@ class LibraryPanel(WorkspacePanel):
         try:
             signed_in = self.is_signed_in(self.active_account_id)
             self._menu_action(menu, "Find in Library", self.focus_search, self.browsing)
-            self._menu_action(menu, "Recheck Saved Files", self.frame.recheck_saved_files, self.browsing)
             self._menu_action(menu, "Refresh All Accounts", lambda: self.refresh(all_accounts=True), bool(self.accounts))
             self._menu_action(menu, "Library Changes…", self.show_library_changes, bool(self.accounts))
             self._menu_action(menu, "Download New Titles…", self.show_pending_backups, bool(self.accounts))

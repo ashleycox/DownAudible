@@ -74,6 +74,8 @@ final class WorkspaceModel {
     var selectedFiles: Set<LocalAudioFile.ID> = []
     var localFiles: [LocalAudioFile] = []
     var activationBytes = ""
+    var audioImport: AudioImport?
+    @ObservationIgnored private var discovery: Task<Void, Never>?
     var downloadRequest: DownloadRequest?
     var bookEditRequest: BookEditRequest?
     var bookFilesRequest: BookFilesRequest?
@@ -949,6 +951,7 @@ final class WorkspaceModel {
         guard signedIn, activeAccountID == account.id, self.layout == layout,
               fileCheckRevision == revision, !Task.isCancelled else { return }
         inventory = current
+        if discovery == nil && audioImport == nil && !books.isEmpty { scheduleDiscovery() }
         validLocalMatches = valid
         missingLinkedAudio = linked.missing
         exportedFiles = current.mapValues(\.files).filter { !$0.value.isEmpty }
@@ -994,6 +997,7 @@ final class WorkspaceModel {
     }
 
     private func scheduleFileCheck() {
+        scheduleDiscovery()
         // File events already arrive in batches. Keep one additional check pending.
         guard fileCheckTask == nil else { return }
         fileCheckTask = Task { [weak self] in
@@ -2480,5 +2484,72 @@ extension WorkspaceModel {
     func bookFileRepairPlan(_ copy: BookFileCopy, backup: URL) async throws -> PortableArchivePlan {
         guard !isTransferring else { throw ArchiveVerificationError.transfersRunning }
         return try await archive.bookFileRepairPlan(copy: copy, from: PortableArchive.normalizedRoot(backup))
+    }
+}
+
+extension WorkspaceModel {
+    private func scheduleDiscovery() {
+        #if !HELP_SCREENSHOTS
+        discovery?.cancel()
+        discovery = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(2)) } catch { return }
+            guard let self else { return }
+            await self.reviewAudio(in: self.outputDirectory, automatic: true)
+            if !Task.isCancelled { self.discovery = nil }
+        }
+        #endif
+    }
+
+    func reviewAudio(in folder: URL, automatic: Bool = false) async {
+        guard canRemoveAccounts, let account = activeAccount, !books.isEmpty, audioImport == nil,
+              downloadRequest == nil, bookEditRequest == nil, !isFinishingForQuit else { return }
+        if !automatic {
+            discovery?.cancel()
+            isScanning = true
+            await recheckFiles()
+        }
+        defer { if !automatic { isScanning = false } }
+        let current = layout
+        let key = "ReviewedFiles.\(account.id)"
+        let dismissed: [URL: FileRevision] = Self.load(key, from: defaults) ?? [:]
+        let linked = matchesByAccount.values.flatMap { Array($0.manual.values) + Array($0.automatic.values) }
+        let known = Set(exportedFiles.keys).union(validLocalMatches.keys).union(localMatches.excluded)
+        do {
+            let choices = try await archive.discover(in: folder, books: books, existing: known,
+                excluded: Set(linked.joined()), dismissed: automatic ? dismissed : [:], automatic: automatic)
+            guard current == layout, account.id == activeAccountID, !Task.isCancelled, !isTransferring,
+                  audioImport == nil, !automatic || canRemoveAccounts else { return }
+            guard !choices.isEmpty else {
+                if !automatic { notice = Notice(title: "Scan Complete", message: "No unrecognised audiobook files were found.") }
+                return
+            }
+            var reviewed = dismissed
+            for choice in choices {
+                for (file, revision) in zip(choice.files, choice.revisions) { reviewed[file.url] = revision }
+            }
+            save(reviewed, as: key)
+            audioImport = AudioImport(directory: folder, account: account.id, layout: current, choices: choices)
+        } catch {
+            if !automatic { show("Couldn’t scan the folder", error: error) }
+        }
+    }
+
+    func applyImport(_ request: AudioImport, action: AudioImport.Action) async {
+        guard canRemoveAccounts, let account = activeAccount, account.id == request.account,
+              layout == request.layout else { show("Review the files again", error: BookFilesError.stale); return }
+        isScanning = true
+        defer { isScanning = false }
+        do {
+            var count = 0
+            for choice in request.choices where choice.selected {
+                guard let book = books.first(where: { $0.id == choice.asin }) else { continue }
+                let copies = try await archive.importAudio(choice, book: book, account: archiveID(for: account),
+                                                           layout: request.layout, action: action)
+                if action == .move { try await archive.retire(copies) }
+                count += choice.files.count
+            }
+            notice = Notice(title: "Import Complete", message: "\(count) files matched.")
+        } catch { show("Import stopped. Check remaining source files.", error: error) }
+        await recheckFiles()
     }
 }

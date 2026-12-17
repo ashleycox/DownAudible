@@ -91,6 +91,9 @@ class LocalAudio:
     collection_author: str | None = None
     metadata: dict[str, str] = field(default_factory=dict)
     is_segment: bool = False
+    track_number: int | None = None
+    track_total: int | None = None
+    edited: bool = False
 
 
 @dataclass(frozen=True)
@@ -466,7 +469,7 @@ class MediaTools:
             raise MediaError('The file does not contain an audio track.')
         return probe
 
-    def scan(self, path: Path, *, cancel: Event | None = None) -> list[LocalAudio]:
+    def audio_paths(self, path: Path, *, cancel: Event | None = None) -> list[Path]:
         path = Path(path).absolute()
         if path.is_file():
             files = [path]
@@ -475,12 +478,17 @@ class MediaTools:
             for folder, directories, names in os.walk(path, followlinks=False):
                 check_cancel(cancel)
                 directories[:] = [name for name in directories if not name.startswith('.')
-                                  and not _is_link(Path(folder) / name)]
+                                  and name.casefold() != 'downaudible library' and not _is_link(Path(folder) / name)]
                 files.extend(Path(folder) / name for name in names if not name.startswith('.'))
         else:
             raise MediaError('Choose an audio file or a folder that contains audio.')
-        audio = [file for file in files if file.suffix.lower().lstrip('.') in AUDIO_FORMATS
+        return [file for file in files if file.suffix.lower().lstrip('.') in AUDIO_FORMATS
                  and file.is_file() and not _is_link(file)]
+
+    def scan(self, path: Path, *, cancel: Event | None = None) -> list[LocalAudio]:
+        return self.scan_files(self.audio_paths(path, cancel=cancel), cancel)
+
+    def scan_files(self, audio, cancel=None):
         with ThreadPoolExecutor(max_workers=4) as workers:
             results = workers.map(lambda file: self._local_audio(file, cancel), audio)
             return sorted(results, key=lambda item: (item.title.casefold(), str(item.path).casefold()))
@@ -525,8 +533,11 @@ class MediaTools:
         totals += [(tag(key) or '').partition('/')[2] for key in ('track', 'disc')]
         is_segment = _is_edited(tags) or any(total and total.isascii() and total.isdecimal() and int(total) > 1
                                              for total in totals)
+        number = (tag('track') or tag('disc') or '').partition('/')[0]
+        total = next((int(t) for t in totals if t and t.isdecimal() and int(t) > 1), None)
         return LocalAudio(path, format, identifier, title, author, duration, collection, collection_author,
-                          {key: value for key, value in fields.items() if value}, is_segment)
+                          {key: value for key, value in fields.items() if value}, is_segment,
+                          int(number) if number.isdecimal() else None, total, _is_edited(tags))
 
     def audio_issue(self, path: Path, expected_size: int | None = None, *, cancel: Event | None = None) -> str | None:
         path = Path(path).absolute()

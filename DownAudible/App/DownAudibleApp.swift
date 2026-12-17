@@ -51,6 +51,9 @@ struct DownAudibleApp: App {
                     .appHelp("Check for a new version of DownAudible.")
             }
             CommandGroup(replacing: .newItem) {
+                LibraryFolderActions(model: model, inMenuBar: true)
+                    .disabled(showingOnboarding)
+                Divider()
                 Button("Open Audio Files…", action: openAudioFiles)
                     .keyboardShortcut("o")
                     .disabled(model.isPreparingFiles)
@@ -97,13 +100,6 @@ struct DownAudibleApp: App {
                     .keyboardShortcut("r")
                     .disabled(!model.canRefreshLibrary)
                     .appHelp("Fetch the latest library information from Audible.")
-                    Button("Recheck Saved Files") {
-                        show(.library)
-                        Task { await model.recheckFiles() }
-                    }
-                    .keyboardShortcut("r", modifiers: [.command, .shift])
-                    .disabled(!model.signedIn || model.isRefreshing || model.isScanning || model.isCheckingFiles)
-                    .appHelp("Check that the saved or matched audio files are still present.")
                     ArchiveVerificationButton(model: model)
                     PortableArchiveCommands(model: model)
 
@@ -347,6 +343,9 @@ struct WorkspaceView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             guard model.signedIn && model.canSwitchAccounts && !model.isCheckingFiles else { return }
             Task { await model.recheckFiles() }
+        }
+        .sheet(item: $model.audioImport) { request in
+            AudioImportView(model: model, request: request)
         }
         .sheet(item: $model.downloadRequest) { request in
             DownloadOptionsView(model: model, request: request)

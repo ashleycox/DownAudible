@@ -31,12 +31,6 @@ struct LibraryContextCommands: View {
             Button("Refresh All Accounts") { Task { await model.refreshAllAccounts() } }
                 .disabled(!model.canSwitchAccounts)
 
-            Menu("File Matching") {
-                LibraryFolderActions(model: model, inMenuBar: true)
-            }
-            .disabled(!model.signedIn)
-            .appHelp("Find existing audiobook files and match them to your library.")
-
             Menu("Selected Books") {
                 LibraryBookActions(model: model, books: selection, inMenuBar: true, editTags: actions.editTags)
             }
@@ -101,21 +95,21 @@ struct LibraryFolderActions: View {
 
     var body: some View {
         let folder = model.localMatches.directory
-        let busy = model.isScanning || model.isRefreshing
-        Button("Match Existing Folder…") {
-            if let folder = Panels.openFolder() { scan(folder) }
+        let busy = !model.canRemoveAccounts || model.books.isEmpty || model.audioImport != nil
+        Button("Import Audiobooks from Folder…") {
+            if let folder = Panels.openFolder() { Task { await model.reviewAudio(in: folder) } }
         }
         .keyboardShortcut(shortcut("f"))
         .disabled(busy)
-        .appHelp("Scan a folder for files that match your audiobooks.")
+        .appHelp("Review matches and link, copy or move audio into this library.")
+        Button("Re-scan Files for Changes") {
+            Task { await model.reviewAudio(in: model.outputDirectory) }
+        }
+        .keyboardShortcut(inMenuBar ? KeyboardShortcut("r", modifiers: [.command, .shift]) : nil)
+        .disabled(busy)
+        .appHelp("Check saved files and review unrecognised audiobooks in the library folder.")
 
-        if inMenuBar || folder != nil {
-            Button("Rescan Matched Folder") {
-                if let folder { scan(folder) }
-            }
-            .keyboardShortcut(shortcut("r"))
-            .disabled(busy || folder == nil)
-            .appHelp("Look for new, changed, or removed audio in the matched folder.")
+        if folder != nil {
             Button("Show Matched Folder in Finder") {
                 if let folder { NSWorkspace.shared.open(folder) }
             }
@@ -131,10 +125,6 @@ struct LibraryFolderActions: View {
 
     private func shortcut(_ key: KeyEquivalent) -> KeyboardShortcut? {
         inMenuBar ? KeyboardShortcut(key, modifiers: [.control, .shift]) : nil
-    }
-
-    private func scan(_ folder: URL) {
-        Task { await model.scanMatches(in: folder) }
     }
 }
 

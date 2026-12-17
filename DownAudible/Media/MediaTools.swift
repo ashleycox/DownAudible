@@ -9,8 +9,11 @@ struct MediaTools: Sendable {
     }
 
     @concurrent func scan(_ url: URL) async throws -> [LocalAudioFile] {
+        try await scan(files: Self.audioFiles(at: url))
+    }
+
+    @concurrent func scan(files: [URL]) async throws -> [LocalAudioFile] {
         let ffprobe = try executable(named: "ffprobe")
-        let files = try Self.audioFiles(at: url)
         let directory = try Self.workspace()
         defer { try? FileManager.default.removeItem(at: directory) }
 
@@ -53,7 +56,7 @@ struct MediaTools: Sendable {
         return url
     }
 
-    private static func audioFiles(at url: URL) throws -> [URL] {
+    static func audioFiles(at url: URL) throws -> [URL] {
         let keys: Set<URLResourceKey> = [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey]
         let values = try url.resourceValues(forKeys: keys)
         if values.isRegularFile == true && formats.contains(url.pathExtension.lowercased()) {
@@ -68,6 +71,10 @@ struct MediaTools: Sendable {
         var files: [URL] = []
         for case let file as URL in entries {
             try Task.checkCancellation()
+            if file.lastPathComponent == "DownAudible Library" {
+                entries.skipDescendants()
+                continue
+            }
             guard formats.contains(file.pathExtension.lowercased()),
                   let attributes = try? file.resourceValues(forKeys: keys),
                   attributes.isRegularFile == true, attributes.isSymbolicLink != true else { continue }
@@ -128,6 +135,8 @@ struct MediaTools: Sendable {
             url: url, format: format, title: title ?? (fallback.isEmpty ? stem : fallback),
             author: artist, asin: asin, durationSeconds: inspection?.durationSeconds,
             metadata: metadata.isEmpty ? nil : metadata, isSegment: isSegment ? true : nil,
+            trackNumber: tags["track"]?.split(separator: "/").first.flatMap { Int($0) },
+            trackTotal: totals.first, edited: MediaTags.isEditedBook(tags),
             collectionTitle: collection, collectionAuthor: collectionAuthor
         )
     }

@@ -82,6 +82,9 @@ struct LocalAudioFile: Identifiable, Codable, Hashable, Sendable {
     let durationSeconds: Double?
     var metadata: [String: String]? = nil
     var isSegment: Bool? = nil
+    var trackNumber: Int?
+    var trackTotal: Int?
+    var edited: Bool?
     var collectionTitle: String? = nil
     var collectionAuthor: String? = nil
 

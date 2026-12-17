@@ -111,11 +111,6 @@ struct LibraryView: View {
                     Menu("Library Actions", systemImage: "ellipsis.circle") {
                         Button("Library Status", systemImage: "info.circle") { openWindow(id: "library-status") }
                             .appHelp("See which books have saved audio, need a download, or are unavailable.")
-                        Button("Recheck Saved Files", systemImage: "arrow.clockwise") {
-                            Task { await model.recheckFiles() }
-                        }
-                            .disabled(model.isScanning || model.isRefreshing || model.isCheckingFiles)
-                            .appHelp("Check that audio files in the archive and matched folder are still present.")
                         ArchiveVerificationButton(model: model)
                         PortableArchiveCommands(model: model)
                         Button("Library Changes…") { showingCatalogChanges = true }

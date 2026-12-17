@@ -17,6 +17,7 @@ import wx
 import wx.adv
 
 from .archive import ArchiveCopy, match_books, recorded_file
+from .audio_import_views import review
 from .audible import AudibleError
 from .audiobookshelf import ShelfError, UploadQueue, UploadTarget, stored_token
 from .audiobookshelf_views import ShelfUploadsDialog
@@ -178,14 +179,14 @@ class MainFrame(wx.Frame):
         self.Bind(wx.EVT_DPI_CHANGED, self._display_changed)
         self.Bind(wx.EVT_DISPLAY_CHANGED, self._display_changed)
         self.watcher = wx.Timer(self)
-        self.Bind(wx.EVT_TIMER, lambda event: self.scan_archive(), self.watcher)
+        self.Bind(wx.EVT_TIMER, self.monitor_files, self.watcher)
         self.update_timer = wx.Timer(self)
         self.Bind(wx.EVT_TIMER, lambda event: self.check_updates(quiet=True) if self.settings["check_updates"] else None,
                   self.update_timer)
         if not demo:
             self.watcher.Start(15000)
             self.update_timer.Start(6 * 60 * 60 * 1000)
-            wx.CallAfter(self.scan_archive)
+            wx.CallAfter(self.monitor_files)
             wx.CallAfter(self.start_update_checks)
 
     def fit_display(self):
@@ -301,6 +302,11 @@ class MainFrame(wx.Frame):
             self._menu_populators[menu] = populate
 
         file = wx.Menu()
+        item(file, "Import Audiobooks from Folder…\tCtrl+Shift+F", self.import_folder)
+        item(file, "Re-scan Files for Changes\tCtrl+Shift+R", lambda: review(self))
+        item(file, "Show Matched Folder in File Explorer", lambda: self.open_file(self.matched_folder()) if self.matched_folder() else None)
+        item(file, "Stop Matching This Folder", self.stop_matching_folder)
+        file.AppendSeparator()
         item(file, "Add Audio Files…\tCtrl+O", self.add_audio_files)
         item(file, "Add Audio Folder…\tCtrl+Shift+O", self.add_audio_folder)
         file.AppendSeparator()
@@ -337,7 +343,6 @@ class MainFrame(wx.Frame):
         item(books, "Refresh All Accounts", lambda: self.library.refresh(all_accounts=True))
         item(books, "Library Changes…", self.library.show_library_changes)
         live_submenu(books, "Saved Views", self.library.populate_saved_views)
-        item(books, "Recheck Saved Files", self.recheck_saved_files)
         item(books, "Select All Books\tCtrl+Shift+A", self.library.select_all)
         downloads = wx.Menu()
         item(downloads, "Download Selected\tCtrl+D", lambda: self.request_selected_downloads(self.library.selected_books()))
@@ -358,7 +363,6 @@ class MainFrame(wx.Frame):
         item(downloads, "Add Visible Results to Queue…", lambda: self.review_add(self.library.visible_books()))
         item(downloads, "Restart Selected Incomplete Downloads…", self.library.restart_selected_downloads)
         books.AppendSubMenu(downloads, "&Download")
-        live_submenu(books, "Match Audio Files", self.library.populate_folder_actions)
         live_submenu(books, "Selected Books", lambda menu: self.library.populate_selected_book_actions(
             menu, self.library.selected_books()))
         item(books, "Edit Book…\tCtrl+E", self.edit_selected)
@@ -958,6 +962,15 @@ class MainFrame(wx.Frame):
         self._receipts = receipts
         self._pdf_receipts = saved_pdfs
         self._linked_book_files = linked_audio
+
+    def monitor_files(self, event=None):
+        self.scan_archive()
+        review(self, automatic=True)
+
+    def import_folder(self):
+        folder = self.archive_tools.choose_folder("Import Audiobooks from Folder")
+        if folder:
+            review(self, folder=folder)
 
     def matched_folder(self):
         if self.library.all_accounts:
