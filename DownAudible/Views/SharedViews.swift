@@ -61,9 +61,21 @@ struct DestinationPicker: View {
 }
 
 extension ArchiveLayout {
+    func conversionPreviews(for book: ArchiveTitle, preferences: ConversionPreferences, chapterTitle: String) -> [String] {
+        var paths: [String] = []
+        for output in preferences.outputs {
+            let separate = output.chapterMode == .separate
+            guard let path = previewPath(for: book, format: output.format.fileExtension,
+                                         chapterNumber: separate ? 1 : nil, chapterTitle: separate ? chapterTitle : nil,
+                                         occupied: paths) else { return [] }
+            paths.append(path)
+        }
+        return paths
+    }
+
     func previewPath(
         for book: ArchiveTitle, format: String, chapterNumber: Int? = nil,
-        chapterTitle: String? = nil, folderOnly: Bool = false
+        chapterTitle: String? = nil, folderOnly: Bool = false, occupied: [String] = []
     ) -> String? {
         guard let location = try? directory(
             for: book, format: format, chapterNumber: chapterNumber, chapterTitle: chapterTitle
@@ -73,11 +85,13 @@ extension ArchiveLayout {
         if folderOnly { return folders.joined(separator: "/") + "/" }
 
         let stem = filenameStem(for: book, format: format, chapterNumber: chapterNumber, chapterTitle: chapterTitle)
-        let suffix = "." + format
-        let budget = min(filenameLength, 255) - suffix.utf8.count
-        guard budget >= "Unknown".utf8.count else { return nil }
-        let filename = Self.filename(stem, maxBytes: budget) + suffix
-        return (folders + [filename]).joined(separator: "/")
+        for number in 0...1_000 {
+            guard let name = try? candidateName(base: stem, title: book, suffix: "", extensionPart: "." + format,
+                                                original: nil, number: number) else { return nil }
+            let path = (folders + [name]).joined(separator: "/")
+            if !occupied.contains(where: { $0.caseInsensitiveCompare(path) == .orderedSame }) { return path }
+        }
+        return nil
     }
 }
 

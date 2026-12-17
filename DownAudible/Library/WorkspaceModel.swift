@@ -135,7 +135,10 @@ final class WorkspaceModel {
     }
 
     var conversionPreferences: ConversionPreferences {
-        didSet { save(conversionPreferences, as: "ConversionPreferences") }
+        didSet {
+            save(conversionPreferences, as: "ConversionPreferences")
+            checkDefaultPreset()
+        }
     }
 
     var appleBooksDestination: AppleBooksDestination {
@@ -143,7 +146,27 @@ final class WorkspaceModel {
     }
 
     var downloadOptions: DownloadOptions {
-        didSet { save(downloadOptions, as: "DownloadOptions") }
+        didSet {
+            save(downloadOptions, as: "DownloadOptions")
+            checkDefaultPreset()
+        }
+    }
+
+    var defaultDownloadPreset: DownloadPresetChoice? {
+        didSet { save(defaultDownloadPreset, as: "DefaultDownloadPreset") }
+    }
+
+    private func checkDefaultPreset() {
+        if let choice = defaultDownloadPreset, !choice.matches(downloadOptions, conversionPreferences, in: downloadPresets) {
+            defaultDownloadPreset = nil
+        }
+    }
+
+    func setDownloadDefaults(_ options: DownloadOptions, _ conversion: ConversionPreferences, preset: DownloadPresetChoice?) {
+        downloadOptions = options
+        conversionPreferences = conversion
+        defaultDownloadPreset = preset
+        checkDefaultPreset()
     }
 
     var downloadPresets: [DownloadPreset] {
@@ -287,7 +310,8 @@ final class WorkspaceModel {
         conversionPreferences = Self.load("ConversionPreferences", from: defaults) ?? ConversionPreferences()
         appleBooksDestination = defaults.string(forKey: "AppleBooksDestination").flatMap(AppleBooksDestination.init(rawValue:)) ?? .off
         downloadOptions = Self.load("DownloadOptions", from: defaults) ?? DownloadOptions()
-        downloadPresets = Self.load("DownloadPresets", from: defaults) ?? []
+        downloadPresets = DownloadPreset.preservingCustomNames(Self.load("DownloadPresets", from: defaults) ?? [])
+        defaultDownloadPreset = Self.load("DefaultDownloadPreset", from: defaults)
         apiOptions = Self.load("AudibleAPIOptions", from: defaults) ?? AudibleAPIOptions()
         transferPreferences = Self.load("TransferPreferences", from: defaults) ?? TransferPreferences()
         downloadPacing = Self.load("DownloadPacing", from: defaults) ?? DownloadPacing()
@@ -301,6 +325,7 @@ final class WorkspaceModel {
         activeAccountID = defaults.string(forKey: "ActiveAccountID").flatMap(UUID.init(uuidString:))
         matchesByAccount = Self.load("AccountMatches", from: defaults) ?? [:]
         localMatches = Self.load("LocalMatches", from: defaults) ?? LocalMatches()
+        checkDefaultPreset()
     }
 
     #if HELP_SCREENSHOTS
@@ -1275,7 +1300,8 @@ final class WorkspaceModel {
     func startDownloads(
         for books: [AudibleBook], options: DownloadOptions, restartsIncomplete: Bool = false, repairsArchive: Bool = false,
         existingFiles: ExistingFiles? = nil, audioOptions: AudibleAPIOptions? = nil, forceRemoteAudio: Bool = false,
-        conversion: ConversionPreferences? = nil, archiveLayout: ArchiveLayout? = nil, rememberOptions: Bool = false
+        conversion: ConversionPreferences? = nil, archiveLayout: ArchiveLayout? = nil, rememberOptions: Bool = false,
+        preset: DownloadPresetChoice? = nil
     ) {
         guard canStartDownloads, options.hasSelection, !restartsIncomplete || options.downloadAudio,
               let account = activeAccount else { return }
@@ -1294,21 +1320,24 @@ final class WorkspaceModel {
         if let existingFiles { preferences.existingFiles = existingFiles }
         let destination = archiveLayout ?? layout
         let conversion = conversion ?? conversionPreferences
+        if options.makesConversion, let issue = shelfSettings.autoUpload ? conversion.presetError : conversion.configurationError {
+            notice = Notice(title: "Check Conversion Settings", message: issue)
+            return
+        }
         if rememberOptions, destination.root.standardizedFileURL != outputDirectory.standardizedFileURL {
             Task {
                 if await changeDestination(destination.root) {
                     startDownloads(for: books, options: options, restartsIncomplete: restartsIncomplete,
                                    repairsArchive: repairsArchive, existingFiles: existingFiles, audioOptions: audioOptions,
                                    forceRemoteAudio: forceRemoteAudio, conversion: conversion,
-                                   archiveLayout: destination, rememberOptions: true)
+                                   archiveLayout: destination, rememberOptions: true, preset: preset)
                 }
             }
             return
         }
         if rememberOptions {
             folderTemplate = destination.template
-            downloadOptions = options
-            conversionPreferences = conversion
+            setDownloadDefaults(options, conversion, preset: preset)
         }
         run(
             TransferBatch(

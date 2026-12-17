@@ -6,7 +6,9 @@ from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest.mock import MagicMock, Mock, call, patch
 
-from downaudible_windows.download_presets import available_name, built_in_settings, stored_presets
+from downaudible_windows.download_presets import (
+    available_name, built_in_settings, matching_preset, preset_values, stored_presets,
+)
 from downaudible_windows.state import DEFAULT_CONVERSION, DEFAULT_DOWNLOAD, DEFAULTS
 
 try:
@@ -40,6 +42,42 @@ class PresetSettingsTests(unittest.TestCase):
                 self.assertEqual(conversion["format"], format)
                 self.assertEqual(conversion["chapter_mode"], chapters)
         self.assertFalse(current["downloadAudio"])
+
+    def test_multi_output_preset_keeps_each_name_and_upload_but_no_batch_paths(self):
+        options, conversion = built_in_settings("M4B + MP3 by chapter", dict(DEFAULT_DOWNLOAD, downloadPDF=True))
+        self.assertTrue(options["downloadPDF"])
+        self.assertEqual(conversion["format"], "m4b")
+        chapter = conversion["additional"][0]
+        self.assertEqual((chapter["format"], chapter["chapter_mode"]), ("mp3", "separate"))
+        conversion.update(name="Home", upload_id=chapter["output_id"])
+        chapter.update(name="Car", bitrate=96, embed_artwork=False)
+        values = preset_values(dict(options, destination="Temporary", restart=True), conversion)
+        saved = stored_presets({"download_presets": {"Both": values}})
+        self.assertEqual(saved["Both"], {"download": options, "conversion": conversion})
+        self.assertEqual(matching_preset("Both", saved, options, conversion), "Both")
+        chapter["name"] = "New version"
+        self.assertIsNone(matching_preset("Both", saved, options, conversion))
+        self.assertEqual(saved["Both"]["conversion"]["additional"][0]["name"], "Car")
+
+    def test_validate_all_outputs_and_upload_before_saving(self):
+        options, conversion = built_in_settings("M4B + MP3 by chapter", DEFAULT_DOWNLOAD)
+        for invalid in (dict(conversion, additional=[dict(DEFAULT_CONVERSION, output_id="copy")]),
+                        dict(conversion, additional=[dict(DEFAULT_CONVERSION, format="mp3")]),
+                        dict(conversion, additional=[dict(DEFAULT_CONVERSION, format="mp3", output_id="b",
+                                                           sample_rate=8000, bitrate=320)]),
+                        dict(conversion, upload_id="removed")):
+            with self.subTest(profile=invalid), self.assertRaises(ValueError):
+                preset_values(options, invalid)
+        with self.assertRaises(ValueError):
+            preset_values(dict(options, downloadAudio=False), conversion)
+        broken = dict(conversion, additional=[{"format": []}])
+        self.assertEqual(stored_presets({"download_presets": {"Bad": dict(download=options, conversion=broken)}}), {})
+
+    def test_existing_custom_name_is_kept_when_new_builtin_uses_it(self):
+        current = {"download": DEFAULT_DOWNLOAD, "conversion": DEFAULT_CONVERSION}
+        name = "M4B + MP3 by chapter"
+        saved = stored_presets({"download_presets": {name: current, name + " (1)": current}})
+        self.assertEqual(saved, {name + " (2)": current, name + " (1)": current})
 
     def test_saved_presets_skip_invalid_encodings_and_reserved_names(self):
         preset = {"download": DEFAULT_DOWNLOAD, "conversion": DEFAULT_CONVERSION}

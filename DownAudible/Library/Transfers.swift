@@ -16,7 +16,7 @@ enum WorkspacePage: String, CaseIterable, Identifiable {
     }
 }
 
-struct DownloadOptions: Codable, Sendable {
+struct DownloadOptions: Codable, Equatable, Sendable {
     var downloadAudio = true
     var convert = false
     var keepOriginal = true

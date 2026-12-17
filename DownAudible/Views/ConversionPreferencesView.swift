@@ -3,29 +3,52 @@ import SwiftUI
 struct ConversionPreferencesView: View {
     @Binding var preferences: ConversionPreferences
 
-    @State private var selected = 0
+    @State private var selectedID: String?
+
+    private var selected: Int {
+        preferences.outputs.firstIndex { $0.outputID == selectedID } ?? 0
+    }
+
+    private var selectedConversion: Binding<ConversionPreferences> {
+        let current = preferences.outputs[selected]
+        // A batch or preset can replace the entire list while a field is losing focus.
+        return Binding {
+            preferences.outputs.first { $0.outputID == current.outputID } ?? current
+        } set: { value in
+            guard let index = preferences.outputs.firstIndex(where: { $0.outputID == current.outputID }) else { return }
+            preferences.outputs[index] = value
+        }
+    }
+
+    private func add() {
+        let index = preferences.addOutput()
+        selectedID = preferences.outputs[index].outputID
+    }
+
+    private func remove() {
+        let index = selected
+        guard preferences.outputs.count > 1 else { return }
+        preferences.outputs.remove(at: index)
+        selectedID = preferences.outputs[max(0, index - 1)].outputID
+    }
 
     var body: some View {
         Section {
             if preferences.outputs.count > 1 {
-                List(selection: Binding<Int?>(get: { selected }, set: { if let index = $0 { selected = index } })) {
+                List(selection: Binding<String?>(get: { preferences.outputs[selected].outputID }, set: { selectedID = $0 })) {
                     ForEach(preferences.outputs.indices, id: \.self) { index in
-                        Text(preferences.label(at: index)).tag(index)
+                        Text(preferences.label(at: index)).tag(preferences.outputs[index].outputID)
                     }
                 }
                 .frame(height: 90)
                 .accessibilityLabel("Conversions")
             }
             HStack {
-                Button("Add Conversion", systemImage: "plus") { selected = preferences.addOutput() }
+                Button("Add Conversion", systemImage: "plus", action: add)
                     .appHelp("Create another output from the same source audio.")
                 if preferences.outputs.count > 1 {
-                    Button("Remove Conversion", systemImage: "minus") {
-                        let index = min(selected, preferences.outputs.count - 1)
-                        selected = max(0, index - 1)
-                        preferences.outputs.remove(at: index)
-                    }
-                    .appHelp("Remove this conversion from future jobs. Saved audio stays in place.")
+                    Button("Remove Conversion", systemImage: "minus", action: remove)
+                        .appHelp("Remove this conversion from future jobs. Saved audio stays in place.")
                 }
             }
             if let error = preferences.configurationError { Text(error).foregroundStyle(.red) }
@@ -33,7 +56,7 @@ struct ConversionPreferencesView: View {
                 Text("Choose a replacement conversion in Audiobookshelf settings.").foregroundStyle(.secondary)
             }
         }
-        ConversionEditor(preferences: $preferences.outputs[min(selected, preferences.outputs.count - 1)])
+        ConversionEditor(preferences: selectedConversion).id(preferences.outputs[selected].outputID)
     }
 }
 

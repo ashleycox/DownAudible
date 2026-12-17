@@ -1,5 +1,6 @@
 """Login, tray and background work for the native Windows app."""
 import ctypes
+from copy import deepcopy
 from pathlib import Path
 import os
 import subprocess
@@ -201,12 +202,16 @@ class Background:
         self.report("Checking automatic backups…")
         revision = frame.store.document["revision"]
         config = config.copy()
+        download = frame.settings["download"].copy()
+        conversion = deepcopy(frame.settings["conversion"])
 
         def completed(result):
             self.checking = False
             if (frame._closed or frame._moving or frame._maintenance or frame.queue.pending or
                     account != frame.library.active_account_id or frame.library.all_accounts or
-                    config != frame.settings["background"] or revision != frame.store.document["revision"]):
+                    config != frame.settings["background"] or revision != frame.store.document["revision"] or
+                    download != frame.settings["download"] or conversion != frame.settings["conversion"] or
+                    request["root"] != frame.settings["archive_root"]):
                 self.due = monotonic() + 30
                 self.status = "Waiting to check the active library again."
                 return

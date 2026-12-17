@@ -45,15 +45,20 @@ struct ConversionPreferences: Codable, Hashable, Sendable {
 
     var uploadOutput: Self? { outputs.first { $0.outputID == uploadID } }
     var formats: String { outputs.map { $0.format.displayName }.joined(separator: " + ") }
+    var presetError: String? {
+        configurationError ?? (uploadOutput == nil ? "Choose a conversion to upload to Audiobookshelf." : nil)
+    }
+
     var configurationError: String? {
+        if Set(outputs.map(\.outputID)).count != outputs.count { return "Each conversion must have a unique identifier." }
         if outputs.contains(where: \.hasIncompatibleBitrate) { return "Choose a compatible bitrate and sample rate." }
         if Set(outputs.map(\.outputRecipe)).count != outputs.count { return "Change or remove the duplicate conversion." }
         return nil
     }
 
-    @discardableResult mutating func addOutput() -> Int {
+    @discardableResult mutating func addOutput(id: String = UUID().uuidString) -> Int {
         var next = Self()
-        next.identifier = UUID().uuidString
+        next.identifier = id
         let used = Set(outputs.map(\.outputRecipe))
         outer: for rate in ConversionBitrate.allCases {
             for format in [ConversionFormat.mp3, .m4b, .m4a] {

@@ -11,6 +11,7 @@ import wx
 
 from .archive import ArchiveError, ArchiveLayout, verify_archive
 from .cue import supports_cue, write_cue_sheet
+from .download_presets import validate_conversions
 from .library_browsing import natural_key
 from .library_catalog import profile_id
 from .media import (
@@ -386,7 +387,11 @@ class ConverterPanel(WorkspacePanel):
         idle = queue is None or not queue.active
         files = selected or self.files
         valid_activation = self._activation(files) is not None
-        valid_encoding = not ConversionOptions.read(self.frame.settings['conversion']).has_incompatible_bitrate
+        try:
+            validate_conversions(self.frame.settings["conversion"])
+            encoding_error = ""
+        except ValueError as error:
+            encoding_error = str(error)
         valid_archive = ArchiveLayout.from_settings(self.frame.settings, self.frame.data_dir).is_valid
         show_activation = any(item.format == 'aax' for item in self.files)
         for component in self.activation_row:
@@ -394,8 +399,8 @@ class ConverterPanel(WorkspacePanel):
         warning = ''
         if not valid_activation:
             warning = 'Enter eight hexadecimal activation characters or leave the field blank.'
-        elif not valid_encoding:
-            warning = 'Choose a lower bitrate or a higher sample rate in Conversion Options.'
+        elif encoding_error:
+            warning = encoding_error
         elif not valid_archive:
             warning = 'Check the archive folder and filename templates in Settings > Files.'
         self.input_warning.SetLabel(warning)
@@ -405,7 +410,7 @@ class ConverterPanel(WorkspacePanel):
         self.remove_button.Enable(bool(selected))
         self.edit_button.Enable(bool(selected) and ready and idle and valid_activation)
         self.clear_button.Enable(bool(self.files) and ready)
-        self.convert_button.Enable(bool(files) and ready and idle and valid_activation and valid_encoding and valid_archive)
+        self.convert_button.Enable(bool(files) and ready and idle and valid_activation and not encoding_error and valid_archive)
         self.convert_button.SetLabel('&Convert Selected' if selected else '&Convert All')
         self.Layout()
 

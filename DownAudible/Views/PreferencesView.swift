@@ -231,6 +231,16 @@ private struct DownloadPreferencesView: View {
 
     var body: some View {
         Form {
+            Section("Download presets") {
+                LabeledContent("Default preset", value: model.defaultDownloadPreset?.name(in: model.downloadPresets) ?? "Custom settings")
+                DownloadPresetControls(model: model, options: $model.downloadOptions, conversion: $model.conversionPreferences,
+                                       selection: $model.defaultDownloadPreset, requiresAudio: false)
+                if !model.downloadOptions.hasSelection {
+                    Text("Choose audio or at least one companion file.").foregroundStyle(.secondary)
+                } else if let error = model.conversionPreferences.presetError {
+                    Text(error).foregroundStyle(.secondary)
+                }
+            }
             Section {
                 Toggle("Download audio", isOn: $model.downloadOptions.downloadAudio)
                     .appHelp("Save audiobook audio. Turn this off to download only the additional files you select.")
@@ -260,7 +270,7 @@ private struct DownloadPreferencesView: View {
             } header: {
                 Text("Audio")
             } footer: {
-                Text("Choose the output format in Conversion settings. DownAudible remembers these choices for future downloads.")
+                Text("Edit all outputs in Conversion settings. Changing these options leaves your saved presets intact.")
             }
 
             Section("Additional files") {
@@ -396,7 +406,9 @@ private struct FilePreferencesView: View {
             }
 
             Section("Template preview") {
-                if let path = examplePath {
+                let paths = examplePaths
+                if !paths.isEmpty {
+                    let path = paths.joined(separator: "\n")
                     Text(path)
                         .monospaced()
                         .fixedSize(horizontal: false, vertical: true)
@@ -416,16 +428,13 @@ private struct FilePreferencesView: View {
         .formStyle(.grouped)
     }
 
-    private var examplePath: String? {
-        let layout = model.layout
-        let format = model.conversionPreferences.format.fileExtension
+    private var examplePaths: [String] {
         let book = ArchiveTitle(title: "My Great Book", author: "Annie Reader", asin: "B001EXAMPLE", metadata: [
             "subtitle": "A Memoir", "authors": "Annie Reader", "narrator": "Ella Day", "narrators": "Ella Day",
             "series": "Village Stories", "seriesNumber": "2", "publisher": "Square Press", "year": "2026", "language": "English"
         ])
-        let chapterNumber = model.conversionPreferences.chapterMode == .separate ? 1 : nil
-        let chapterTitle = chapterNumber == nil ? nil : "The Beginning"
-        return layout.previewPath(for: book, format: format, chapterNumber: chapterNumber, chapterTitle: chapterTitle)
+        return model.layout.conversionPreviews(for: book, preferences: model.conversionPreferences,
+                                                chapterTitle: "The Beginning")
     }
 }
 

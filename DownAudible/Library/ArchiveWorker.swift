@@ -1177,22 +1177,9 @@ actor ArchiveWorker {
             for: title, format: ext, chapterNumber: chapterNumber, chapterTitle: chapterTitle, partNumber: partNumber
         )
         let extensionPart = original.map { String($0.suffix(4)) } ?? (ext.isEmpty ? "" : ".\(ext)")
-        let asin = ArchiveLayout.filename(title.asin, maxBytes: 12)
-        let maxLength = min(layout.filenameLength, 255)
         for number in 0...1_000 {
-            var collision = switch number {
-            case 0: ""
-            case 1: " (\(asin))"
-            default: " (\(asin)) \(number)"
-            }
-            if number > 0 && (title.asin == ArchiveTitle.unknownASIN ||
-                              maxLength - (suffix + collision + extensionPart).utf8.count < 7) {
-                collision = " (\(number + 1))"
-            }
-            let tail = suffix + collision + extensionPart
-            let budget = maxLength - tail.utf8.count
-            guard budget >= "Unknown".utf8.count else { throw ArchiveError.filenameExhausted }
-            let name = (number == 0 ? original : nil) ?? (ArchiveLayout.filename(base, maxBytes: budget) + tail)
+            let name = try layout.candidateName(base: base, title: title, suffix: suffix, extensionPart: extensionPart,
+                                                original: original, number: number)
             let path = directory.appending(component: name)
             let info = try? path.resourceValues(forKeys: [.isSymbolicLinkKey])
             if !reservedFilenames.contains(Self.reservationKey(path)),

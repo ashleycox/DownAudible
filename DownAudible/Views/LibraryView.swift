@@ -503,7 +503,7 @@ struct DownloadOptionsView: View {
 
     @State private var options: DownloadOptions
     @State private var conversion: ConversionPreferences
-    @State private var editingConversions = false
+    @State private var preset: DownloadPresetChoice?
     @State private var directory: URL
     @State private var template: String
     @State private var rememberOptions = false
@@ -514,6 +514,7 @@ struct DownloadOptionsView: View {
         var options = model.downloadOptions
         if request.requestsAudio { options.downloadAudio = true }
         _options = State(initialValue: options)
+        _preset = State(initialValue: model.defaultDownloadPreset)
         _conversion = State(initialValue: model.conversionPreferences)
         _directory = State(initialValue: model.outputDirectory)
         _template = State(initialValue: model.folderTemplate)
@@ -544,18 +545,13 @@ struct DownloadOptionsView: View {
         }
         .frame(width: 560)
         .frame(minHeight: 280, maxHeight: 640)
-        .sheet(isPresented: $editingConversions) {
-            VStack {
-                Form { ConversionPreferencesView(preferences: $conversion) }
-                    .formStyle(.grouped)
-                Button("Done") { editingConversions = false }.keyboardShortcut(.defaultAction)
-            }.padding().frame(width: 500, height: 570)
-        }
     }
 
     private var canDownload: Bool {
         layout.isValid && options.hasSelection && !eligibleBooks.isEmpty && model.canStartDownloads
             && (!options.makesConversion || conversion.configurationError == nil)
+            && (!rememberOptions || conversion.presetError == nil)
+            && (!options.makesConversion || !model.shelfSettings.autoUpload || conversion.uploadOutput != nil)
     }
 
     private var eligibleBooks: [AudibleBook] {
@@ -563,7 +559,7 @@ struct DownloadOptionsView: View {
     }
 
     private var form: some View {
-        VStack(alignment: .leading, spacing: 16) {
+        VStack(alignment: .leading, spacing: 12) {
             if request.books.count == 1, let book = request.books.first {
                 VStack(alignment: .leading, spacing: 4) {
                     Text(request.restartsIncomplete ? "Restart Download" : "Download Audiobook")
@@ -580,57 +576,15 @@ struct DownloadOptionsView: View {
             }
 
             DownloadPresetControls(model: model, options: $options, conversion: $conversion,
-                                   requiresAudio: request.restartsIncomplete)
-
-            VStack(alignment: .leading, spacing: 8) {
-                Toggle("Download audio", isOn: $options.downloadAudio)
-                    .disabled(request.restartsIncomplete)
-                    .appHelp("Include audiobook audio in this batch.")
-                Toggle("Convert to \(conversion.formats)", isOn: $options.convert)
-                    .disabled(!options.downloadAudio)
-                    .appHelp("Convert downloaded audio using the output format below.")
-                if options.downloadAudio && options.convert {
-                    Toggle("Keep the original after conversion", isOn: $options.keepOriginal)
-                        .padding(.leading, 20)
-                        .appHelp("Keep the original audio alongside the converted files.")
-                    if conversion.outputs.count > 1 {
-                        ForEach(conversion.outputs.indices, id: \.self) { index in
-                            Text(conversion.label(at: index))
-                        }
-                        UploadConversionPicker(preferences: $conversion)
-                    } else {
-                        Picker("Output format", selection: $conversion.format) {
-                            ForEach(ConversionFormat.allCases) { format in
-                                Text(format.displayName).tag(format)
-                            }
-                        }
-                        .padding(.leading, 20)
-                        Picker("Chapters", selection: $conversion.chapterMode) {
-                            ForEach(ConversionChapterMode.allCases) { mode in
-                                Text(mode.displayName).tag(mode)
-                            }
-                        }
-                        .padding(.leading, 20)
-                    }
-                    Button("Conversion Options…") { editingConversions = true }
-                        .appHelp("Add, edit or remove conversions for this batch.")
-                    if let message = conversion.configurationError {
-                        Text(message)
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                Toggle("Download companion PDFs when available", isOn: $options.downloadPDF)
-                    .appHelp("Save any companion PDFs Audible offers for these books.")
-                Toggle("Save cover images as separate files", isOn: $options.downloadCover)
-                    .appHelp("Save separate cover image files alongside the other downloads.")
-                Toggle("Save chapters as JSON", isOn: $options.downloadChapters)
-                    .appHelp("Save an Audible chapter list for each book as a JSON file.")
-                Toggle("Save annotations as JSON", isOn: $options.downloadAnnotations)
-                    .appHelp("Save Audible notes and bookmarks as JSON files.")
+                                   selection: $preset, requiresAudio: request.restartsIncomplete) {
+                directory = model.outputDirectory
+                template = model.folderTemplate
+                rememberOptions = false
             }
-            .toggleStyle(.checkbox)
 
-            Text("These options apply to this batch. Use as download defaults saves them for future downloads.")
+            DownloadFileChoices(options: $options, conversion: $conversion, requiresAudio: request.restartsIncomplete)
+
+            Text("Select Use as download defaults to keep these choices for future downloads.")
                 .font(.callout)
                 .foregroundStyle(.secondary)
             if eligibleBooks.count < request.books.count {
@@ -690,11 +644,9 @@ struct DownloadOptionsView: View {
                 }
             }
             if options.makesConversion {
-                ForEach(conversion.outputs, id: \.outputID) { output in
-                    if let path = previewPath(for: book, format: output.format.fileExtension,
-                                              separateChapter: output.chapterMode == .separate) {
-                        Text(path).appHelp(path)
-                    }
+                ForEach(layout.conversionPreviews(for: ArchiveTitle(book), preferences: conversion,
+                                                  chapterTitle: "First Chapter"), id: \.self) { path in
+                    Text(path).appHelp(path)
                 }
             }
             if !options.downloadAudio && options.hasSelection,
@@ -709,21 +661,14 @@ struct DownloadOptionsView: View {
         .padding(.top, 4)
     }
 
-    private func previewPath(
-        for book: AudibleBook, format: String, separateChapter: Bool = false, folderOnly: Bool = false
-    ) -> String? {
-        let title = ArchiveTitle(book)
-        let chapterNumber = separateChapter ? 1 : nil
-        let chapterTitle = separateChapter ? "First Chapter" : nil
-        return layout.previewPath(
-            for: title, format: format, chapterNumber: chapterNumber, chapterTitle: chapterTitle, folderOnly: folderOnly
-        )
+    private func previewPath(for book: AudibleBook, format: String, folderOnly: Bool = false) -> String? {
+        layout.previewPath(for: ArchiveTitle(book), format: format, folderOnly: folderOnly)
     }
 
     private func startDownload() {
         guard canDownload else { return }
         model.startDownloads(for: eligibleBooks, options: options, restartsIncomplete: request.restartsIncomplete,
-                             conversion: conversion, archiveLayout: layout, rememberOptions: rememberOptions)
+                             conversion: conversion, archiveLayout: layout, rememberOptions: rememberOptions, preset: preset)
         dismiss()
     }
 }

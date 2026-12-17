@@ -113,6 +113,36 @@ struct ArchiveChecks {
         check(restored.renamed(to: "m4b only", saved: [restored]) == nil)
         let other = DownloadPreset(name: "Another preset", options: options, conversion: defaultConversion)
         check(restored.renamed(to: "Another Preset", saved: [restored, other]) == nil)
+
+        let (both, pair) = BuiltInDownloadPreset.m4bAndMP3.settings(keeping: options)
+        check(both.downloadCover && both.makesConversion && !both.keepOriginal)
+        check(pair.outputs.map(\.format) == [.m4b, .mp3] && pair.outputs[1].chapterMode == .separate)
+        let builtIn = DownloadPresetChoice.builtIn(.m4bAndMP3)
+        let conflict = DownloadPreset(name: BuiltInDownloadPreset.m4bAndMP3.name, options: mp3, conversion: chapterConversion)
+        let retained = DownloadPreset.preservingCustomNames([conflict])
+        check(retained.first?.name == conflict.name + " (1)" && retained.first?.id == conflict.id)
+        check(builtIn.matches(both, pair, in: []))
+        var custom = pair
+        custom.name = "Home"
+        custom.outputs[1].name = "Car"
+        custom.outputs[1].bitrate = .kbps96
+        custom.uploadID = custom.outputs[1].outputID
+        check(!builtIn.matches(both, custom, in: []))
+        let multi = DownloadPreset(name: "My players", options: both, conversion: custom)
+        let choice = DownloadPresetChoice.saved(multi.id)
+        let savedList = try JSONDecoder().decode([DownloadPreset].self, from: JSONEncoder().encode([multi]))
+        check(choice.matches(both, custom, in: savedList) && choice.name(in: savedList) == multi.name)
+        check(savedList[0].conversion.uploadOutput?.name == "Car" && savedList[0].conversion.name == "Home")
+        check(!choice.matches(both, pair, in: savedList) && choice.name(in: []) == nil)
+        custom.outputs[1].bitrate = .kbps320
+        custom.outputs[1].sampleRate = .hz8000
+        check(custom.presetError != nil)
+        custom.outputs.removeLast()
+        check(custom.presetError != nil && custom.configurationError == nil)
+        custom.uploadID = custom.outputID
+        check(custom.presetError == nil)
+        custom.outputs.append(custom.outputs[0])
+        check(custom.presetError != nil)
     }
 
     private static func checkBookFileInventory(in workspace: URL) async throws {

@@ -176,10 +176,16 @@ extension WorkspaceModel {
         nextAutomation = Date.now.addingTimeInterval(1800)
         do {
             let settings = conversionPreferences
+            let options = downloadOptions
+            let root = outputDirectory
             let account = activeAccountID
             let revision = libraryDocument?.revision
             let rows = try await audit()
-            guard canMaintain, automation.enabled, signedIn, settings == conversionPreferences, libraryAvailable,
+            guard settings == conversionPreferences, options == downloadOptions, root == outputDirectory else {
+                nextAutomation = Date.now.addingTimeInterval(30)
+                return
+            }
+            guard canMaintain, automation.enabled, signedIn, libraryAvailable,
                   account == activeAccountID, revision == libraryDocument?.revision,
                   automation.pauseReason(at: outputDirectory) == nil else { return }
             let count = complete(rows, automatic: true)

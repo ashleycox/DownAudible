@@ -8,37 +8,18 @@ from pathlib import Path
 import wx
 
 from .archive import ArchiveError, ArchiveLayout
-from .download_presets import BUILT_IN_PRESETS, available_name, built_in_settings, stored_presets
-from .media import AUDIO_FORMATS, ConversionOptions, valid_activation_bytes
+from .download_presets import matching_preset, validate_conversions
+from .preset_views import PresetActions, restore_download_defaults_dialog
+from .media import AUDIO_FORMATS, valid_activation_bytes
 from .queue import RETRYABLE, accepts_activation_bytes
 from .report_list import report_list
-from .settings_views import DOWNLOAD_CHOICES, Form, SettingsPage, labeled, place_dialog, save_settings_changes
+from .settings_views import DOWNLOAD_CHOICES, Form, PresetEditor, SettingsPage, labeled, place_dialog, save_settings_changes
 from .workspace_layout import WorkspacePanel
 from .state import DEFAULT_CONVERSION, DEFAULT_DOWNLOAD, OPEN_AFTER_SAVING, native_folder_template, conversion_outputs, output_formats, output_labels, output_id
 
 
 OUTPUT_FORMATS = (("m4b", "M4B"), ("m4a", "M4A"), ("mp3", "MP3"))
 CHAPTER_MODES = (("single", "One file"), ("separate", "Separate chapter files"))
-
-
-def restore_download_defaults_dialog(parent):
-    dialog = wx.Dialog(parent, title="Restore Download Defaults?")
-    margin = dialog.FromDIP(12)
-    layout = wx.BoxSizer(wx.VERTICAL)
-    message = wx.StaticText(dialog, label="Reset the audio, companion files, and conversion options for this batch and "
-                                         "future downloads. Your saved presets, destination, and folder template "
-                                         "will stay in place.")
-    message.Wrap(dialog.FromDIP(370))
-    layout.Add(message, 0, wx.EXPAND | wx.ALL, margin)
-    actions = dialog.CreateStdDialogButtonSizer(wx.OK | wx.CANCEL)
-    dialog.FindWindowById(wx.ID_OK).SetLabel("Restore Defaults")
-    cancel = dialog.FindWindowById(wx.ID_CANCEL)
-    cancel.SetDefault()
-    layout.Add(actions, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, margin)
-    dialog.SetSizerAndFit(layout)
-    dialog.CentreOnParent()
-    cancel.SetFocus()
-    return dialog
 
 
 def selected_rows(control):
@@ -86,12 +67,11 @@ def download_example_paths(settings, book, options, source_format=None):
     return paths
 
 
-class DownloadDialog(wx.Dialog):
+class DownloadDialog(wx.Dialog, PresetActions):
     def __init__(self, frame, books, options=None, title="Download As"):
         super().__init__(frame, title=title, style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.frame = frame
         self.settings = frame.settings
-        self.presets = stored_presets(frame.settings)
         self.books = books
         self.options = dict(deepcopy(frame.settings["download"]), **(options or {}))
         self.conversion = dict(deepcopy(frame.settings["conversion"]))
@@ -106,14 +86,7 @@ class DownloadDialog(wx.Dialog):
         self.form.heading(name)
         if self.restart:
             self.form.note("Restart discards saved partial audio and downloads the selected books from the beginning.")
-        self.preset_button = wx.Button(self.form, label="Apply Preset")
-        self.preset_button.Bind(wx.EVT_BUTTON, self.show_presets)
-        manage = wx.Button(self.form, label="Manage Presets")
-        manage.Bind(wx.EVT_BUTTON, self.manage_presets)
-        actions = wx.WrapSizer(wx.HORIZONTAL, wx.REMOVE_LEADING_SPACES)
-        actions.Add(self.preset_button, 0, wx.RIGHT | wx.BOTTOM, self.FromDIP(6))
-        actions.Add(manage)
-        self.form.add_row(actions, wx.EXPAND)
+        self.add_preset_actions(self.form, PresetEditor, batch=True)
         checks = {}
         for key, label in DOWNLOAD_CHOICES:
             checks[key] = self.form.check(self.options, key, label)
@@ -125,11 +98,13 @@ class DownloadDialog(wx.Dialog):
         self.download_audio.Enable(not self.restart)
         self.output_format = self.form.choice(self.conversion, "format", "Output format", OUTPUT_FORMATS)
         self.chapters = self.form.choice(self.conversion, "chapter_mode", "Chapters", CHAPTER_MODES)
+        self.outputs = self.form.row(wx.StaticText(self.form, label="Conversions"),
+                                     wx.TextCtrl(self.form, style=wx.TE_MULTILINE | wx.TE_READONLY,
+                                                 size=(-1, self.FromDIP(55))))
         self.edit_conversions = self.form.button("Conversion Options…", self.conversion_options)
         self.upload_label = wx.StaticText(self.form, label="Conversion to upload")
         self.upload = self.form.row(self.upload_label, wx.Choice(self.form))
-        self.upload.Bind(wx.EVT_CHOICE, lambda event: self.conversion.update(
-            upload_id=output_id(conversion_outputs(self.conversion)[event.GetSelection()])))
+        self.upload.Bind(wx.EVT_CHOICE, self.choose_upload)
         for control in (self.output_format, self.chapters):
             control.Bind(wx.EVT_CHOICE, self._update_preview)
         self.form.note("These options apply to this batch. Use as download defaults saves them for future downloads.")
@@ -138,10 +113,12 @@ class DownloadDialog(wx.Dialog):
             self.form.row(wx.StaticText(self.form, label="Save to"), destination)
         else:
             destination = self.form.choose_path(self.options, "destination", "Save to", folder=True)
+            self.destination = destination
             destination.Bind(wx.EVT_TEXT, self._update_preview)
         template = self.form.text(self.options, "folder_template", "Folder template",
                                   value=native_folder_template(self.options["folder_template"]),
                                   getter=native_folder_template)
+        self.template = template
         template.Bind(wx.EVT_TEXT, self._update_preview)
         self.form.note("Use fields such as {format}, {author}, {title}, and {asin}. Separate folders with a backslash.")
         self.open_after_saving = self.form.choice(self.options, "open_after_saving", "Open after saving", OPEN_AFTER_SAVING)
@@ -165,32 +142,24 @@ class DownloadDialog(wx.Dialog):
         layout.Add(footer, 0, wx.EXPAND | wx.ALL, self.FromDIP(10))
         self.SetSizer(layout)
         place_dialog(self, frame, preferred=(700, 660), minimum=(470, 370))
+        self.remember.Bind(wx.EVT_CHECKBOX, self._update_preview)
         self.Bind(wx.EVT_BUTTON, self._apply, id=wx.ID_OK)
         self._update_preview()
 
-    def show_presets(self, event):
-        menu = wx.Menu()
-        try:
-            for name in BUILT_IN_PRESETS:
-                choice = menu.Append(wx.ID_ANY, name)
-                menu.Bind(wx.EVT_MENU, lambda _event, title=name: self.apply_preset(title), choice)
-            if self.presets:
-                menu.AppendSeparator()
-                for name in self.presets:
-                    choice = menu.Append(wx.ID_ANY, name.replace("&", "&&"))
-                    menu.Bind(wx.EVT_MENU, lambda _event, title=name: self.apply_preset(title), choice)
-            event.GetEventObject().PopupMenu(menu)
-        finally:
-            menu.Destroy()
+    def choose_upload(self, event):
+        self.conversion["upload_id"] = output_id(conversion_outputs(self.conversion)[event.GetSelection()])
+        self._update_preview()
 
-    def apply_preset(self, name):
+    def current_values(self):
         self.form.apply()
-        if name in BUILT_IN_PRESETS:
-            options, conversion = built_in_settings(name, self.options)
-        else:
-            preset = self.presets[name]
-            options, conversion = preset["download"], preset["conversion"]
-        self.apply_audio_options(options, conversion)
+        return self.options, self.conversion
+
+    def reset_batch(self):
+        self.remember.SetValue(False)
+        if not self.restart:
+            self.destination.ChangeValue(self.settings["archive_root"])
+        self.template.ChangeValue(native_folder_template(self.settings["folder_template"]))
+        self.apply_audio_options(self.settings["download"], self.settings["conversion"])
 
     def apply_audio_options(self, options, conversion):
         for key, control in self.checks.items():
@@ -224,61 +193,6 @@ class DownloadDialog(wx.Dialog):
                 self.apply_audio_options(self.options, settings["conversion"])
                 break
 
-    def manage_presets(self, event):
-        menu = wx.Menu()
-        try:
-            save = menu.Append(wx.ID_ANY, "Save as Preset…")
-            menu.Bind(wx.EVT_MENU, self.save_preset, save)
-            if self.presets:
-                for label, action in (("Rename Preset…", self.rename_preset), ("Remove Preset", self.remove_preset)):
-                    submenu = wx.Menu()
-                    menu.AppendSubMenu(submenu, label)
-                    for name in self.presets:
-                        choice = submenu.Append(wx.ID_ANY, name.replace("&", "&&"))
-                        menu.Bind(wx.EVT_MENU, lambda _event, title=name, run=action: run(title), choice)
-            menu.AppendSeparator()
-            restore = menu.Append(wx.ID_ANY, "Restore Defaults…")
-            menu.Bind(wx.EVT_MENU, self.restore_defaults, restore)
-            event.GetEventObject().PopupMenu(menu)
-        finally:
-            menu.Destroy()
-
-    def save_preset(self, _event):
-        self.form.apply()
-        try:
-            ConversionOptions.read(self.conversion).validate()
-        except ValueError as error:
-            wx.MessageBox(str(error), "Check Conversion Options", wx.OK | wx.ICON_ERROR, self)
-            return
-        name = self.ask_preset_name("Save Download Preset")
-        if name:
-            preset = {
-                "download": {key: self.options[key] for key in DEFAULT_DOWNLOAD},
-                "conversion": deepcopy(self.conversion),
-            }
-            self.write_presets({**self.presets, name: preset})
-
-    def ask_preset_name(self, title, current=None):
-        with wx.TextEntryDialog(self, "Enter a unique name for these audio and companion file options.", title,
-                                value=current or "") as dialog:
-            while dialog.ShowModal() == wx.ID_OK:
-                name = available_name(dialog.GetValue(), self.presets, excluding=current)
-                if name:
-                    return name
-                wx.MessageBox("Use a unique name with up to 80 characters.", title, wx.OK | wx.ICON_WARNING, self)
-
-    def rename_preset(self, current):
-        name = self.ask_preset_name("Rename Download Preset", current)
-        if name and name != current:
-            self.write_presets({(name if key == current else key): preset for key, preset in self.presets.items()})
-
-    def remove_preset(self, name):
-        with wx.MessageDialog(self, f"Remove the download preset “{name}”?", "Remove Download Preset",
-                              wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION) as dialog:
-            dialog.SetYesNoLabels("Remove", "Cancel")
-            if dialog.ShowModal() == wx.ID_YES:
-                self.write_presets({key: preset for key, preset in self.presets.items() if key != name})
-
     def restore_defaults(self, _event=None):
         with restore_download_defaults_dialog(self) as dialog:
             if dialog.ShowModal() != wx.ID_OK:
@@ -288,25 +202,42 @@ class DownloadDialog(wx.Dialog):
                 self.settings["download"].update(DEFAULT_DOWNLOAD)
                 self.settings["conversion"].clear()
                 self.settings["conversion"].update(DEFAULT_CONVERSION)
+                self.settings.pop("default_download_preset", None)
         except (OSError, ValueError) as error:
             wx.MessageBox(str(error), "Download Defaults Could Not Be Restored", wx.OK | wx.ICON_ERROR, self)
             return
+        self.preset_name = None
         self.apply_audio_options(DEFAULT_DOWNLOAD, DEFAULT_CONVERSION)
 
-    def write_presets(self, presets):
+    def write_presets(self, presets, *, changed=None, renamed=None):
+        applied = changed and self.current_preset() == changed
+        active = matching_preset(self.settings.get("default_download_preset"), self.presets,
+                                 self.settings["download"], self.settings["conversion"])
         try:
             with save_settings_changes(self.frame):
                 self.settings["download_presets"] = presets
+                if changed and active == changed:
+                    if renamed:
+                        self.settings.update(deepcopy(presets[renamed]), default_download_preset=renamed)
+                    else:
+                        self.settings.pop("default_download_preset", None)
         except (OSError, ValueError) as error:
             wx.MessageBox(str(error), "Download Presets Could Not Be Saved", wx.OK | wx.ICON_ERROR, self)
         else:
             self.presets = presets
+            if applied:
+                self.preset_name = renamed
+                if renamed:
+                    self.apply_preset(renamed)
+            return True
 
     def _preview_text(self):
         if not self.options["destination"].strip():
             raise ValueError("Choose where to save the files.")
         if self.options["downloadAudio"] and self.options["convert"]:
-            ConversionOptions.read(self.conversion).validate()
+            validate_conversions(self.conversion, require_upload=self.settings["audiobookshelf"].get("auto_upload"))
+        if self.remember.IsChecked():
+            validate_conversions(self.conversion, require_upload=True)
         eligible = self.frame.downloadable_books(self.books, audio=self.options["downloadAudio"])
         if not eligible:
             raise ValueError("All selected titles are ignored for audio downloads.")
@@ -325,21 +256,25 @@ class DownloadDialog(wx.Dialog):
         outputs = conversion_outputs(self.conversion)
         ids = [output_id(item) for item in outputs]
         picked = self.conversion.get("upload_id", ids[0])
-        self.upload.Set(output_labels(self.conversion))
+        labels = output_labels(self.conversion)
+        self.outputs.ChangeValue("\n".join(labels))
+        self.form.show_field(self.outputs, len(outputs) > 1)
+        for control in (self.output_format, self.chapters):
+            self.form.show_field(control, len(outputs) == 1)
+        self.upload.Set(labels)
         self.upload.SetSelection(ids.index(picked) if picked in ids else wx.NOT_FOUND)
-        self.upload.Show(len(outputs) > 1)
-        self.upload_label.Show(len(outputs) > 1)
-        self.form.Layout()
-        self.form.FitInside()
+        self.form.show_field(self.upload, len(outputs) > 1 or picked not in ids)
         label = f"Convert to {output_formats(self.conversion)}"
         if self.convert.GetLabel() != label:
             self.convert.SetLabel(label)
             labeled(self.convert, label)
         self.convert.Enable(self.options["downloadAudio"])
         converting = self.options["downloadAudio"] and self.options["convert"]
-        self.edit_conversions.Enable(converting)
+        self.edit_conversions.Enable(converting or self.remember.IsChecked())
         for control in (self.keep_original, self.output_format, self.chapters):
-            control.Enable(converting and (control is self.keep_original or len(outputs) == 1))
+            control.Enable(converting)
+        self.form.Layout()
+        self.form.FitInside()
         try:
             text = self._preview_text()
         except (OSError, ValueError) as error:
@@ -356,6 +291,7 @@ class DownloadDialog(wx.Dialog):
         except (OSError, ValueError) as error:
             wx.MessageBox(str(error), "Check Download Options", wx.OK | wx.ICON_ERROR, self)
         else:
+            self.options["default_download_preset"] = self.current_preset()
             self.EndModal(wx.ID_OK)
 
 

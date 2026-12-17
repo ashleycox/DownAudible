@@ -138,6 +138,25 @@ struct ArchiveLayout: Codable, Equatable, Sendable {
             : cleaned
     }
 
+    func candidateName(base: String, title: ArchiveTitle, suffix: String, extensionPart: String,
+                       original: String?, number: Int) throws -> String {
+        let asin = ArchiveLayout.filename(title.asin, maxBytes: 12)
+        let maxLength = min(filenameLength, 255)
+        var collision = switch number {
+        case 0: ""
+        case 1: " (\(asin))"
+        default: " (\(asin)) \(number)"
+        }
+        if number > 0 && (title.asin == ArchiveTitle.unknownASIN ||
+                          maxLength - (suffix + collision + extensionPart).utf8.count < 7) {
+            collision = " (\(number + 1))"
+        }
+        let tail = suffix + collision + extensionPart
+        let budget = maxLength - tail.utf8.count
+        guard budget >= "Unknown".utf8.count else { throw ArchiveError.filenameExhausted }
+        return (number == 0 ? original : nil) ?? (ArchiveLayout.filename(base, maxBytes: budget) + tail)
+    }
+
     func originalAAXFilename(_ name: String?) -> String? {
         guard naming.keepOriginalAAXFilename, let name,
               name.lowercased().hasSuffix(".aax"), !name.hasPrefix("."),

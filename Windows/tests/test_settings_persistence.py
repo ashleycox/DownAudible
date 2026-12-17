@@ -114,7 +114,10 @@ class SettingsPersistenceTests(TestCase):
             self.assertIn(str(archive / "MP3" / "EXAMPLE_AUTHOR" / "01_THE_BEGINNING.mp3"),
                           self.alert.call_args.args[0])
             mode = "single"
+            conversion.bindings.append((profile, "additional", lambda: [{"format": "m4b", "chapter_mode": "single"}]))
             self.views.SettingsPage.preview_files(page)
+            self.assertIn(str(archive / "M4B" / "EXAMPLE_AUTHOR" / "B000000001_DEMO_BOOK.m4b"),
+                          self.alert.call_args.args[0])
             self.assertIn(str(archive / "MP3" / "EXAMPLE_AUTHOR" / "B000000001_DEMO_BOOK.mp3"),
                           self.alert.call_args.args[0])
             self.assertEqual(settings["folder_template"], "{title}")
@@ -124,6 +127,125 @@ class SettingsPersistenceTests(TestCase):
 
 @skipUnless(find_spec("wx"), "Settings forms require wxPython")
 class DownloadConversionSettingsTests(TestCase):
+    def demo_frame(self):
+        import wx
+        from downaudible_windows.app import MainFrame
+
+        self.application = wx.GetApp() or wx.App(False)
+        path = Path(self.enterContext(TemporaryDirectory()))
+        frame = MainFrame(path, path, demo=True, test_mode=True)
+        self.addCleanup(frame.Close, True)
+        self.application.SetTopWindow(frame)
+        frame.Show()
+        return frame
+
+    def test_default_preset_and_batch_share_outputs_and_keep_edits_isolated(self):
+        import wx
+        from copy import deepcopy
+        from downaudible_windows.settings_views import PAGES, SettingsDialog, PresetEditor
+        from downaudible_windows.transfer_views import DownloadDialog
+        from downaudible_windows.state import load_settings
+
+        frame = self.demo_frame()
+        before = deepcopy(frame.settings)
+        with SettingsDialog(frame, "Downloads") as dialog:
+            downloads = dialog.pages[PAGES.index("Downloads")]
+            downloads.apply_preset("M4B + MP3 by chapter")
+            self.assertEqual(downloads.convert_downloads.GetLabel(), "Convert downloads to M4B + MP3")
+            self.assertEqual(len(dialog.conversion_values()["additional"]), 1)
+            self.assertEqual(before["conversion"], frame.settings["conversion"])
+        self.assertEqual(before["download"], frame.settings["download"])
+
+        with SettingsDialog(frame, "Downloads") as dialog:
+            downloads = dialog.pages[PAGES.index("Downloads")]
+            downloads.apply_preset("M4B + MP3 by chapter")
+            dialog.notebook.SetSelection(PAGES.index("Conversion"))
+            conversion = dialog.pages[PAGES.index("Conversion")]
+            conversion.setters["name"]("Home")
+            conversion.select_output(1)
+            conversion.setters["name"]("Car")
+            conversion.setters["bitrate"](96)
+            dialog.notebook.SetSelection(PAGES.index("Audiobookshelf"))
+            shelf = dialog.pages[PAGES.index("Audiobookshelf")]
+            shelf.upload.SetSelection(1)
+            dialog.notebook.SetSelection(PAGES.index("Downloads"))
+            with patch.object(downloads, "ask_preset_name", return_value="Players"):
+                downloads.save_preset(None)
+            downloads.apply_preset("MP3 by chapter")
+            downloads.apply_preset("Players")
+            self.assertEqual(shelf.upload.GetSelection(), 1)
+            self.assertEqual(conversion.conversions.GetCount(), 2)
+            self.assertEqual(dialog.conversion_values()["name"], "Home")
+            self.assertNotIn("Players", frame.settings["download_presets"])
+            with patch.object(dialog, "EndModal") as close, patch("wx.MessageBox") as alert:
+                dialog.on_apply(None)
+                alert.assert_not_called()
+                close.assert_called_once_with(wx.ID_OK)
+        saved = load_settings(frame.settings_path)
+        self.assertEqual(saved["default_download_preset"], "Players")
+        self.assertEqual(saved["conversion"]["additional"][0]["name"], "Car")
+        self.assertEqual(saved["conversion"]["additional"][0]["bitrate"], 96)
+        self.assertEqual(saved["conversion"]["upload_id"], saved["conversion"]["additional"][0]["output_id"])
+
+        with DownloadDialog(frame, [frame.library.books[0]]) as batch:
+            batch.apply_preset("M4B only")
+            self.assertTrue(batch.output_format.IsShown())
+            self.assertFalse(batch.outputs.IsShown())
+            batch.template.ChangeValue("{title}")
+            batch.remember.SetValue(True)
+            batch.apply_defaults()
+            self.assertEqual(batch.current_preset(), "Players")
+            self.assertEqual(batch.upload.GetSelection(), 1)
+            self.assertFalse(batch.output_format.IsShown())
+            self.assertTrue(batch.outputs.IsShown())
+            self.assertIn("Car", batch.outputs.GetValue())
+            self.assertFalse(batch.remember.IsChecked())
+            self.assertEqual(batch.options["folder_template"], frame.settings["folder_template"])
+            self.assertIn(".mp3", batch.preview.GetValue())
+            self.assertIn(".m4b", batch.preview.GetValue())
+            batch.conversion["additional"][0]["name"] = "One off"
+            self.assertIsNone(batch.current_preset())
+            self.assertEqual(frame.settings["conversion"]["additional"][0]["name"], "Car")
+
+        with SettingsDialog(frame, "Downloads") as dialog:
+            downloads = dialog.pages[PAGES.index("Downloads")]
+            with PresetEditor(dialog, frame, "Players", downloads.presets["Players"], True) as editor:
+                editor.page.select_output(1)
+                editor.page.setters["bitrate"](128)
+                with patch.object(editor, "EndModal") as close:
+                    editor.save(None)
+                    close.assert_called_once_with(wx.ID_OK)
+                downloads.write_presets({"Players": editor.result}, changed="Players", renamed="Players")
+            self.assertEqual(dialog.conversion_values()["additional"][0]["bitrate"], 128)
+            self.assertEqual(frame.settings["conversion"]["additional"][0]["bitrate"], 96)
+            downloads.write_presets({"Player": downloads.presets["Players"]}, changed="Players", renamed="Player")
+            self.assertEqual(downloads.current_preset(), "Player")
+            downloads.write_presets({}, changed="Player")
+            self.assertIsNone(downloads.current_preset())
+            self.assertEqual(dialog.conversion_values()["additional"][0]["bitrate"], 128)
+
+    def test_setup_applies_pair_and_restart_always_includes_audio(self):
+        from downaudible_windows.settings_views import PAGES, SetupDialog
+        from downaudible_windows.transfer_views import DownloadDialog
+
+        frame = self.demo_frame()
+        with SetupDialog(frame, PAGES.index("Downloads")) as setup:
+            setup.panel.apply_preset("M4B + MP3 by chapter")
+            setup.move(1)
+            self.assertEqual(setup.panel.conversions.GetCount(), 2)
+            self.assertEqual(frame.settings["default_download_preset"], "M4B + MP3 by chapter")
+            setup.panel.select_output(1)
+            setup.panel.setters["bitrate"](128)
+            setup.move(-1)
+            self.assertIsNone(frame.settings.get("default_download_preset"))
+        frame.settings["download"].update(downloadAudio=False, downloadPDF=True)
+        with DownloadDialog(frame, [frame.library.books[0]], {"restart": True}) as batch:
+            batch.apply_preset("MP3 by chapter")
+            batch.apply_defaults()
+            self.assertTrue(batch.options["downloadAudio"])
+            self.assertFalse(batch.download_audio.IsEnabled())
+            self.assertEqual(len(batch.conversion["additional"]), 1)
+
     def test_downloads_label_tracks_settings_draft_and_saved_setup_choice(self):
         import wx
 

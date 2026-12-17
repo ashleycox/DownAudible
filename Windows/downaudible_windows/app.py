@@ -24,6 +24,7 @@ from .audiobookshelf_views import ShelfUploadsDialog
 from .book_file_views import BookFiles
 from .book_files import path_key, source_associations
 from .dialog_layout import constrain_window
+from .download_presets import matching_preset, stored_presets, validate_conversions
 from .helpbook import build_help
 from .jobs import SECRET_SETTINGS, JobRunner, stable_id
 from .library import HIDDEN_TITLES, IGNORED_TITLES, LibraryPanel
@@ -35,7 +36,7 @@ from .notification_sounds import duration_ms
 from .portable_archive_views import ArchiveTools
 from .queue import RETRYABLE, BatchQueue
 from .release import installed_release
-from .settings_views import SettingsDialog, SetupDialog, place_dialog
+from .settings_views import SettingsDialog, SetupDialog, place_dialog, save_settings_changes
 from .state import (
     DEFAULT_DOWNLOAD,
     FEEDBACK_EVENTS,
@@ -289,6 +290,9 @@ class MainFrame(ArchiveFiles, wx.Frame):
         return True
 
     def save_settings(self):
+        if name := self.settings.get("default_download_preset"):
+            if not matching_preset(name, stored_presets(self.settings), self.settings["download"], self.settings["conversion"]):
+                self.settings.pop("default_download_preset")
         if getattr(self, "store", None) and hasattr(self, "queue"):
             change_destination(self)
             self.save_library()
@@ -728,15 +732,16 @@ class MainFrame(ArchiveFiles, wx.Frame):
             self.enqueue_books(eligible, {**options, "restart": restart}, batch_choices=dialog.options)
 
     def save_download_choices(self, options):
-        setting_keys = ("archive_root", "folder_template", "download", "conversion")
-        previous = {key: self.settings[key] for key in setting_keys}
-        self.settings.update(archive_root=options["destination"], folder_template=options["folder_template"],
-                             download={**self.settings["download"], **{key: options[key] for key in DEFAULT_DOWNLOAD}},
-                             conversion=deepcopy(options.get("conversion", self.settings["conversion"])))
         try:
-            self.save_settings()
-        except OSError as error:
-            self.settings.update(previous)
+            with save_settings_changes(self):
+                self.settings.update(archive_root=options["destination"], folder_template=options["folder_template"],
+                                     conversion=deepcopy(options.get("conversion", self.settings["conversion"])))
+                self.settings["download"].update({key: options[key] for key in DEFAULT_DOWNLOAD})
+                if name := options.get("default_download_preset"):
+                    self.settings["default_download_preset"] = name
+                else:
+                    self.settings.pop("default_download_preset", None)
+        except (OSError, ValueError) as error:
             self.error(str(error), "Download Options Could Not Be Saved")
             return False
         return True
@@ -823,6 +828,12 @@ class MainFrame(ArchiveFiles, wx.Frame):
                                 prefer_widevine=upgrade.get("preferWidevine", False))
             elif pdf_backfill:
                 settings["existing_files"] = "reuse"
+            if expected_batch is None and options["downloadAudio"] and options["convert"]:
+                try:
+                    validate_conversions(settings["conversion"], require_upload=settings["audiobookshelf"].get("auto_upload"))
+                except ValueError as error:
+                    self.error(str(error), "Check Conversion Settings")
+                    return
             count = self.guard(self.queue.submit, jobs, settings, add=expected_batch is not None,
                                expected_batch=expected_batch)
             if count:
@@ -834,7 +845,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
 
     def queue_settings(self):
         excluded = {"edits", "collections", "reviewed_files", "profile_ids", "library_revision", "matches", "match_folders", "automatic_matches", "audible_accounts", "audible_account", "library_sort",
-                    "library_tags", "saved_library_views", "download_presets", HIDDEN_BOOKS, IGNORED_BOOKS, SKIP_CONFIRMATIONS}
+                    "library_tags", "saved_library_views", "download_presets", "default_download_preset", HIDDEN_BOOKS, IGNORED_BOOKS, SKIP_CONFIRMATIONS}
         return {key: value for key, value in self.settings.items() if key not in excluded}
 
     def enqueue_conversion(self, paths, options=None):

@@ -10,7 +10,9 @@ from wx.lib.wordwrap import wordwrap
 
 from .archive import ArchiveLayout
 from .audiobookshelf_views import ShelfSettings
+from .download_presets import matching_preset, preset_values, validate_conversions
 from .library_catalog import SKIP_CONFIRMATIONS
+from .preset_views import PresetActions, restore_download_defaults_dialog
 from .media import SAMPLE_RATES, ConversionOptions
 from .notification_sounds import import_notification_sound
 from .pacing import MAX_LIMIT, DownloadLimit
@@ -20,7 +22,7 @@ from .purchase_dates import (
     purchase_date_text,
 )
 from .state import (
-    DEFAULT_FOLDER_TEMPLATE, DEFAULT_CONVERSION, conversion_outputs, output_id, output_formats, output_labels,
+    DEFAULT_FOLDER_TEMPLATE, DEFAULT_CONVERSION, DEFAULT_DOWNLOAD, conversion_outputs, output_id, output_formats, output_labels,
     FEEDBACK_EVENTS,
     OPEN_AFTER_SAVING,
     native_folder_template,
@@ -96,6 +98,10 @@ def save_settings_changes(frame):
             login(frame)
             login_changed = True
         frame.save_settings()
+        if (getattr(frame, "converter", None) and
+                (before.get("conversion") != settings.get("conversion") or
+                 before.get("archive_root") != settings.get("archive_root"))):
+            frame.converter.sync_settings()
         if getattr(frame, "background", None):
             frame.background.apply()
     except Exception:
@@ -122,6 +128,7 @@ class Form(wx.ScrolledWindow):
         self.SetSizer(self.layout)
         self.bindings = []
         self.setters = {}
+        self.field_labels = {}
         self.rows = []
         self.notes = []
         self.inset = self.FromDIP(14)
@@ -154,9 +161,14 @@ class Form(wx.ScrolledWindow):
         fields.Add(labeled(control, accessible_label or label), int(expand), wx.ALIGN_CENTER_VERTICAL)
         for item in trailing:
             fields.Add(item, 0, wx.LEFT | wx.ALIGN_CENTER_VERTICAL, self.FromDIP(6))
+        self.field_labels[control] = name
         self.rows.append((row, name, label, label_item, field_item))
         self.add_row(row, wx.EXPAND)
         return control
+
+    def show_field(self, control, show):
+        self.field_labels[control].Show(show)
+        control.Show(show)
 
     def check(self, data, key, label):
         item = wx.CheckBox(self, label=label)
@@ -255,31 +267,34 @@ class Form(wx.ScrolledWindow):
         self.FitInside()
 
 
-class SettingsPage(Form):
+class SettingsPage(Form, PresetActions):
     def __init__(self, parent, frame, title, *, preview_conversion=None, settings=None):
         super().__init__(parent)
         self.frame = frame
         self.settings = frame.settings if settings is None else settings
         self.title = title
-        self.preview_conversion = preview_conversion or (lambda: self.settings["conversion"])
+        self.draft_conversion = None
+        self.set_conversion = None
+        self.preview_conversion = preview_conversion or (lambda: self.draft_conversion or self.settings["conversion"])
         self.SetName(title)
         getattr(self, title.lower())()
         self.complete()
 
     def audiobookshelf(self):
         self.shelf = ShelfSettings(self)
+        self.upload_picker()
+
+    def upload_picker(self):
         self.upload_label = wx.StaticText(self, label="Conversion to upload")
         self.upload = self.row(self.upload_label, wx.Choice(self))
         self.update_uploads(self.settings["conversion"])
 
     def update_uploads(self, profile):
-        previous = self.upload.GetSelection()
-        selected = self.upload_ids[previous] if previous >= 0 else profile.get("upload_id", output_id(profile))
+        selected = profile.get("upload_id", output_id(profile))
         self.upload_ids = [output_id(item) for item in conversion_outputs(profile)]
         self.upload.Set(output_labels(profile))
         self.upload.SetSelection(self.upload_ids.index(selected) if selected in self.upload_ids else wx.NOT_FOUND)
-        for control in (self.upload, self.upload_label):
-            control.Show(len(self.upload_ids) > 1 or selected not in self.upload_ids)
+        self.show_field(self.upload, len(self.upload_ids) > 1 or selected not in self.upload_ids)
         self.Layout()
         self.FitInside()
 
@@ -359,9 +374,52 @@ class SettingsPage(Form):
         )
 
     def downloads(self):
+        self.heading("Download presets")
+        self.add_preset_actions(self, PresetEditor)
+        self.default_label = wx.StaticText(self)
+        self.add_row(self.default_label, wx.EXPAND)
         self.heading("Audio and companion files")
         self.download_controls()
         self.cover_controls()
+        self.update_default_label(self.settings["conversion"])
+
+    def current_values(self):
+        return self.values_for(self.settings["download"]), self.preview_conversion()
+
+    def update_default_label(self, profile=None):
+        name = matching_preset(self.preset_name, self.presets, self.values_for(self.settings["download"]),
+                               profile or self.preview_conversion())
+        self.default_label.SetLabelText("Default preset: " + (name or "Custom settings"))
+        self.Layout()
+        self.FitInside()
+
+    def apply_audio_options(self, download, conversion):
+        for key in DEFAULT_DOWNLOAD:
+            self.setters[key](download[key])
+        if self.set_conversion:
+            self.set_conversion(conversion)
+        else:
+            self.draft_conversion = deepcopy(conversion)
+        self.set_download_conversion_format(output_formats(conversion))
+        self.update_download_controls()
+        self.update_default_label(conversion)
+
+    def write_presets(self, presets, *, changed=None, renamed=None):
+        applied = changed and self.current_preset() == changed
+        self.presets = presets
+        self.presets_changed = True
+        if applied:
+            self.preset_name = renamed
+            if renamed:
+                self.apply_preset(renamed)
+        self.update_default_label()
+        return True
+
+    def restore_defaults(self, _event=None):
+        with restore_download_defaults_dialog(self, batch=False) as dialog:
+            if dialog.ShowModal() == wx.ID_OK:
+                self.preset_name = None
+                self.apply_audio_options(DEFAULT_DOWNLOAD, DEFAULT_CONVERSION)
 
     def download_controls(self):
         download, api = self.settings["download"], self.settings["api"]
@@ -371,7 +429,7 @@ class SettingsPage(Form):
             controls[key].SetToolTip(DOWNLOAD_TOOLTIPS[key])
         self.convert_downloads = controls["convert"]
         self.set_download_conversion_format(output_formats(self.settings["conversion"]))
-        self.note("Choose the output format in Conversion settings. DownAudible remembers these choices for future downloads.")
+        self.note("Edit all outputs in Conversion settings. Changing these options leaves your saved presets intact.")
         audio_format = self.choice(
             api, "format", "Audible source format",
             [("auto", "Auto"), ("preferAAX", "AAX with fallback"), ("aaxOnly", "AAX only"), ("aaxcOnly", "AAXC")],
@@ -387,9 +445,9 @@ class SettingsPage(Form):
             api, "chapterStyle", "Chapter file layout", [("tree", "Nested chapters"), ("flat", "Flat chapter list")],
         )
         chapters.SetToolTip("Choose whether the chapter JSON has a flat list or nested chapter groups.")
-        self.choice(download, "open_after_saving", "Open after saving", OPEN_AFTER_SAVING).SetToolTip(
-            "Choose which saved audio to open in the Windows app associated with its file format."
-        )
+        after = self.choice(download, "open_after_saving", "Open after saving", OPEN_AFTER_SAVING)
+        after.SetToolTip("Choose which saved audio to open in the Windows app associated with its file format.")
+        after.Bind(wx.EVT_CHOICE, lambda event: self.update_default_label())
 
         def update_controls(_event=None):
             audio_enabled = controls["downloadAudio"].IsChecked()
@@ -398,8 +456,12 @@ class SettingsPage(Form):
             controls["keepOriginal"].Enable(audio_enabled and controls["convert"].IsChecked())
             chapters.Enable(controls["downloadChapters"].IsChecked())
 
-        for key in ("downloadAudio", "convert", "downloadChapters"):
-            controls[key].Bind(wx.EVT_CHECKBOX, update_controls)
+            if _event:
+                self.update_default_label()
+
+        self.update_download_controls = update_controls
+        for control in controls.values():
+            control.Bind(wx.EVT_CHECKBOX, update_controls)
         update_controls()
 
     def set_download_conversion_format(self, output_format):
@@ -426,6 +488,30 @@ class SettingsPage(Form):
         largest.SetToolTip("Clear specific cover sizes to request the largest available image.")
         largest.Enable(bool(controls.GetCheckedItems()))
         controls.Bind(wx.EVT_CHECKLISTBOX, lambda _event: largest.Enable(bool(controls.GetCheckedItems())))
+
+    def preset(self):
+        download = self.settings["download"]
+        self.heading("Audio and companion files")
+        checks = {key: self.check(download, key, label) for key, label in DOWNLOAD_CHOICES}
+        for key, check in checks.items():
+            check.SetToolTip(DOWNLOAD_TOOLTIPS[key])
+
+        def enabled(event=None):
+            audio = checks["downloadAudio"].IsChecked()
+            checks["convert"].Enable(audio)
+            checks["keepOriginal"].Enable(audio and checks["convert"].IsChecked())
+
+        for key in ("downloadAudio", "convert"):
+            checks[key].Bind(wx.EVT_CHECKBOX, enabled)
+        enabled()
+        self.choice(download, "open_after_saving", "Open after saving", OPEN_AFTER_SAVING)
+        self.heading("Conversions")
+        self.upload_picker()
+        self.upload.Bind(wx.EVT_CHOICE, self.choose_upload)
+        self.conversion()
+
+    def choose_upload(self, event):
+        self.upload_id = self.upload_ids[event.GetSelection()]
 
     def conversion(self):
         self.outputs = conversion_outputs(deepcopy(self.settings["conversion"]))
@@ -458,9 +544,8 @@ class SettingsPage(Form):
         mp3_mode.SetToolTip("Choose how bitrate is set for MP3 exports.")
         quality_options = [(0, "Highest quality (V0)"), (2, "High quality (V2)"), (4, "Medium quality (V4)"),
                            (6, "Smaller file (V6)"), (8, "Smallest file (V8)")]
-        previous_quality = profile.get("mp3_quality", 2)
-        if previous_quality in range(10) and previous_quality not in dict(quality_options):
-            quality_options.append((previous_quality, f"Custom quality (V{previous_quality})"))
+        for level in range(1, 10, 2):
+            quality_options.append((level, f"Custom quality (V{level})"))
         quality = self.choice(profile, "mp3_quality", "MP3 variable bitrate quality", quality_options)
         quality.SetToolTip("Choose the quality of variable-bitrate MP3 audio. A lower number gives higher quality.")
         bitrate = self.choice(profile, "bitrate", "Bitrate",
@@ -494,7 +579,10 @@ class SettingsPage(Form):
             recycle.Enable(mp3)
             warning.Show(selected.has_incompatible_bitrate)
             self.outputs[self.active_output].update(self.values_for(profile))
-            self.conversions.Set(output_labels(self.output_profile()))
+            draft = self.output_profile()
+            self.conversions.Set(output_labels(draft))
+            if self.title == "Preset":
+                self.update_uploads(draft)
             self.conversions.SetSelection(self.active_output)
             self.conversions.Show(len(self.outputs) > 1)
             self.remove.Show(len(self.outputs) > 1)
@@ -517,12 +605,20 @@ class SettingsPage(Form):
             first["upload_id"] = self.upload_id
         return first
 
+    def load_profile(self, profile):
+        self.outputs = conversion_outputs(deepcopy(profile))
+        self.upload_id = profile.get("upload_id", output_id(profile))
+        self.select_output(0, save=False)
+
     def select_output(self, index, save=True):
         if save:
             self.outputs[self.active_output].update(self.values_for(self.output_editor))
         self.active_output = index
-        for key, setter in self.setters.items():
-            setter(self.outputs[index].get(key, DEFAULT_CONVERSION.get(key)))
+        self.output_editor.clear()
+        self.output_editor.update(self.outputs[index])
+        for data, key, _ in self.bindings:
+            if data is self.output_editor:
+                self.setters[key](self.outputs[index].get(key, DEFAULT_CONVERSION.get(key)))
         self.sync_output()
 
     def add_output(self):
@@ -652,9 +748,12 @@ class SettingsPage(Form):
         }
         try:
             layout = ArchiveLayout.from_settings(self.values_for(self.settings))
-            profile = ConversionOptions.read(self.preview_conversion())
-            chapter = (1, "The Beginning") if profile.chapter_mode == "separate" else ()
-            sample = layout.destination(example, profile.format, *chapter)
+            paths = []
+            for output in conversion_outputs(self.preview_conversion()):
+                profile = ConversionOptions.read(output)
+                chapter = (1, "The Beginning") if profile.chapter_mode == "separate" else ()
+                paths.append(layout.destination(example, profile.format, *chapter, occupied=paths, preview=True))
+            sample = "\n".join(map(str, paths))
         except (ValueError, OSError) as error:
             wx.MessageBox(str(error), "Template Preview", wx.OK | wx.ICON_WARNING, self)
             return
@@ -801,16 +900,19 @@ class SettingsPage(Form):
         super().apply()
         if self.title == "Library":
             purchase_date_options(self.settings["api"])
-        elif self.title == "Conversion":
+        elif self.title == "Downloads":
+            if self.presets_changed:
+                self.settings["download_presets"] = deepcopy(self.presets)
+            if self.draft_conversion is not None:
+                self.settings["conversion"] = deepcopy(self.draft_conversion)
+            name = self.current_preset()
+            if name:
+                self.settings["default_download_preset"] = name
+            else:
+                self.settings.pop("default_download_preset", None)
+        elif self.title in ("Conversion", "Preset"):
             profile = self.output_profile()
-            recipes = []
-            for output in conversion_outputs(profile):
-                options = ConversionOptions.read(output)
-                options.validate()
-                recipe = options.output_recipe()
-                if recipe in recipes:
-                    raise ValueError("Change or remove the duplicate conversion.")
-                recipes.append(recipe)
+            validate_conversions(profile, require_upload=self.title == "Preset")
             self.settings["conversion"] = profile
         elif self.title == "Files" and not ArchiveLayout.from_settings(self.settings).is_valid:
             raise ValueError("Check the folder and filename templates before saving.")
@@ -830,6 +932,33 @@ class SettingsPage(Form):
                 raise ValueError("Choose a replacement conversion to upload to Audiobookshelf.")
 
 
+class PresetEditor(wx.Dialog):
+    def __init__(self, parent, frame, name, preset, active):
+        super().__init__(parent, title=f"Edit Preset “{name}”", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        self.draft = deepcopy(preset)
+        box = wx.BoxSizer(wx.VERTICAL)
+        if active:
+            warning = wx.StaticText(self, label="This is your default preset. Saving changes also updates future downloads.")
+            warning.Wrap(self.FromDIP(405))
+            box.Add(warning, 0, wx.EXPAND | wx.ALL, self.FromDIP(12))
+        self.page = SettingsPage(self, frame, "Preset", settings=self.draft)
+        box.Add(self.page, 1, wx.EXPAND)
+        box.Add(self.CreateStdDialogButtonSizer(wx.OK | wx.CANCEL), 0, wx.EXPAND | wx.ALL, self.FromDIP(10))
+        self.FindWindow(wx.ID_OK).SetLabel("Save")
+        self.SetSizer(box)
+        self.Bind(wx.EVT_BUTTON, self.save, id=wx.ID_OK)
+        place_dialog(self, parent, (670, 690), (470, 360))
+
+    def save(self, _event):
+        try:
+            self.page.apply()
+            self.result = preset_values(self.draft["download"], self.draft["conversion"])
+        except ValueError as error:
+            wx.MessageBox(str(error), "Check Download Options", wx.OK | wx.ICON_ERROR, self)
+            return
+        self.EndModal(wx.ID_OK)
+
+
 class SettingsDialog(wx.Dialog):
     def __init__(self, frame, page=None):
         super().__init__(frame, title="DownAudible Settings",
@@ -840,6 +969,7 @@ class SettingsDialog(wx.Dialog):
                       for name in PAGES]
         for name, settings in zip(PAGES, self.pages, strict=True):
             self.notebook.AddPage(settings, name)
+        self.pages[PAGES.index("Downloads")].set_conversion = self.set_conversion
         self.notebook.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, self.update_download_conversion_format)
         if page in PAGES:
             self.notebook.SetSelection(PAGES.index(page))
@@ -850,6 +980,16 @@ class SettingsDialog(wx.Dialog):
         self.Bind(wx.EVT_BUTTON, self.on_apply, id=wx.ID_OK)
         place_dialog(self, frame, (760, 610), (460, 320))
 
+    def set_conversion(self, profile):
+        self.pages[PAGES.index("Conversion")].load_profile(profile)
+        self.pages[PAGES.index("Audiobookshelf")].update_uploads(profile)
+
+    def read_upload(self):
+        shelf = self.pages[PAGES.index("Audiobookshelf")]
+        index = shelf.upload.GetSelection()
+        if index >= 0:
+            self.pages[PAGES.index("Conversion")].upload_id = shelf.upload_ids[index]
+
     def conversion_values(self):
         page = self.pages[PAGES.index("Conversion")]
         if isinstance(page, SettingsPage):
@@ -858,16 +998,20 @@ class SettingsDialog(wx.Dialog):
 
     def update_download_conversion_format(self, event):
         downloads = PAGES.index("Downloads")
+        if event.GetOldSelection() == PAGES.index("Audiobookshelf"):
+            self.read_upload()
         if event.GetSelection() == PAGES.index("Audiobookshelf"):
             self.pages[event.GetSelection()].update_uploads(self.conversion_values())
         if event.GetSelection() == downloads:
             page = self.pages[downloads]
             page.set_download_conversion_format(output_formats(self.conversion_values()))
-            page.Layout()
-            page.FitInside()
+            page.update_default_label()
         event.Skip()
 
     def on_apply(self, event):
+        if self.notebook.GetSelection() == PAGES.index("Audiobookshelf"):
+            self.read_upload()
+        self.pages[PAGES.index("Audiobookshelf")].update_uploads(self.conversion_values())
         try:
             with ExitStack() as vault, save_settings_changes(self.frame):
                 for index, page in enumerate(self.pages):
