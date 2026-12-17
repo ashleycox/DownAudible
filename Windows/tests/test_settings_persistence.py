@@ -139,6 +139,87 @@ class DownloadConversionSettingsTests(TestCase):
         frame.Show()
         return frame
 
+    def test_restore_all_settings_confirms_and_preserves_the_library(self):
+        import wx
+        from copy import deepcopy
+        from downaudible_windows import settings_views as views
+        from downaudible_windows.download_presets import preset_values
+        from downaudible_windows.state import DEFAULTS, load_settings
+
+        frame = self.demo_frame()
+        settings = frame.settings
+        settings.update(archive_root=str(frame.data_dir / "My books"), keep_library_together=True,
+                        setup_complete=True, background_library_refresh=False, show_sidebar=False,
+                        default_download_preset="Road",
+                        library_sort={"demo-account": {"field": "author"}}, library_columns=["title"],
+                        library_tags={"demo-account": {"book": ["Tag"]}}, skip_library_confirmations={"hide": True})
+        settings["conversion"]["additional"] = [dict(DEFAULTS["conversion"], format="mp3", output_id="other")]
+        settings["download_presets"]["Road"] = preset_values(settings["download"], settings["conversion"])
+        settings["background"].update(login=True, purchases=True, staged=True)
+        settings["audiobookshelf"].update(server="https://example.com", auto_upload=True, include_pdf=True)
+        with views.SettingsDialog(frame, "General") as dialog:
+            general = dialog.pages[views.PAGES.index("General")]
+            with views.reset_settings_dialog(general) as confirmation:
+                self.assertEqual(confirmation.GetDefaultItem().GetId(), wx.ID_CANCEL)
+            # On Windows the library saves its column order as focus moves to Settings.
+            before = deepcopy(settings)
+            self.assertEqual(before["default_download_preset"], "Road")
+            with patch.object(views, "reset_settings_dialog") as prompt, patch.object(dialog, "EndModal") as close:
+                result = prompt.return_value.__enter__.return_value
+                result.ShowModal.return_value = wx.ID_CANCEL
+                general.confirm_reset()
+                close.assert_not_called()
+                self.assertEqual(settings, before)
+                result.ShowModal.return_value = wx.ID_OK
+                general.confirm_reset()
+                close.assert_called_once_with(wx.ID_OK)
+        saved = load_settings(frame.settings_path)
+        for key in ("archive_root", "keep_library_together", "setup_complete", "library_tags",
+                    "audible_accounts", "audible_account"):
+            self.assertEqual(saved[key], before[key])
+        for key in ("conversion", "background", "show_sidebar", "background_library_refresh",
+                    "skip_library_confirmations", "download_presets"):
+            self.assertEqual(saved[key], DEFAULTS[key])
+        self.assertEqual(saved["audiobookshelf"], dict(before["audiobookshelf"], auto_upload=False, include_pdf=False))
+        for key in ("default_download_preset", "library_sort", "library_columns"):
+            self.assertNotIn(key, saved)
+
+    def test_setup_rebuilds_general_after_confirming_a_reset(self):
+        import wx
+        from downaudible_windows import settings_views as views
+
+        frame = self.demo_frame()
+        frame.settings.update(setup_complete=False, show_help_tags=False)
+        with views.SetupDialog(frame, index=views.PAGES.index("General")) as setup:
+            old_page = setup.panel
+            with patch.object(views, "reset_settings_dialog") as prompt:
+                prompt.return_value.__enter__.return_value.ShowModal.return_value = wx.ID_OK
+                old_page.confirm_reset()
+            self.assertIsNot(setup.panel, old_page)
+            setup.panel.apply()
+            self.assertTrue(frame.settings["show_help_tags"])
+            self.assertFalse(frame.settings["setup_complete"])
+
+    def test_reset_refuses_busy_library_and_rolls_back_failed_save(self):
+        from copy import deepcopy
+        from downaudible_windows.settings_views import reset_settings
+
+        frame = self.demo_frame()
+        frame.settings["background"].update(login=True, convert=True)
+        frame.settings["download_presets"] = {"My preset": {}}
+        before = deepcopy(frame.settings)
+        frame._maintenance = True
+        with self.assertRaises(ValueError):
+            reset_settings(frame)
+        frame._maintenance = False
+        self.assertEqual(frame.settings, before)
+        with patch.object(frame, "save_settings", side_effect=PermissionError()), \
+                patch("downaudible_windows.background.login") as login:
+            with self.assertRaises(PermissionError):
+                reset_settings(frame)
+            self.assertEqual(login.call_count, 2)
+        self.assertEqual(frame.settings, before)
+
     def test_default_preset_and_batch_share_outputs_and_keep_edits_isolated(self):
         import wx
         from copy import deepcopy

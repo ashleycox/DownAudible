@@ -68,6 +68,7 @@ extension HelpCapture {
     }
 
     func captureAlerts() throws {
+        try captureAlert("reset-settings", GeneralPreferencesView.resetAlert())
         try captureAlert("download-restore-defaults", DownloadPresetControls.restoreDefaultsAlert())
         if let book = model.books.first {
             try captureAlert("library-title-confirmation", WorkspaceModel.titleRuleConfirmation(.hidden, titles: [.init(book)]))

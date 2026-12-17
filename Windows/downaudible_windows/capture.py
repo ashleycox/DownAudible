@@ -43,7 +43,7 @@ from .portable_archive_views import ArchiveBrowser
 from .reading_views import AnnotationsDialog, GoodreadsDialog
 from .refusal import RetryAfter
 from .download_presets import built_in_settings, preset_values
-from .settings_views import PAGES, PresetEditor, SettingsDialog, SetupDialog, place_dialog
+from .settings_views import PAGES, PresetEditor, SettingsDialog, SetupDialog, place_dialog, reset_settings_dialog
 from .state import write_json
 from .transfer_views import DownloadDialog, restore_download_defaults_dialog
 
@@ -711,6 +711,7 @@ def run_capture(frame, directory, smoke=None):
         ("transfers-refusal", refused_transfers, restore_transfers, 400),
         ("retry-activation", retry_activation, None, 350),
         ("settings-general", general_settings, None, 400),
+        ("reset-settings", lambda: reset_settings_dialog(frame), None, 350),
         *[(f"settings-{page.lower()}", lambda page=page: SettingsDialog(frame, page), None, 400)
           for page in PAGES if page not in {"General", "Audiobookshelf"}],
         ("settings-audiobookshelf", shelf_settings, None, 400),

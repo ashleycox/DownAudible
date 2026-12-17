@@ -357,7 +357,7 @@ final class HelpCapture {
         ]
         for (pane, name) in settings {
             if pane == .general { model.seedHelpScreenshotTitleRules(suppressedConfirmations: [.hidden]) }
-            try capture("settings-" + name, title: "DownAudible Settings", size: (908, 600)) {
+            try capture("settings-" + name, title: "DownAudible Settings", size: (908, name == "general" ? 770 : 600)) {
                 PreferencesView(model: model, softwareUpdater: updater, selection: pane)
             }
             if pane == .general { model.seedHelpScreenshotTitleRules() }

@@ -771,6 +771,37 @@ final class WorkspaceModel {
         return alert
     }
 
+    // The defaults domain also contains the archive index and account records.
+    func restoreSettings() {
+        automation = .init()
+        showApplet = false
+        downloadPresets = []
+        setDownloadDefaults(.init(), .init(), preset: nil)
+        apiOptions = .init()
+        transferPreferences = .init()
+        downloadPacing = .init()
+        transferFeedback = .init()
+        folderTemplate = ArchiveLayout.defaultTemplate
+        filenameStyle = .unicode
+        filenameLength = 230
+        outputNaming = .init()
+        appleBooksDestination = .off
+        shelfSettings.autoUpload = false
+        shelfSettings.includePDFs = false
+        activationBytes = ""
+        resetLibraryConfirmations()
+        for index in accounts.indices where accounts[index].librarySort != nil {
+            accounts[index].librarySort = nil
+        }
+        defaults.removeObject(forKey: "LibraryColumnCustomization")
+        for key in [HelpTags.preferenceKey, LibraryFilters.suggestionsPreferenceKey,
+                    "ShowsLibraryStatusBar", "StartHidden"] {
+            defaults.set(true, forKey: key)
+        }
+        defaults.set(false, forKey: "KeepRunning")
+        backgroundLibraryRefresh = true
+    }
+
     func resetLibraryConfirmations() {
         titlePreferences.resetConfirmations()
     }

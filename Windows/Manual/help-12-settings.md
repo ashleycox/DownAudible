@@ -16,6 +16,16 @@ Open the DownAudible icon in the system tray to read the status. Choose **Open D
 
 Use **Speak transfer progress** to hear progress announcements. Choose how often to hear them. **Clear Cache…** clears file identities, saved checksums and dismissed file reviews. DownAudible keeps your books, transfers and accounts. Dismissed files can appear again on the next scan.
 
+## Restore all settings
+
+In **General**, choose **Restore All Settings…**. Choose **Cancel** to keep your settings or **Restore All Settings** to confirm. On confirmation, DownAudible closes Settings and discards unsaved changes. In setup, you stay on the General page.
+
+This removes your custom download presets and extra conversions. It restores the built-in download and conversion options, naming rules, transfer limits, notifications, confirmations and display settings. Startup at login, automatic updates, scheduled jobs and automatic uploads turn off. Automatic library refresh turns on.
+
+Your accounts, Audiobookshelf connection, library location, books, tags, saved views, matches and transfer history stay in place. Existing files keep their names and locations. You can’t undo the reset.
+
+![Restore All Settings confirmation with Cancel selected.](images/reset-settings.png)
+
 ## Accounts
 
 **Manage Audible Accounts…** opens the saved account list. **Add Account…** offers **Web Browser**, **Enter Credentials**, and **Android Browser (Advanced)**. **Import Account…** imports an Audible CLI profile, a saved auth file, or an OpenAudible credentials file. See [Accounts and Sign-In](help-02-accounts.md).

@@ -6,18 +6,23 @@ from .download_presets import BUILT_IN_PRESETS, available_name, matching_preset,
 
 
 def restore_download_defaults_dialog(parent, *, batch=True):
-    dialog = wx.Dialog(parent, title="Restore Download Defaults?")
+    scope = "this batch and future downloads" if batch else "future downloads"
+    return confirmation_dialog(parent, "Restore Download Defaults?", "Restore Defaults",
+                               f"Reset the audio, companion files, and conversion options for {scope}. "
+                               "Your saved presets, destination, and folder template will stay in place.")
+
+
+def confirmation_dialog(parent, title, action, text):
+    dialog = wx.Dialog(parent, title=title)
     margin = dialog.FromDIP(12)
     layout = wx.BoxSizer(wx.VERTICAL)
-    scope = "this batch and future downloads" if batch else "future downloads"
-    message = wx.StaticText(dialog, label=f"Reset the audio, companion files, and conversion options for {scope}. "
-                                         "Your saved presets, destination, and folder template "
-                                         "will stay in place.")
+    message = wx.StaticText(dialog, label=text)
     message.Wrap(dialog.FromDIP(370))
     layout.Add(message, 0, wx.EXPAND | wx.ALL, margin)
     actions = dialog.CreateStdDialogButtonSizer(wx.OK | wx.CANCEL)
-    dialog.FindWindowById(wx.ID_OK).SetLabel("Restore Defaults")
-    cancel = dialog.FindWindowById(wx.ID_CANCEL)
+    dialog.FindWindow(wx.ID_OK).SetLabel(action)
+    cancel = dialog.FindWindow(wx.ID_CANCEL)
+    dialog.SetEscapeId(wx.ID_CANCEL)
     cancel.SetDefault()
     layout.Add(actions, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, margin)
     dialog.SetSizerAndFit(layout)

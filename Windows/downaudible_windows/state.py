@@ -60,6 +60,31 @@ DEFAULTS = {
 }
 
 
+# These records describe the open library and its connections. Other DEFAULTS
+# entries are preferences, including new ones added in future releases.
+LIBRARY_SETTINGS = frozenset({
+    "archive_root", "keep_library_together", "setup_complete", "audible_accounts", "audible_account",
+    "edits", "collections", "matches", "match_folders", "saved_library_views", "library_tags",
+    "library_hidden_books", "library_ignored_books", "audiobookshelf",
+})
+
+
+def restore_preferences(settings):
+    for key, value in DEFAULTS.items():
+        if key not in LIBRARY_SETTINGS:
+            current = settings.get(key)
+            if isinstance(current, dict) and isinstance(value, dict):
+                current.clear()
+                current.update(deepcopy(value))
+            else:
+                settings[key] = deepcopy(value)
+    for key in ("default_download_preset", "library_columns", "library_sort"):
+        settings.pop(key, None)
+    # Keep the server, destination and saved token. Only reset upload choices.
+    settings["audiobookshelf"].update(auto_upload=False, include_pdf=False)
+    settings["update_choice_made"] = True
+
+
 def conversion_outputs(profile):
     primary = {k: v for k, v in profile.items() if k not in ("additional", "upload_id")}
     return [primary, *profile.get("additional", [])]

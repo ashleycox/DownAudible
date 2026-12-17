@@ -12,7 +12,7 @@ from .archive import ArchiveLayout
 from .audiobookshelf_views import ShelfSettings
 from .download_presets import matching_preset, preset_values, validate_conversions
 from .library_catalog import SKIP_CONFIRMATIONS
-from .preset_views import PresetActions, restore_download_defaults_dialog
+from .preset_views import PresetActions, confirmation_dialog, restore_download_defaults_dialog
 from .media import SAMPLE_RATES, ConversionOptions
 from .notification_sounds import import_notification_sound
 from .pacing import MAX_LIMIT, DownloadLimit
@@ -25,7 +25,7 @@ from .state import (
     DEFAULT_FOLDER_TEMPLATE, DEFAULT_CONVERSION, DEFAULT_DOWNLOAD, conversion_outputs, output_id, output_formats, output_labels,
     FEEDBACK_EVENTS,
     OPEN_AFTER_SAVING,
-    native_folder_template,
+    native_folder_template, restore_preferences,
 )
 
 PAGES = ("General", "Accounts", "Library", "Downloads", "Conversion", "Files", "Jobs", "Notifications", "Audiobookshelf", "Automation", "Storage")
@@ -117,6 +117,28 @@ def save_settings_changes(frame):
         if login_changed:
             login(frame)
         raise
+
+
+def reset_settings_dialog(parent):
+    return confirmation_dialog(
+        parent, "Restore All Settings?", "Restore All Settings",
+        "This removes custom presets and extra conversions, resets preferences and turns off automation "
+        "and startup at login. Unsaved settings will be discarded. You can’t undo this.\n\n"
+        "Your accounts, Audiobookshelf connection, library, files, storage location and transfer history stay in place.")
+
+
+def reset_settings(frame):
+    if (frame._moving or frame._maintenance or frame.queue.pending or frame.library._refresh_request
+            or (frame.store and frame.store.read_only)
+            or any(entry["status"] in {"Waiting", "Uploading"} for entry in frame.audiobookshelf.snapshot())):
+        raise ValueError("Open a writable library and finish active jobs and uploads first.")
+    if frame.store:
+        frame.store.verify()
+    with save_settings_changes(frame):
+        restore_preferences(frame.settings)
+    frame.converter.activation.ChangeValue("")
+    frame.library.restore_sort()
+    frame.library.update_accounts()
 
 
 class Form(wx.ScrolledWindow):
@@ -335,6 +357,25 @@ class SettingsPage(Form, PresetActions):
         reset = self.button("Reset Confirmations", reset_confirmations)
         reset.SetToolTip("Ask again before hiding titles or ignoring their downloads.")
         reset.Enable(bool(self.settings.get(SKIP_CONFIRMATIONS)))
+
+        self.button("Restore All Settings…", self.confirm_reset).SetToolTip(
+            "Restore preferences and remove custom presets. You’ll be asked to confirm.")
+
+    def confirm_reset(self):
+        with reset_settings_dialog(self) as dialog:
+            if dialog.ShowModal() != wx.ID_OK:
+                return
+        try:
+            reset_settings(self.frame)
+        except (OSError, ValueError) as error:
+            wx.MessageBox(str(error), "Could Not Restore Settings", wx.OK | wx.ICON_ERROR, self)
+            return
+        # Discard any drafts that would otherwise overwrite the restored settings.
+        owner = wx.GetTopLevelParent(self)
+        if isinstance(owner, SetupDialog):
+            owner.configure()
+        else:
+            owner.EndModal(wx.ID_OK)
 
     def accounts(self):
         self.heading("Audible Accounts")

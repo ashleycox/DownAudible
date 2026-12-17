@@ -11,7 +11,7 @@ struct BackgroundPreferences: View {
     @State private var message = ""
     @Environment(\.scenePhase) private var phase
 
-    private var service: SMAppService {
+    static var loginService: SMAppService {
         SMAppService.loginItem(identifier: (Bundle.main.bundleIdentifier ?? "com.tbmw.downaudible") + ".login")
     }
 
@@ -44,6 +44,8 @@ struct BackgroundPreferences: View {
         }
         .onChange(of: phase, initial: true) { reload() }
     }
+
+    private var service: SMAppService { Self.loginService }
 
     private func reload() {
         approval = service.status == .requiresApproval
