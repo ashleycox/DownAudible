@@ -37,7 +37,7 @@ If a compatible content decryption module (CDM) is unavailable locally, DownAudi
 
 In **Settings > Downloads**, set **Audible source format** to **AAX with fallback**. With Widevine enabled, DownAudible requests it before trying AAX. When Audible reports that the format is unavailable, DownAudible tries AAX and AAXC. Choose **Best**, **High**, or **Normal** for **Download quality**.
 
-![Downloads settings showing Audible source format set to AAX with fallback and Download quality set to Best.](images/settings-downloads.png)
+![Downloads settings showing Audible source format set to Auto and Download quality set to Best.](images/settings-downloads.png)
 
 To try Widevine for a book DownAudible already downloaded, go to **Settings > Files**, set **If a file is already saved** to **Save another copy**, and download the title again. If the book is linked to local audio, first choose **Remove File Match** in Library. The local audio stays on disk.
 

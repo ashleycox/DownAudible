@@ -26,7 +26,7 @@ If conversion runs out of space, free up storage or choose another destination. 
 
 ## The archive is on a disk that has been disconnected
 
-Reconnect the disk, make sure the destination still points to the archive, and choose **Recheck Saved Files**. If you moved files inside or outside the archive, use **Match Existing Folder…** again or update individual matches. Use **Download Missing** if the files are gone and you want to replace them.
+Reconnect the disk, make sure the destination still points to the archive, and choose **Re-scan Files for Changes**. If you moved files inside or outside the archive, use **Import Audiobooks from Folder…** again or update individual matches. Use **Download Missing** if the files are gone and you want to replace them.
 
 ![Library Actions menu with folder matching, archive repair, and Export Visible Results commands.](images/library-actions.png)
 
@@ -66,8 +66,8 @@ Choose **Window > Show DownAudible** to bring the main window back. Use the **Vi
 | --- | --- |
 | Open Sign-In Page from the sign-in sheet | Control–Shift–B |
 | Refresh Library | Command–R |
-| Recheck Saved Files | Shift–Command–R |
-| Match Existing Folder… | Control–Shift–F |
+| Re-scan Files for Changes | Shift–Command–R |
+| Import Audiobooks from Folder… | Control–Shift–F |
 | Download Missing | Shift–Command–D |
 | Retry Selected Transfers | Control–Shift–R |
 | Restart Selected Downloads… | Control–Shift–D |

@@ -360,9 +360,27 @@ final class HelpCapture {
             server: "https://audiobookshelf.example.com", libraryID: "demo-library", libraryName: "Audiobooks",
             folderID: "demo-folder", folderName: "/audiobooks", autoUpload: true, includePDFs: true
         )
-        try capture("settings-audiobookshelf", size: (680, 520)) {
+        let demoRoot = URL(filePath: "/Volumes/Books/Audiobooks", directoryHint: .isDirectory)
+        let demoFolder = URL(filePath: "/Volumes/Books/New Audio", directoryHint: .isDirectory)
+        let candidate = LocalAudioFile(url: demoFolder.appending(path: "Demo Book 3.m4b"), format: "m4b",
+                                       title: books[2].title, author: nil, asin: books[2].asin, durationSeconds: nil)
+        let choice = AudioImport.Choice(files: [candidate], revisions: [], reason: "Audible identifier", incomplete: false,
+                                        asin: books[2].asin, selected: true)
+        let request = AudioImport(directory: demoFolder, account: account.id,
+                                  layout: .init(root: demoRoot, template: model.folderTemplate), choices: [choice])
+        try capture("library-import", size: (740, 470)) {
+            AudioImportView(model: model, request: request)
+        }
+        let savedConversion = model.conversionPreferences
+        model.conversionPreferences = ConversionPreferences()
+        model.conversionPreferences.addOutput()
+        try capture("conversion-multiple", title: "DownAudible Settings", size: (720, 700)) {
+            PreferencesView(model: model, softwareUpdater: updater, selection: .conversion)
+        }
+        try capture("settings-audiobookshelf", size: (680, 570)) {
             AudiobookshelfPreferencesView(model: model)
         }
+        model.conversionPreferences = savedConversion
         if requested.isEmpty || requested.contains("audiobookshelf-uploads"),
            let destination = model.shelfSettings.destination {
             let examples: [(AudibleBook, URL, ShelfUpload.State, String?)] = [

@@ -31,7 +31,7 @@ If a saved profile is signed out, make it active with **Switch to This Account**
 
 ![Widevine Stereo sheet for Demo Account showing that Widevine is off, the third-party disclosure, provider links, and Enable Widevine.](images/widevine-stereo.png)
 
-![Downloads settings with AAX with fallback selected and Download quality set to Best.](images/download-format.png)
+![Downloads settings with Auto selected and Download quality set to Best.](images/settings-downloads.png)
 
 With **AAX with fallback**, DownAudible requests a compatible Widevine stereo version first. When Audible reports that this format is unavailable, DownAudible tries AAX and then AAXC. Choose **AAX only** or **AAXC** to request that source directly.
 

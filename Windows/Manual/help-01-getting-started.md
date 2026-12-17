@@ -34,6 +34,8 @@ Choose **Skip Setup** to go to the final page with the default settings. From a 
 
 ![Setup finish page with View DownAudible Help and Open DownAudible.](images/setup-finish.png)
 
+In **Library**, choose whether to refresh automatically. **Downloads** uses **Auto** for the Audible source. To make several copies of each book, use **Add Conversion** in **Conversion**. In **Files**, choose **Save to** and whether to **Keep library data with audiobooks**. You can change these choices in Settings.
+
 ## Your first download
 
 Select your account in **Library** and choose **Refresh Library**. If you have no account connected, use **Sign In…** or **Import Account…** in the Library. Select an audiobook, choose **Download Selected…**, and review what to save and the destination. Choose **Download** to start the job. Open **Downloads** to follow it.

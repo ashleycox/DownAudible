@@ -36,7 +36,7 @@ The **Audiobooks** menu groups download commands under **Download** and library 
 | Command | Shortcut |
 | --- | --- |
 | Refresh Library | Command–R |
-| Recheck Saved Files | Shift–Command–R |
+| Re-scan Files for Changes | Shift–Command–R |
 | Find in Library | Command–F |
 | Open Sort Menu | Shift–Command–S |
 | Open Filter Menu | Shift–Command–F |
@@ -63,8 +63,7 @@ The **Audiobooks** menu groups download commands under **Download** and library 
 
 | Command | Shortcut |
 | --- | --- |
-| Match Existing Folder… | Control–Shift–F |
-| Rescan Matched Folder | Control–Shift–R |
+| Import Audiobooks from Folder… | Control–Shift–F |
 | Show Matched Folder in Finder | Control–Shift–O |
 | Stop Matching This Folder | Control–Shift–U |
 | Match to Audio Files… / Change Matched Files… | Control–Shift–M |

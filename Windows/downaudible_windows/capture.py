@@ -444,6 +444,25 @@ def run_capture(frame, directory, smoke=None):
         frame.converter.activation.ChangeValue("")
         frame.converter.remove()
 
+    def import_review():
+        from .archive import ArchiveLayout
+        from .audio_import import Choice
+        from .audio_import_views import ReviewDialog
+        from .media import LocalAudio
+        book = sample_books[2]
+        item = LocalAudio(Path(r"C:\Books\New Audio\Demo Book 3.m4b"), "m4b", book["asin"], book["title"], None, None)
+        choice = Choice([item], [], book["asin"], "Audible identifier", True, False)
+        return ReviewDialog(frame, [choice], {book["asin"]: book}, ArchiveLayout(Path(r"C:\Books\Audiobooks")))
+
+    def multiple(page="Conversion"):
+        original = frame.settings["conversion"]
+        frame.settings["conversion"] = dict(original, additional=[
+            dict(original, format="mp3", chapter_mode="separate", output_id="second")])
+        try:
+            return SettingsDialog(frame, page)
+        finally:
+            frame.settings["conversion"] = original
+
     def mp3_settings():
         original = frame.settings["conversion"]
         frame.settings["conversion"] = dict(original, format="mp3", mp3_bitrate_mode="variable")
@@ -575,7 +594,7 @@ def run_capture(frame, directory, smoke=None):
             "library_name": "Audiobooks", "folder_name": "/audiobooks", "auto_upload": True, "include_pdf": False,
         }
         try:
-            dialog = SettingsDialog(frame, "Audiobookshelf")
+            dialog = multiple("Audiobookshelf")
             dialog.pages[PAGES.index("Audiobookshelf")].shelf.token.SetValue("example-api-token")
             return dialog
         finally:
@@ -674,7 +693,11 @@ def run_capture(frame, directory, smoke=None):
         ("audiobookshelf-uploads", shelf_uploads, restore_shelf, 400),
         ("jobs-pacing", pacing_settings, None, 400),
         ("conversion-mp3", mp3_settings, None, 400),
+        ("conversion-multiple", multiple, None, 400),
+        ("library-import", import_review, None, 400),
     ]
+    if requested := os.environ.get("DOWNAUDIBLE_CAPTURE_NAMES", "").split():
+        actions = [action for action in actions if action[0] in requested]
     modal_titles = {"audible-export": "Export Encrypted Account File", "archive-copy-preview": "Copy to Device or Drive"}
 
     def next_action():
@@ -694,6 +717,8 @@ def run_capture(frame, directory, smoke=None):
             fail(error)
             return
 
+        deadline = monotonic() + 25
+
         def save():
             try:
                 target = window
@@ -704,6 +729,9 @@ def run_capture(frame, directory, smoke=None):
                 if name == "book-editor" and target.sections.GetItemCount():
                     target.sections.CheckItem(0, False)
                 if name == "book-chapter-repair" and not target.chapter_repair:
+                    if monotonic() < deadline and target.status.GetLabel().startswith("Checking"):
+                        wx.CallLater(250, save)
+                        return
                     raise RuntimeError(target.status.GetLabel())
                 if name == "archive-verification" and target.issues:
                     target.select_all()
@@ -719,6 +747,8 @@ def run_capture(frame, directory, smoke=None):
                     for key, value in list(frame.library._windows.items()):
                         if window is value:
                             del frame.library._windows[key]
+                    if isinstance(window, ShelfUploadsDialog):
+                        window.timer.Stop()
                     window.Destroy()
                 if complete:
                     complete()
@@ -762,8 +792,32 @@ def run_smoke(frame, report):
         if not frame.transfers.rows:
             assert not any(item.IsEnabled() for item in frame._transfer_commands.values())
             results["empty_queue_commands_disabled"] = True
-        with SettingsDialog(frame, "Files") as settings:
+        files = bar.GetMenu(bar.FindMenu("File"))
+        for title, shortcut in (("Import Audiobooks from Folder…", "Ctrl+Shift+F"),
+                                ("Re-scan Files for Changes", "Ctrl+Shift+R")):
+            command = files.FindItemById(files.FindItem(title))
+            assert command and command.GetItemLabel().endswith(shortcut), title
+        results["file_shortcuts"] = True
+        from .state import DEFAULT_CONVERSION
+        frame.settings["conversion"] = DEFAULT_CONVERSION.copy()
+        with SettingsDialog(frame, "Conversion") as settings:
             assert settings.notebook.GetPageCount() == len(PAGES)
+            conversion = settings.pages[PAGES.index("Conversion")]
+            assert not conversion.conversions.IsShown()
+            conversion.add_output()
+            assert conversion.conversions.IsShown() and conversion.conversions.GetCount() == 2
+            conversion.select_output(0)
+            assert settings.conversion_values()["format"] == "m4b"
+            conversion.select_output(1)
+            settings.notebook.SetSelection(PAGES.index("Audiobookshelf"))
+            shelf = settings.pages[PAGES.index("Audiobookshelf")]
+            assert shelf.upload.GetCount() == 2 and "MP3" in shelf.upload.GetString(1)
+            shelf.upload.SetSelection(1)
+            profile = settings.conversion_values()
+            profile["upload_id"] = shelf.upload_ids[shelf.upload.GetSelection()]
+            frame.settings["conversion"] = profile
+            conversion.remove_output()
+            assert not conversion.conversions.IsShown()
         results["settings_pages"] = len(PAGES)
         build_help(frame.resource_dir / "Manual", frame.data_dir / "Help")
         results["manual_pages"] = len(list((frame.data_dir / "Help").glob("help-*.html")))
@@ -792,6 +846,15 @@ def run_smoke(frame, report):
             audio = next(path for path in outputs if path.suffix == ".m4b")
             probe = frame.tools.probe(audio)
             assert probe.audio.get("codec_name") == "aac"
+            from .audiobookshelf import archive_upload
+            from .book_files import archive_receipts
+            tracks = [path for path in outputs if path.suffix == ".mp3"]
+            assert len(tracks) == 3, tracks
+            assert all(frame.tools.probe(path).audio.get("codec_name") == "mp3" for path in tracks)
+            selected = archive_upload(frame.library.books[1], archive_receipts(frame.data_dir),
+                                      Path(frame.settings["archive_root"]), conversion_id=profile["upload_id"])
+            assert [Path(file.path) for file in selected.files] == tracks, selected
+            results["mp3_chapters_for_upload"] = len(tracks)
             results["download_conversion_and_chapters"] = True
             results["queue_persisted"] = (frame.data_dir / "Queue.json").is_file()
             conclude()

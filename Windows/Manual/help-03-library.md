@@ -8,7 +8,9 @@ DownAudible keeps the last successful library refresh for each signed-in account
 
 ![Library with All Accounts selected and sample title rows carrying the names of their Audible profiles.](images/library-all-accounts.png)
 
-Choose **Audiobooks > Refresh All Accounts** to refresh every signed-in profile. Choose **Audiobooks > Library Changes…** to see added and no-longer-listed titles since the last successful refresh with the same request settings. In **Settings > Library**, turn on **Refresh signed-in accounts in the background** to check every 30 minutes while DownAudible is open.
+Choose **Audiobooks > Refresh All Accounts** to refresh every signed-in profile. Choose **Audiobooks > Library Changes…** to see added and no-longer-listed titles since the last successful refresh with the same request settings.
+
+In **Settings > Library**, **Refresh libraries automatically** is on by default. DownAudible checks Audible when you open a library or switch accounts and every 30 minutes while transfers are idle. Turn it off to use the saved catalogue until you choose **Refresh Library**. Local file checks continue.
 
 ![Library Changes report with one added title, one title no longer listed, and Download New Titles.](images/library-changes.png)
 
@@ -75,13 +77,21 @@ The bottom of the Library shows how many titles are visible, selected, and eligi
 | Matched | A linked local audio file is available. |
 | Unavailable | Audible does not offer a download for this title. |
 
-After moving or deleting files, choose **Library Actions > Recheck Saved Files** to update the Library.
+After moving or deleting files, choose **File > Re-scan Files for Changes** to update the Library.
 
 ## Match audio files
 
-Choose **Library Actions > Match Existing Folder…** and select the folder that contains your audio. The scan includes subfolders. DownAudible compares audiobook identifiers, tags and filenames, and uses a book’s duration when available.
+Select the account whose books you want to match. Choose **File > Import Audiobooks from Folder…** and select a folder. DownAudible checks AA, AAX, AAXC, M4A, M4B and MP3 files, including subfolders.
 
-Choose **Rescan Matched Folder** after adding or moving files. Choose **Show Matched Folder in File Explorer** to open the folder. **Stop Matching This Folder** disconnects its automatic matches and keeps the audio files and individual matches.
+1. Review each suggestion and its reason. Check the selected book and the number of files. Use **Match** to correct a suggestion or choose **Skip**. Edited or incomplete sets need separate review in **Manage Book Files…**.
+2. Choose **Copy** to keep the originals, **Move** to retire verified originals after import, or **Link in Place** to use files where they are. Files already in their destination folder stay there.
+3. Check the destinations and select **Import Selected**. Unchecked files stay untouched.
+
+![Review Audiobooks showing a suggested book, destination and the Copy, Move and Link in Place choices.](images/library-import.png)
+
+DownAudible also checks the library folder for new audio while the app is open and when you reopen it. If a previously scanned copy moves or changes name on the same drive, DownAudible can recognise it by its file identity. Check the suggested book and select the copy to confirm the match. If you dismiss the review, unchanged files stay dismissed. Choose **File > Re-scan Files for Changes** to check saved files and review unrecognised audio again. Use **Match to Audio Files…** on a single book to correct a match or select several parts together.
+
+For a connected folder, choose **Show Matched Folder in File Explorer** to open the folder. **Stop Matching This Folder** disconnects its automatic matches and keeps the audio files and individual matches.
 
 For a particular book, open its context menu and choose **Match to Audio Files…** or **Change Matched Files…**. Select all the files that belong to the title if it spans more than one file. To unlink a selection, choose **Remove File Match**. To check saved and matched audio, choose **Library Actions > Verify and Repair Archive…**.
 

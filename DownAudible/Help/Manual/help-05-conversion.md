@@ -1,5 +1,15 @@
 # Converting Audio
 
+## Create multiple copies
+
+In **Settings > Conversion**, choose the first output, then select **Add Conversion**. For example, choose M4B with **One file** and MP3 with **Separate chapter files**. The list names each conversion using its format and chapter layout. Select a row to adjust its settings. Choose **Remove Conversion** to remove that output from future jobs. With one conversion the list disappears.
+
+![Two conversions for the same book, one M4B and separate MP3 chapters.](images/conversion-multiple.png)
+
+Turn on conversion in **Downloads** to use the list for new downloads. In **Download As**, use **Conversion Options…** for a particular batch. Each output uses the source audio. If a conversion fails, keep the source and retry the unfinished job in **Downloads**. A book with no usable chapters can produce a single file.
+
+To send one copy to your server, use **Conversion to upload** in [Audiobookshelf settings](help-14-audiobookshelf.md).
+
 ## Convert a download
 
 In the download sheet, turn on **Convert to M4B** or the checkbox for your chosen format. Use **Output format** and **Chapters** to choose the output for this batch. To set your usual output, use **Settings > Conversion > Output format** or select **Use as download defaults** in the download sheet. **Keep the original after conversion** keeps the Audible files alongside the converted output. Turn it off if you only want the converted copy. If a chapter or tag is missing from the source, DownAudible uses the information Audible supplies when available.

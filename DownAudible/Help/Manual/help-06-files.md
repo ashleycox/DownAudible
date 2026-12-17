@@ -2,9 +2,21 @@
 
 ## Destination
 
-Choose where to save your archive in **Settings > Files**. A download sheet can also change the destination. To link audio from an existing archive, choose **Match Existing Folder…** in Library and select the archive folder.
+Choose **Settings > Files > Save to** to set the destination. If DownAudible knows about files there, changing folders offers **Move Files**, **Use for New Files Only** or **Cancel**. Check the file count and space needed. A move keeps the folder layout and checks the copies before removing managed originals. Linked files stay where they are. For new files only, keep the old drive connected to use existing books.
 
-![Destination section in Files settings with the archive path and Choose button.](images/files-destination.png)
+To use books from another folder, choose **File > Import Audiobooks from Folder…**. [Review matches](help-03-library.md)
+
+![Destination section in Files settings with the archive path and Choose button.](images/settings-files.png)
+
+## Keep the library with your audiobooks
+
+Turn on **Keep library data with audiobooks** to store the catalogue and relative file records in **DownAudible Library** inside the destination. Keep that folder together with the audio. Sign-ins, access credentials and transfer queues stay on this computer. Turn the option off to store library data locally.
+
+## Choose a library
+
+Hold **Shift** when opening DownAudible or choose **File > Choose Library…**. Choose **Open Library…** and select the folder containing **DownAudible Library**. Choose **Create Library…** for a separate library or **Open Local Library** if you have a library stored on this computer. You can browse saved titles on a different computer before connecting an Audible account.
+
+If the saved library is unavailable, reconnect the drive and choose **Retry**. Use **Locate…** if the same library has moved, or **Choose Library…** to open another one. Close the library on other computers before changing it. Finish transfers and uploads before moving the files.
 
 ## Verify and repair the archive
 

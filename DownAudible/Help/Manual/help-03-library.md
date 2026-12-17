@@ -40,13 +40,15 @@ Use **Audiobooks > Library > Refresh Library** to fetch changes. If the library 
 
 ![Library Changes showing added and removed titles and the Download New Titles button.](images/library-changes.png)
 
-Choose **All Accounts…** from the Audible Accounts menu to search the saved libraries together. Each row shows its account and marketplace. Select a result and choose **Open Account** before working with its files or starting a download. Use **Refresh All Accounts** to fetch changes across signed-in profiles, or turn on **Refresh libraries automatically** in **Settings > Library** to check every 30 minutes when DownAudible is open and transfers are idle.
+Choose **All Accounts…** from the Audible Accounts menu to search the saved libraries together. Each row shows its account and marketplace. Select a result and choose **Open Account** before working with its files or starting a download. Use **Refresh All Accounts** to fetch changes across signed-in profiles.
+
+In **Settings > Library**, **Refresh libraries automatically** is on by default. DownAudible checks Audible when you open a library or switch accounts and every 30 minutes while transfers are idle. Turn it off to use the saved catalogue until you choose **Refresh Library**. Local file checks continue.
 
 ![All Accounts lists books from both demo profiles and shows the source account and marketplace for each row.](images/library-all-accounts.png)
 
 **Audiobooks > Library > Export Library** saves the loaded library as JSON, CSV, TSV, or an Excel workbook (`.xlsx`). Choose **Export Visible Results** there or in the **Library Actions** toolbar menu to export the books shown by your search and filters in their current order.
 
-![Library Actions menu with folder matching and Export Visible Results.](images/library-actions.png)
+![Library Actions menu with import, re-scan and Export Visible Results.](images/library-actions.png)
 
 ## Hide titles or ignore downloads
 
@@ -86,15 +88,23 @@ The count covers the loaded library, including any filters from **Settings > Lib
 
 ## Match files you already have
 
-Choose **Match Existing Folder…** from the **Library Actions** toolbar menu and select the folder that holds your audio. The scan includes subfolders, so you can select the root of a DownAudible archive organised as `{format}/{author}/{title}` or a folder from another app. It checks AAX, AAXC, AA, M4B, M4A, and MP3 files.
+Select the account whose books you want to match. Choose **File > Import Audiobooks from Folder…** and select a folder. DownAudible checks AA, AAX, AAXC, M4A, M4B and MP3 files, including subfolders.
 
-![Library Actions menu with folder matching, archive repair, and Export Visible Results commands.](images/library-actions.png)
+1. Review each suggestion and its reason. Check the selected book and the number of files. Use **Match** to correct a suggestion or choose **Skip**. Edited or incomplete sets need separate review in **Manage Book Files…**.
+2. Choose **Copy** to keep the originals, **Move** to retire verified originals after import, or **Link in Place** to use files where they are. Files already in their destination folder stay there.
+3. Check the destinations and select **Import Selected**. Unchecked files stay untouched.
+
+![Review Audiobooks showing a suggested book, destination and the Copy, Move and Link in Place choices.](images/library-import.png)
+
+DownAudible also checks the library folder for new audio while the app is open and when you reopen it. If a previously scanned copy moves or changes name on the same drive, DownAudible can recognise it by its file identity. Check the suggested book and select the copy to confirm the match. If you dismiss the review, unchanged files stay dismissed. Choose **File > Re-scan Files for Changes** to check saved files and review unrecognised audio again. Use **Match to Audio Files…** on a single book to correct a match or select several parts together.
+
+![Library Actions menu with import, re-scan, archive repair, and Export Visible Results commands.](images/library-actions.png)
 
 DownAudible compares Audible identifiers, tags, filenames, and title and author folders. It also checks the book’s length when available. Control-click a book and choose **Match to Audio Files…** when the match is ambiguous or the book is split into parts or chapters. For a split book, select its files together.
 
 ![Demo book contextual menu showing Edit Book, Match to Audio Files, Hide Book, and a tick beside Ignore Downloads.](images/library-book-menu.png)
 
-Use **Rescan Matched Folder** after putting more books in the folder. **Show Matched Folder in Finder** opens it. **Stop Matching This Folder** clears the automatic links to that folder. To change a single book, use **Change Matched Files…** or **Remove File Match** in its contextual menu.
+For a connected folder, **Show Matched Folder in Finder** opens it. **Stop Matching This Folder** clears the automatic links to that folder. To change a single book, use **Change Matched Files…** or **Remove File Match** in its contextual menu.
 
 ## Edit a book
 
@@ -126,7 +136,7 @@ In the **Download Status** column, **Downloaded** means at least one complete au
 
 ![Library table with demo books and their download status.](images/library.png)
 
-After moving or deleting a file, choose **Audiobooks > Library > Recheck Saved Files** to refresh the status straight away. A warning beside a downloaded book can mean there is a missing companion file or another saved audio copy. To find out which files are missing, hover over the warning or navigate to the **Download Status** cell with VoiceOver. Use **Download Selected As…** with the corresponding option to get that file back.
+After moving or deleting a file, choose **File > Re-scan Files for Changes** to refresh the status straight away. A warning beside a downloaded book can mean there is a missing companion file or another saved audio copy. To find out which files are missing, hover over the warning or navigate to the **Download Status** cell with VoiceOver. Use **Download Selected As…** with the corresponding option to get that file back.
 
 Choose **Verify and Repair Archive…** from **Audiobooks > Library** for a deeper check of saved books. See [Naming and Folders](help-06-files.md) for how to check and repair the archive.
 
@@ -155,10 +165,10 @@ Use **Show Audio in Finder** to locate a selected book’s files. **Add to Apple
 | Command | Shortcut |
 | --- | --- |
 | Refresh Library | Command–R |
-| Recheck Saved Files | Shift–Command–R |
+| Re-scan Files for Changes | Shift–Command–R |
 | Find in Library | Command–F |
 | Library Status | Command–4 |
-| Match Existing Folder… | Control–Shift–F |
+| Import Audiobooks from Folder… | Control–Shift–F |
 | Match to Audio Files… / Change Matched Files… | Control–Shift–M |
 
 [See all keyboard shortcuts](help-10-keyboard-shortcuts.md)

@@ -2,11 +2,23 @@
 
 ## Destination and matching
 
-Choose the archive destination under **Settings > Files**. The Library uses saved audio from that destination when it shows which books are downloaded. To link files from another archive, open **Library Actions > Match Existing Folder…** and choose the folder. You can also select a single book and choose **Match to Audio Files…** from its context menu. When you match the parts of one book, keep all its parts available.
+Choose **Settings > Files > Save to** to set the destination. If DownAudible knows about files there, changing folders offers **Move Files**, **Use for New Files Only** or **Cancel**. Check the file count and space needed. A move keeps the folder layout and checks the copies before removing managed originals. Linked files stay where they are. For new files only, keep the old drive connected to use existing books.
+
+To use books from another folder, choose **File > Import Audiobooks from Folder…**. [Review matches](help-03-library.md)
 
 DownAudible uses available book identifiers, titles, authors and audio duration to match a folder. You can match a file manually if its tags are missing or if there are multiple candidates.
 
 ![Files settings with the archive destination, folder template, and filename rules.](images/settings-files.png)
+
+## Keep the library with your audiobooks
+
+Turn on **Keep library data with audiobooks** to store the catalogue and relative file records in **DownAudible Library** inside the destination. Keep that folder together with the audio. Sign-ins, access credentials and transfer queues stay on this computer. Turn the option off to store library data locally.
+
+## Choose a library
+
+Hold **Shift** when opening DownAudible or choose **File > Choose Library…**. Choose **Open Library…** and select the folder containing **DownAudible Library**. Choose **Create Library…** for a separate library or **Open Local Library** if you have a library stored on this computer. You can browse saved titles on a different computer before connecting an Audible account.
+
+If the saved library is unavailable, reconnect the drive and choose **Retry**. Use **Locate…** if the same library has moved, or **Choose Library…** to open another one. Close the library on other computers before changing it. Finish transfers and uploads before moving the files.
 
 ## Verify and repair the archive
 

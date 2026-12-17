@@ -24,7 +24,7 @@ Check that the file is a supported AA, AAX, AAXC, M4A, M4B, or MP3 file. AAX may
 
 ## Files are missing or a drive is disconnected
 
-Reconnect the drive before retrying a transfer. In **Settings > Files**, check the selected archive destination. A complete copy at another location can be matched through **Audiobooks > Match Existing Folder…**. Choose **Verify and Repair Archive…** to see which saved copies and matched files need attention.
+Reconnect the drive before retrying a transfer. In **Settings > Files**, check the selected archive destination. A complete copy at another location can be matched through **File > Import Audiobooks from Folder…**. Choose **Verify and Repair Archive…** to see which saved copies and matched files need attention.
 
 ## A download repeatedly fails
 

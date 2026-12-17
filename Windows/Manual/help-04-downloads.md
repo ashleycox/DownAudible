@@ -30,7 +30,7 @@ Open **File > Settings… > Downloads** to choose defaults and the format reques
 
 | Setting | Choices |
 | --- | --- |
-| **Audible source format** | **AAX with fallback** is the default. It tries AAX and requests AAXC if needed. **AAX only** requires AAX. **AAXC** requests AAXC directly. |
+| **Audible source format** | **Auto** is the default. It compares available formats for each book at your chosen download quality. When the quality figures are comparable, it prefers the higher rate. Otherwise it tries enabled Widevine stereo, AAX and AAXC in that order. **AAX with fallback** tries AAX and requests AAXC if needed. **AAX only** requires AAX. **AAXC** requests AAXC directly. |
 | **Download quality** | **Best**, **High**, or **Normal**. The title and marketplace determine the files Audible can supply. |
 | **Prefer whole-book downloads** | Request a single file before trying parts. Turn it off to prefer individual parts for titles that Audible lists as multipart. |
 | **Chapter file layout** | Save nested chapters or a flat list when saving chapter JSON. |

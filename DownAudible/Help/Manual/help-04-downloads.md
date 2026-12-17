@@ -28,13 +28,15 @@ To save only converted audio from a new download, turn off **Keep the original a
 
 ## Choose a format, quality and download layout
 
-In **Settings > Downloads**, **Audible source format** controls which file DownAudible requests. **AAX with fallback** tries AAX, then AAXC if needed. When conversion is on, it also requests AAXC if DownAudible can’t unlock the AAX after trying to refresh the activation bytes. **AAX only** requires an AAX download and needs the account’s activation bytes for conversion. **AAXC** requests AAXC directly.
+In **Settings > Downloads**, **Audible source format** controls which file DownAudible requests. **Auto** is the default. It compares available formats for each book at your chosen download quality. When the quality figures are comparable, it prefers the higher rate. Otherwise it tries enabled Widevine stereo, AAX and AAXC in that order.
+
+**AAX with fallback** tries AAX, then AAXC if needed. When conversion is on, it also requests AAXC if DownAudible can’t unlock the AAX after trying to refresh the activation bytes. **AAX only** requires an AAX download and needs the account’s activation bytes for conversion. **AAXC** requests AAXC directly.
 
 If you enable Widevine for the account, **AAX with fallback** requests Widevine stereo before trying the usual formats. See [Widevine Stereo](help-13-widevine.md) for when to use it and how to enable it.
 
 **Prefer whole-book downloads** is on by default. DownAudible tries to download one file for the title before requesting individual parts, using the formats allowed by **Audible source format**. Turn the setting off to request individual files for titles Audible lists as multipart. DownAudible can keep those parts and combine them during conversion. Where available, cover and annotation files can also be downloaded separately.
 
-![Downloads settings showing the source format, quality, and whole-book controls.](images/download-format.png)
+![Downloads settings showing the source format, quality, and whole-book controls.](images/settings-downloads.png)
 
 ## Set defaults for later
 

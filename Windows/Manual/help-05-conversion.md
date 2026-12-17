@@ -1,5 +1,15 @@
 # Converting Audio
 
+## Create multiple copies
+
+In **Settings > Conversion**, choose the first output, then select **Add Conversion**. For example, choose M4B with **One file** and MP3 with **Separate chapter files**. The list names each conversion using its format and chapter layout. Select a row to adjust its settings. Choose **Remove Conversion** to remove that output from future jobs. With one conversion the list disappears.
+
+![Two conversions for the same book, one M4B and separate MP3 chapters.](images/conversion-multiple.png)
+
+Turn on conversion in **Downloads** to use the list for new downloads. In **Download As**, use **Conversion Options…** for a particular batch. Each output uses the source audio. If a conversion fails, keep the source and retry the unfinished job in **Downloads**. A book with no usable chapters can produce a single file.
+
+To send one copy to your server, use **Conversion to upload** in [Audiobookshelf settings](help-14-audiobookshelf.md).
+
 ## Convert a download
 
 Automatic conversion is off by default. To convert future downloads, open **File > Settings… > Downloads**, check **Download audio** and **Convert downloads to M4B**, then choose **OK**. **M4B** is the default **Output format**. Choose **M4A** or **MP3** in **Settings > Conversion** to change the output. The conversion checkbox shows the selected format.

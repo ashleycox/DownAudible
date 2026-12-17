@@ -10,6 +10,10 @@ Audiobookshelf is a server you can run to listen to your audiobook library on ot
 
 ![Audiobookshelf settings showing the server address, saved token field, book library, server folder, and upload options.](images/settings-audiobookshelf.png)
 
+## Choose a conversion
+
+When a book has several configured outputs, choose **Conversion to upload** in **Settings > Audiobookshelf**. A complete set of chapters counts as one copy. If you remove that conversion, select another before uploading. When sending saved books you can choose a conversion for that upload.
+
 ## Send books you have already saved
 
 Select one or more titles in **Library**, then Control-click the selection and choose **Upload to Audiobookshelf…**. To send every eligible book for the current Audible profile, open **Downloads > Audiobookshelf Uploads…** and choose **Queue All Saved Books**.

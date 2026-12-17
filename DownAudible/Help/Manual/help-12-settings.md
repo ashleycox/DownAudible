@@ -44,7 +44,7 @@ See [Widevine Stereo](help-13-widevine.md) for Android sign-in, provider details
 | --- | --- |
 | Podcasts | **Hide podcasts** is the default. Choose **Show podcast series** to list series or **Show individual episodes** to list the episodes. |
 | Library titles per request | Sets the maximum number of titles DownAudible asks Audible for in one library request. The default is 100. Enter a value from 10 through 1,000. |
-| Refresh libraries automatically | Checks signed-in accounts every 30 minutes while DownAudible is open and transfers are idle. Off by default. |
+| Refresh libraries automatically | **Refresh libraries automatically** is on by default. DownAudible checks Audible when you open a library or switch accounts and every 30 minutes while transfers are idle. Turn it off to use the saved catalogue until you choose **Refresh Library**. Local file checks continue. |
 | Purchased on or after | Enables an inclusive start date for loading the library. Turn it off to omit the start date. Off by default. |
 | Purchased on or before | Enables an inclusive end date for loading the library. Turn it off to omit the end date. Off by default. |
 | Refresh Library | Reloads the active library after you change the podcast, request size or date settings. |
@@ -63,7 +63,7 @@ The purchase date settings affect which titles the library loads. Use **Filter L
 | Setting | What it does |
 | --- | --- |
 | Download audio | Fetches audio when you download a title. On by default. Turn it off to request companion files only. |
-| Audible source format | **AAX with fallback** is the default. It tries Widevine stereo first when enabled for the account, then AAX and AAXC as available. **AAX only** requires AAX. **AAXC** requests AAXC directly. |
+| Audible source format | **Auto** is the default. It compares available formats for each book at your chosen download quality. When the quality figures are comparable, it prefers the higher rate. Otherwise it tries enabled Widevine stereo, AAX and AAXC in that order. **AAX with fallback** tries Widevine stereo first when enabled for the account, then AAX and AAXC as available. **AAX only** requires AAX. **AAXC** requests AAXC directly. |
 | Download quality | Requests **Best**, **High** or **Normal** from Audible. The default is **Best**. The available audio depends on the title and marketplace. |
 | Prefer whole-book downloads | Tries to download the whole book in one file before requesting parts. On by default. Turn it off to request individual files for titles Audible lists as multipart. |
 | Convert downloads to M4B, M4A or MP3 | Converts downloads using **Output format** in **Conversion**. Off by default. The label shows the selected format. |
@@ -84,6 +84,7 @@ See [Downloading Books](help-04-downloads.md) and [Naming and Folders](help-06-f
 
 | Setting | What it does |
 | --- | --- |
+| Add Conversion | Make an additional copy of each book. Select a conversion to edit it or use **Remove Conversion**. |
 | Output format | **M4B** is the default conversion format. Choose **M4A** for AAC audio or **MP3** for players that require it. DownAudible remembers this choice. |
 | Chapters | **One file** is the default. Choose **Separate chapter files** to export one file for each chapter. |
 | Keep chapter markers | Embeds chapter markers when exporting one file. On by default. |
@@ -108,6 +109,7 @@ See [Converting Audio](help-05-conversion.md) for chapter layouts, source creden
 
 | Setting | What it does |
 | --- | --- |
+| Keep library data with audiobooks | Save library records alongside the audio. Off by default. [Choose a library](help-06-files.md#choose-a-library) |
 | Save to | Shows the archive’s destination. Use **Choose…** to change it. The default is the **Audiobooks** folder in your Documents folder. |
 | Folder template | Controls the subfolders for saved files. Use slash-separated folder names and tokens. The default is `{format}/{author}/{title}`. **Restore Default Template** restores the default. |
 | Keep Audible’s AAX filename | Uses the filename supplied by Audible for a newly saved AAX if it fits the filename rules. Off by default. |
@@ -166,6 +168,7 @@ DownAudible groups each outcome into one alert when an active queue or retry fin
 | Setting | What it does |
 | --- | --- |
 | Server URL and API token | Connect to your Audiobookshelf server. DownAudible saves the token in Keychain. Choose **Forget Saved Token** to disconnect. |
+| Conversion to upload | Select the complete audio copy to send when there are multiple conversions. |
 | Book library and Server folder | Choose where DownAudible sends your audio files. |
 | Upload new downloads automatically | Adds newly saved playable audio to the upload queue. Off by default. |
 | Include companion PDFs | Sends a saved companion PDF with the audio when available. Off by default. |

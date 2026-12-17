@@ -12,6 +12,10 @@ See the [Audiobookshelf API keys guide](https://audiobookshelf.org/docs/document
 
 ![Audiobookshelf settings showing a masked API token, a chosen book library and folder, and the automatic upload and companion PDF checkboxes.](images/settings-audiobookshelf.png)
 
+## Choose a conversion
+
+When a book has several configured outputs, choose **Conversion to upload** in **Settings > Audiobookshelf**. A complete set of chapters counts as one copy. If you remove that conversion, select another before uploading. When sending saved books you can choose a conversion for that upload.
+
 ## Upload saved books
 
 1. In **Library**, select the books to send, or leave the whole library available for a bulk upload.

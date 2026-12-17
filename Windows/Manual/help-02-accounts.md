@@ -54,7 +54,7 @@ Choose **Import Account…**, set **Import Source** to **OpenAudible**, and choo
 
 DownAudible verifies the saved sign-in with Audible, then stores it encrypted for your Windows account. Repeat these steps to import another profile from the file. If Audible rejects a sign-in, reconnect that account in OpenAudible and choose its current file.
 
-The apps share the imported device registration. **Deregister This Device…** in DownAudible also revokes that registration for OpenAudible. Use **Match Existing Folder…** to connect audio you saved in OpenAudible. [Library and File Matching](help-03-library.md)
+The apps share the imported device registration. **Deregister This Device…** in DownAudible also revokes that registration for OpenAudible. Use **Import Audiobooks from Folder…** to connect audio you saved in OpenAudible. [Library and File Matching](help-03-library.md)
 
 ## Enable Widevine stereo
 

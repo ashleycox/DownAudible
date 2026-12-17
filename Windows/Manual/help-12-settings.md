@@ -24,7 +24,7 @@ For optional Widevine downloads and Android registration, see [Widevine Stereo](
 
 Choose **OK**, then **Refresh Library** or press **Ctrl+R** to load books with the new settings. **Suggest values for library filters** uses metadata in the current library.
 
-**Refresh signed-in accounts in the background** checks for library changes every 30 minutes while DownAudible is open. It is off by default. Use **Audiobooks > Library Changes…** to review the last successful changes.
+**Refresh libraries automatically** is on by default. DownAudible checks Audible when you open a library or switch accounts and every 30 minutes while transfers are idle. Turn it off to use the saved catalogue until you choose **Refresh Library**. Local file checks continue.
 
 ![Library settings showing podcast mode, items per request, purchase dates and filter suggestions.](images/settings-library.png)
 
@@ -34,11 +34,13 @@ Use **Download audio** and the companion file switches to choose what to save. *
 
 **Audible source format**, **Download quality**, and **Prefer whole-book downloads** control what DownAudible requests from Audible. **Chapter file layout** applies to saved chapter JSON. **Cover sizes** controls separate artwork. **Open after saving** can open original or converted audio using the Windows app associated with its file format.
 
-**AAX with fallback** is the default **Audible source format**. It tries AAX and requests AAXC if needed. For profiles with [Widevine Stereo](help-13-widevine.md) enabled, DownAudible asks for that format first.
+Under **Audible source format**, **Auto** is the default. It compares available formats for each book at your chosen download quality. When the quality figures are comparable, it prefers the higher rate. Otherwise it tries enabled Widevine stereo, AAX and AAXC in that order. **AAX with fallback** tries AAX and then AAXC. For profiles with [Widevine Stereo](help-13-widevine.md) enabled, DownAudible asks for that format first.
 
-![Downloads settings showing the Convert downloads to M4B checkbox, Audible source format set to AAX with fallback, and Download quality set to Best.](images/settings-downloads.png)
+![Downloads settings showing the Convert downloads to M4B checkbox, Audible source format set to Auto, and Download quality set to Best.](images/settings-downloads.png)
 
 ## Conversion
+
+Use **Add Conversion** to make another copy. Select a conversion in the list to change its format and chapter settings or choose **Remove Conversion**.
 
 **Output format** chooses M4B, M4A or MP3. **Chapters** chooses one file or a file per chapter. **Keep chapter markers** applies to a single output file. **Encoding** sets whether compatible audio can be reused. **Copy chapter audio when possible** applies to compatible sources and automatic audio parameters.
 
@@ -47,6 +49,8 @@ Use **Download audio** and the companion file switches to choose what to save. *
 ![Conversion settings showing Output format, chapter, encoding and metadata controls.](images/settings-conversion.png)
 
 ## Files
+
+**Keep library data with audiobooks** stores the catalogue alongside your books. It is off by default. [Choose a library](help-06-files.md#choose-a-library)
 
 **Save to** selects the archive folder. Separate folders in **Folder template** with a backslash (`\`). **Restore Default Template** restores `{format}\{author}\{title}`. Use **Template Preview…** to see an example. For tokens used by **Folder template**, **Filename template**, and **Chapter filename template**, see [Naming and Folders](help-06-files.md). **Name files by**, **Maximum filename length**, **Spaces**, **Letter case**, and **Use ASCII characters** adjust filenames.
 
@@ -67,6 +71,8 @@ Use **Download audio** and the companion file switches to choose what to save. *
 [Downloads and Recovery](help-07-transfers.md)
 
 ## Audiobookshelf
+
+Use **Conversion to upload** to select a complete audio copy when there are multiple conversions.
 
 Set a server, book library, and folder, then choose whether to upload new saved books automatically and include companion PDFs. See [Audiobookshelf](help-14-audiobookshelf.md) for connection, upload and recovery steps.
 

@@ -26,6 +26,8 @@ Turn on **Check for updates automatically** in General to let DownAudible check 
 
 ![General settings with automatic update options, Check for Updates, and Show Tooltips.](images/settings-general.png)
 
+In **Library**, choose whether to refresh automatically. **Downloads** uses **Auto** for the Audible source. To make several copies of each book, use **Add Conversion** in **Conversion**. In **Files**, choose **Save to** and whether to **Keep library data with audiobooks**. You can change these choices in Settings.
+
 ## Your first download
 
 1. Open **Library**. If you need to connect an account, click **Sign In…** and choose the marketplace where you bought your books. You can also choose **Import Account…**.

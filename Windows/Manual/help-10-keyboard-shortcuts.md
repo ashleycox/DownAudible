@@ -24,6 +24,8 @@ In Setup, press **Ctrl+Shift+B** to go back, **Ctrl+Shift+P** to skip to the fin
 | --- | --- |
 | Find in Library | Ctrl+F |
 | Refresh Library | Ctrl+R |
+| Import Audiobooks from Folder… | Ctrl+Shift+F |
+| Re-scan Files for Changes | Ctrl+Shift+R |
 | Select All Books | Ctrl+Shift+A |
 | Download Selected | Ctrl+D |
 | Download Selected As | Ctrl+Alt+D |
