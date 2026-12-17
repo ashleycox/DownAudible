@@ -58,6 +58,15 @@ class LibraryTests(unittest.TestCase):
         self.assertFalse(target.exists())
         self.assertEqual(read(self.root)["profiles"][0]["groups"][0]["paths"], ["Author/Journey.m4b"])
 
+    def test_retired_title_keeps_the_required_portable_fields(self):
+        self.catalogue.record(self.account, [], {})
+        self.store.save(self.settings, self.catalogue)
+        retired, = read(self.root)["profiles"][0]["retired"]
+        self.assertEqual(retired["title"], "Journey")
+        self.assertEqual(retired["authors"], [])
+        self.assertIn("removedOn", retired)
+        self.assertNotIn("_artwork", retired)
+
     def test_round_trip_and_lock(self):
         doc = read(self.root)
         self.assertEqual(len(doc["profiles"]), 2)

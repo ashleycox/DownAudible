@@ -140,6 +140,12 @@ def grouped_files(data, root):
     return result
 
 
+def portable_book(item):
+    book = dict(asin=item["asin"], title=item["asin"], authors=[], narrators=[], hasPDF=False, isDownloadable=True)
+    book.update({k: v for k, v in item.items() if not k.startswith("_") and v is not None})
+    return book
+
+
 def snapshot(document, data, root, settings, catalogue):
     groups = grouped_files(data, root)
     profiles = []
@@ -147,13 +153,9 @@ def snapshot(document, data, root, settings, catalogue):
         owner = account["id"]
         identifier = settings.setdefault("profile_ids", {}).setdefault(owner, identity())
         saved = catalogue.get(owner) or {}
-        books = []
-        for item in saved.get("books", []):
-            book = dict(asin=item["asin"], title=item["asin"], authors=[], narrators=[], hasPDF=False, isDownloadable=True)
-            book.update({k: v for k, v in item.items() if not k.startswith("_") and v is not None})
-            books.append(book)
+        books = [portable_book(item) for item in saved.get("books", [])]
         profiles.append(dict(id=identifier, name=account["name"], marketplace=account["marketplace"], books=books,
-                             retired=saved.get("retired", []),
+                             retired=[portable_book(item) for item in saved.get("retired", [])],
                              edits=deepcopy(settings.get("edits", {}).get(owner, {})),
                              collections=deepcopy(settings.get("collections", {}).get(owner, {})),
                              groups=sorted(groups[owner].values(), key=lambda group: group["id"]),
