@@ -6,6 +6,7 @@ The menu shows the available shortcut beside each command. Some commands depend 
 
 | Command | Shortcut |
 | --- | --- |
+| Archive Completeness… | Ctrl+Shift+K |
 | Show DownAudible | Ctrl+0 |
 | Library | Ctrl+1 |
 | Downloads | Ctrl+2 |

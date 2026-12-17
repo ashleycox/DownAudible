@@ -2,6 +2,10 @@
 
 ## Follow the current batch
 
+During transfers, DownAudible estimates time remaining from elapsed time and job progress. Audio estimates use known durations and output bitrates, allowing 96 kbps for automatic quality. Actual sizes depend on the source and encoding.
+
+In **General**, choose how often to hear progress or keep the app running in the system tray. To stop the app completely, use **Quit DownAudible** on its icon. [Set up automatic transfers](help-12-settings.md).
+
 Choose **Downloads** from the sidebar or press **Ctrl+2**. Each row names the title, job type, status, progress and details. **Cancel Batch** stops pending work and asks running jobs to stop. **Retry Incomplete** queues unfinished jobs again. A warning can appear when a job saves audio but fails to save a companion file.
 
 ![Downloads with sample jobs in completed, failed, and interrupted states, plus the batch progress bar.](images/transfers.png)

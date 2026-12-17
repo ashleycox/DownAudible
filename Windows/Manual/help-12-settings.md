@@ -10,6 +10,12 @@ Choose **Reset Confirmations** to ask again before hiding books or ignoring thei
 
 ![General settings showing update options, Show Tooltips, and Reset Confirmations.](images/settings-general.png)
 
+Turn on **Start DownAudible at login** to open the app when you sign in. **Start in the system tray without opening a window** starts DownAudible hidden. With **Keep running in the system tray on close or Exit**, closing the window or choosing Exit leaves transfers and scheduled checks running. Double-click the icon to return.
+
+Open the DownAudible icon in the system tray to read the status. Choose **Open DownAudible** to return to the main window, **DownAudible Settings…** to change preferences or **Quit DownAudible** to stop the app.
+
+Use **Speak transfer progress** to hear progress announcements. Choose how often to hear them. **Clear Cache…** clears file identities, saved checksums and dismissed file reviews. DownAudible keeps your books, transfers and accounts. Dismissed files can appear again on the next scan.
+
 ## Accounts
 
 **Manage Audible Accounts…** opens the saved account list. **Add Account…** offers **Web Browser**, **Enter Credentials**, and **Android Browser (Advanced)**. **Import Account…** imports an Audible CLI profile, a saved auth file, or an OpenAudible credentials file. See [Accounts and Sign-In](help-02-accounts.md).
@@ -40,6 +46,8 @@ Under **Audible source format**, **Auto** is the default. It compares available 
 
 ## Conversion
 
+Enter a **Conversion name (optional)** to identify a copy in the conversion list and Audiobookshelf settings. Leave it blank to use the format and chapter settings. Changing the name keeps the same output choice.
+
 Use **Add Conversion** to make another copy. Select a conversion in the list to change its format and chapter settings or choose **Remove Conversion**.
 
 **Output format** chooses M4B, M4A or MP3. **Chapters** chooses one file or a file per chapter. **Keep chapter markers** applies to a single output file. **Encoding** sets whether compatible audio can be reused. **Copy chapter audio when possible** applies to compatible sources and automatic audio parameters.
@@ -57,6 +65,26 @@ Use **Add Conversion** to make another copy. Select a conversion in the list to 
 **Keep Audible’s AAX filename** preserves it when valid. **If a file is already saved** controls whether the app reuses a completed result or creates another copy.
 
 ![Files settings with a sample destination, templates and naming controls.](images/settings-files.png)
+
+## Automation
+
+Select **Download newly purchased books** to process new titles in the active account’s pending list. **Include new Audible Plus titles** also includes new Plus loans. Enable **Refresh libraries automatically** in Library to discover additions, or refresh manually. The first library load establishes which titles you already have.
+
+Select **Create missing conversions from saved audio** to fill gaps in your configured conversions using local files. Ignored titles and titles no longer listed are skipped. These options are off by default.
+
+Select **Restrict automatic jobs to these hours** and enter start and end hours in local time from 0 to 23. For example, 22 to 6 runs overnight. Equal hours allow all day. **Pause below free space** reserves space on the destination drive. A job already in progress can finish. Automatic transfers follow the same limits and **Notifications** settings as manual transfers.
+
+Keep DownAudible running for scheduled checks. It checks the active account after refresh and about every 30 minutes when idle. Open **Downloads** to review results or retry interrupted jobs.
+
+![Automation settings for purchases, Plus, missing conversions, hours and free space.](images/settings-automation.png)
+
+## Storage
+
+Choose **Find identical audio files by checksum** to include duplicate audio in a scan. **Include abandoned partial downloads** shows unfinished files. Set the minimum age in days before a partial download qualifies for cleanup.
+
+Choose **Review Storage and Clean Up…** to check file sizes and select eligible files. [Review cleanup and recovery](help-06-files.md).
+
+![Storage settings with duplicate detection, age limit and cleanup options.](images/settings-storage.png)
 
 ## Jobs
 

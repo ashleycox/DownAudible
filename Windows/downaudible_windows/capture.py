@@ -270,6 +270,20 @@ def run_capture(frame, directory, smoke=None):
         dialog.apply_preset("MP3 by chapter")
         return dialog
 
+    def edit_metadata():
+        from .maintenance_views import metadata_dialog
+        return metadata_dialog(frame, sample_books[0], {})[0]
+
+    def archive_completeness():
+        from .maintenance_views import ArchiveReview
+        outputs = [dict(id="primary", label="M4B · One file")]
+        rows = [dict(asin=book["asin"], title=book["title"], original=i < 3, needOriginal=i >= 3,
+                     pdf=i == 0, hasPDF=i in (0, 2), needPDF=i == 2, retired=i == 5, plus=False,
+                     ignored=False, removedOn="2026-10-02" if i == 5 else "", missing=["primary"] if i else [],
+                     audio=[], choices={}, estimatedBytes=195000000 if i else 0)
+                for i, book in enumerate(sample_books[:6])]
+        return ArchiveReview(frame, dict(outputs=outputs, profile=dict(books=sample_books)), rows)
+
     def general_settings():
         previous = frame.settings[SKIP_CONFIRMATIONS]
         frame.settings[SKIP_CONFIRMATIONS] = {HIDDEN_BOOKS: True}
@@ -679,6 +693,8 @@ def run_capture(frame, directory, smoke=None):
         ("book-editor", book_editor, None, 900),
         ("book-chapter-repair", book_chapter_repair, None, 2200),
         ("book-editor-download", lambda: BookEditor(frame, [], book=frame.library.books[4]), None, 350),
+        ("metadata", edit_metadata, None, 400),
+        ("archive-completeness", archive_completeness, None, 400),
         ("archive-verification", archive_report, None, 900),
         ("archive-open", open_archive, None, 400),
         ("archive-copy-preview", copy_archive_preview, None, 400),

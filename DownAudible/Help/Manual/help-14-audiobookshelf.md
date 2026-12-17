@@ -22,6 +22,10 @@ DownAudible needs a complete set of saved M4B, M4A, or MP3 audio for each book. 
 
 ![Library contextual menu for a downloaded book showing Upload to Audiobookshelf.](images/library-saved-book-menu.png)
 
+## Compare a library
+
+Open **File > Archive Completeness…** and choose **Compare Audiobookshelf**. DownAudible searches the selected server library by Audible identifier, title and author for the displayed books. Check the results before choosing **Upload Missing…**. A different edition is flagged for review and skipped. Set **Conversion to upload** in Audiobookshelf settings when you keep several formats.
+
 ## Upload new downloads automatically
 
 Turn on **Upload new downloads automatically** in **Settings > Audiobookshelf**. Turn on conversion when downloading protected originals so the batch produces playable audio. DownAudible queues eligible new files after saving them. To upload books you saved earlier, use the Library command or **Queue All Saved Books**.

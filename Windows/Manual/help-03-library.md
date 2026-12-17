@@ -97,6 +97,26 @@ For a particular book, open its context menu and choose **Match to Audio Files�
 
 Open a book’s context menu or **Library Actions > Selected Books**, then choose **Edit Book…** to work with its audio in the editor. For books with saved files, choose **Show Audio in File Explorer** to find the files or **Open Audio in Default Player** to open them with their Windows file associations. Choose **Copy Title** or **Copy ASIN** to copy book information.
 
+## Check archive completeness
+
+Choose one account. Open **File > Archive Completeness…** or press **Ctrl+Shift+K**. Check the original audio, each conversion and the companion PDF for each title. The space estimate uses known durations and estimated bitrates.
+
+![Archive Completeness showing saved and missing audio, PDF availability and the Audiobookshelf column.](images/archive-completeness.png)
+
+Choose **New Smart Collection…** to combine conditions. For example, select **Purchased** and the missing MP3 conversion. Enter a name and select the saved collection to see matching books whenever you review the archive. **Remove Collection** keeps all books and files.
+
+Select rows and choose **Complete Selected**, or choose **Complete Archive…** for the displayed list. DownAudible fills missing conversions using available audio first. It requests missing originals and companion PDFs according to Downloads settings. Ignored books and titles no longer listed are skipped. [Compare with Audiobookshelf](help-14-audiobookshelf.md).
+
+Select **No Longer Listed** to find titles removed during a refresh using the same library filters. The date shows when DownAudible first noticed the removal. Select one book and choose **Manage Files…** to work with saved files.
+
+## Edit local book information
+
+Select one book in the library and choose **File > Edit Metadata…**. Enter a title, authors, narrators, series and series number. Separate multiple names with a semicolon. Use **Choose Artwork…** to select an image. DownAudible keeps your changes locally when Audible refreshes.
+
+To update existing managed conversions, select **Also update saved conversions and keep the original files for recovery**. DownAudible copies the audio without re-encoding it and saves the previous files under **DownAudible Library > Original Tags** in the audio folder. Separate chapters keep their individual titles. Players vary in how they display series information.
+
+![Edit Metadata with the book’s title, authors, narrators, series and artwork controls.](images/metadata.png)
+
 ## Manage the files for a book
 
 Select one book. Open its context menu or **Audiobooks > Selected Books**, then choose **Manage Book Files…**. The list groups original audio, converted and edited copies, local matches, and companions. It includes known files in other save folders. Select a copy to see its files in playback order, with their status, size, and modification date when available.

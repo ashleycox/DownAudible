@@ -1,6 +1,6 @@
 # Settings Reference
 
-Choose **DownAudible > Settings…** or press Command–Comma. Open this chapter directly from **Help > Settings Reference**. The setup assistant uses the same settings. Choose **Help > Set Up DownAudible…** to open it again.
+Choose **DownAudible > Settings…** or press Command–Comma. Select a page in the sidebar with the mouse or arrow keys. Open this chapter directly from **Help > Settings Reference**. The setup assistant uses the same settings. Choose **Help > Set Up DownAudible…** to open it again.
 
 ## General
 
@@ -13,6 +13,14 @@ Choose **DownAudible > Settings…** or press Command–Comma. Open this chapter
 | Check for Updates… | Looks for a new release now. |
 | Show Tooltips | Shows short descriptions when you point to supported controls. On by default. |
 | Reset Confirmations | Restores the prompts for **Hide Book** and **Ignore Downloads** after you choose **Don’t ask again**. |
+
+Turn on **Start DownAudible at login** to register the login helper. If approval is needed, choose **Allow in Login Items…**. Turn off **Start in the menu bar at login without opening a window** to show the window at login. **Always show DownAudible in the menu bar** keeps the icon available while the app is open.
+
+With **Keep running in the menu bar when quitting**, Command–Q hides the window and leaves transfers and scheduled checks running.
+
+Open the DownAudible icon in the menu bar to read the status. Choose **Open DownAudible** to return to the main window, **DownAudible Settings…** to change preferences or **Quit DownAudible** to stop the app.
+
+Use **Speak transfer progress** to hear progress announcements. Choose how often to hear them. **Clear Cache…** clears file identities, saved checksums and dismissed file reviews. DownAudible keeps your books, transfers and accounts. Dismissed files can appear again on the next scan.
 
 ## Accounts
 
@@ -80,6 +88,8 @@ See [Downloading Books](help-04-downloads.md) and [Naming and Folders](help-06-f
 
 ## Conversion
 
+Enter a **Conversion name (optional)** to identify a copy in the conversion list and Audiobookshelf settings. Leave it blank to use the format and chapter settings. Changing the name keeps the same output choice.
+
 ![Conversion settings showing format, chapters, encoding, and audio options.](images/settings-conversion.png)
 
 | Setting | What it does |
@@ -124,6 +134,26 @@ See [Converting Audio](help-05-conversion.md) for chapter layouts, source creden
 | Template preview | Shows an example path, lists the available tokens and flags invalid templates. |
 
 See [Naming and Folders](help-06-files.md) for the full list of tokens and file naming examples.
+
+## Automation
+
+Select **Download newly purchased books** to process new titles in the active account’s pending list. **Include new Audible Plus titles** also includes new Plus loans. Enable **Refresh libraries automatically** in Library to discover additions, or refresh manually. The first library load establishes which titles you already have.
+
+Select **Create missing conversions from saved audio** to fill gaps in your configured conversions using local files. Ignored titles and titles no longer listed are skipped. These options are off by default.
+
+Enter start and end hours in local time from 0 to 23. For example, 22 to 6 runs overnight. Equal hours allow all day. **Pause below free space** reserves space on the destination drive. A job already in progress can finish. Automatic transfers follow the same limits and **Notifications** settings as manual transfers.
+
+Keep DownAudible running for scheduled checks. It checks the active account after refresh and about every 30 minutes when idle. Choose **Check Now** to check the active account between scheduled checks. Open **Downloads** to review results or retry interrupted jobs.
+
+![Automation settings for purchases, Plus, missing conversions, hours and free space.](images/settings-automation.png)
+
+## Storage
+
+Choose **Find identical audio files by checksum** to include duplicate audio in a scan. **Include abandoned partial downloads** shows unfinished files. Set the minimum age in days before a partial download qualifies for cleanup.
+
+Choose **Review Storage and Clean Up…** to check file sizes and select eligible files. [Review cleanup and recovery](help-06-files.md).
+
+![Storage settings with duplicate detection, age limit and cleanup options.](images/settings-storage.png)
 
 ## Jobs
 

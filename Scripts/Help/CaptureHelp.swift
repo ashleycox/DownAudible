@@ -338,13 +338,22 @@ final class HelpCapture {
             }
         }
         try capture("about", title: "About DownAudible", size: (480, 380)) { AboutView() }
+        let report = books.enumerated().map { i, book in
+            ArchiveRow(asin: book.id, title: book.title, original: i < 3, needOriginal: i >= 3,
+                       pdf: i == 0, hasPDF: i == 0 || i == 2, needPDF: i == 2, retired: i == 5,
+                       plus: false, ignored: false, removedOn: i == 5 ? "2026-10-02" : nil,
+                       missing: i == 0 ? [] : ["primary"], audio: [], choices: [:], estimatedBytes: i == 0 ? 0 : 195000000)
+        }
+        try capture("archive-completeness", size: (960, 550)) { ArchiveReviewView(model: model, rows: report) }
+        try capture("metadata", size: (560, 530)) { MetadataView(model: model, book: books[0]) }
         let settings: [(SettingsPane, String)] = [
+            (.storage, "storage"), (.automation, "automation"),
             (.general, "general"), (.downloads, "downloads"),
             (.conversion, "conversion"), (.files, "files"), (.notifications, "notifications")
         ]
         for (pane, name) in settings {
             if pane == .general { model.seedHelpScreenshotTitleRules(suppressedConfirmations: [.hidden]) }
-            try capture("settings-" + name, title: "DownAudible Settings", size: (720, 600)) {
+            try capture("settings-" + name, title: "DownAudible Settings", size: (908, 600)) {
                 PreferencesView(model: model, softwareUpdater: updater, selection: pane)
             }
             if pane == .general { model.seedHelpScreenshotTitleRules() }
@@ -374,7 +383,7 @@ final class HelpCapture {
         let savedConversion = model.conversionPreferences
         model.conversionPreferences = ConversionPreferences()
         model.conversionPreferences.addOutput()
-        try capture("conversion-multiple", title: "DownAudible Settings", size: (720, 700)) {
+        try capture("conversion-multiple", title: "DownAudible Settings", size: (908, 700)) {
             PreferencesView(model: model, softwareUpdater: updater, selection: .conversion)
         }
         try capture("settings-audiobookshelf", size: (680, 570)) {
@@ -396,7 +405,7 @@ final class HelpCapture {
             try JSONEncoder().encode(uploads).write(to: shelfQueueFile, options: .atomic)
             try capture("audiobookshelf-uploads", size: (620, 340)) { ShelfUploadsView(model: model) }
         }
-        try capture("settings-downloads-extras", title: "DownAudible Settings", size: (720, 600), scrollToBottom: true) {
+        try capture("settings-downloads-extras", title: "DownAudible Settings", size: (908, 600), scrollToBottom: true) {
             PreferencesView(model: model, softwareUpdater: updater, selection: .downloads)
         }
         try capture("settings-accounts-switch", size: (680, 650)) {
@@ -407,14 +416,14 @@ final class HelpCapture {
         }
         model.conversionPreferences.chapterMode = .separate
         model.conversionPreferences.copyChapterAudio = true
-        try capture("conversion-chapters", title: "DownAudible Settings", size: (720, 600)) {
+        try capture("conversion-chapters", title: "DownAudible Settings", size: (908, 600)) {
             PreferencesView(model: model, softwareUpdater: updater, selection: .conversion)
         }
         model.conversionPreferences.chapterMode = .single
         model.conversionPreferences.format = .mp3
         model.conversionPreferences.mp3BitrateMode = .variable
         model.conversionPreferences.moveAAXToTrash = true
-        try capture("conversion-mp3", size: (680, 750)) {
+        try capture("conversion-mp3", size: (680, 850)) {
             @Bindable var model = model
             Form { ConversionPreferencesView(preferences: $model.conversionPreferences) }
                 .formStyle(.grouped)
@@ -432,10 +441,10 @@ final class HelpCapture {
             SettingsPane.jobs.content(for: model, softwareUpdater: updater)
         }
         model.setTransferDelivery(.soundOnly, for: .downloadCompleted)
-        try capture("notifications-sound", title: "DownAudible Settings", size: (720, 600), scrollToBottom: true) {
+        try capture("notifications-sound", title: "DownAudible Settings", size: (908, 600), scrollToBottom: true) {
             PreferencesView(model: model, softwareUpdater: updater, selection: .notifications)
         }
-        try capture("settings-files-naming", title: "DownAudible Settings", size: (720, 600), scrollToBottom: true) {
+        try capture("settings-files-naming", title: "DownAudible Settings", size: (908, 600), scrollToBottom: true) {
             PreferencesView(model: model, softwareUpdater: updater, selection: .files)
         }
         try captureAlerts()

@@ -53,6 +53,18 @@ Use [Repair from a backup](#repair-from-a-backup) to restore checked files from 
 
 ![Copy to Device or Drive previews the ordered audio paths before copying them to the destination.](images/archive-copy-preview.png)
 
+## Reorganise existing files
+
+Set the new naming rules in **Files** and choose **File > Reorganise Library…**. Review the proposed source and destination paths. Linked files and conflicts stay in place. When a filename needs a chapter title, DownAudible keeps the existing chapter filename and applies the new folder rules. Allow enough free space for the new copies. Choose **Move Files** to copy and verify the files before the old copies go to the Recycle Bin.
+
+Choose **File > Undo Reorganisation…** to preview reversing the latest move on this computer. Check for conflicts and make sure the files have not changed since the move.
+
+## Review storage and clean up
+
+Open **File > Storage and Cleanup…**. Review space by format, free space and unmatched audio. Use **File > Re-scan Files for Changes** to match files added outside the app.
+
+Select the old partial downloads and verified duplicate conversions you want to remove. Check the copy marked **Keep**. Choose **Review Cleanup…** and confirm to move the selected files to the Recycle Bin. A removed partial file must download again. Unmatched audio, linked files and protected copies stay in place. Change the scan options in [Storage settings](help-12-settings.md).
+
 ## Templates
 
 Use a backslash (`\`) in **Folder template** to start another folder. Enter one separator between folder names. The default `{format}\{author}\{title}` puts an Audible original and its converted copy in different folders. A book named *Sample Book* by *Example Author* can yield these files.

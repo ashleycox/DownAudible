@@ -26,6 +26,10 @@ DownAudible uploads M4B, M4A or MP3 audio and available saved cover art. Turn on
 
 ![Audiobookshelf Uploads window showing sample upload statuses and the Queue Selected Books, Queue All Saved Books, and Retry Failed Uploads buttons.](images/audiobookshelf-uploads.png)
 
+## Compare a library
+
+Open **File > Archive Completeness…** and choose **Compare Audiobookshelf**. DownAudible searches the selected server library by Audible identifier, title and author for the displayed books. Check the results before choosing **Upload Missing…**. A different edition is flagged for review and skipped. Set **Conversion to upload** in Audiobookshelf settings when you keep several formats.
+
 ## Upload new downloads automatically
 
 After connecting to a library and folder, turn on **Upload new downloads automatically** in **Settings > Audiobookshelf**. When a download saves playable audio, DownAudible queues the upload. To turn on conversion for new downloads, see [Convert a download](help-05-conversion.md#convert-a-download).

@@ -2,6 +2,10 @@
 
 ## Follow a batch
 
+During transfers, DownAudible estimates time remaining from elapsed time and job progress. Audio estimates use known durations and output bitrates, allowing 96 kbps for automatic quality. Actual sizes depend on the source and encoding.
+
+In **General**, choose how often to hear progress or keep the app running in the menu bar. To stop the app completely, use **Quit DownAudible** on its icon. [Set up automatic transfers](help-12-settings.md).
+
 Open **Downloads** to follow downloads and conversions. Each row shows whether the job is waiting, running, finished, or failed. A finished item can show a warning if a companion file or the Apple Books step failed. Click its folder button or choose **Show Output in Finder** from its contextual menu to see saved files. An error row explains what the app could not finish.
 
 ![Downloads batch with Demo Book 2 downloading audio, Demo Book 3 waiting, and Cancel Batch.](images/transfers-active.png)

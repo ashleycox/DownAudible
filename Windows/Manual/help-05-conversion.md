@@ -2,6 +2,8 @@
 
 ## Create multiple copies
 
+In **Conversion**, give each output a name or leave **Conversion name (optional)** blank for an automatic label. Use **Add Conversion** to add another format or chapter layout. Review the selected conversion before changing its settings.
+
 In **Settings > Conversion**, choose the first output, then select **Add Conversion**. For example, choose M4B with **One file** and MP3 with **Separate chapter files**. The list names each conversion using its format and chapter layout. Select a row to adjust its settings. Choose **Remove Conversion** to remove that output from future jobs. With one conversion the list disappears.
 
 ![Two conversions for the same book, one M4B and separate MP3 chapters.](images/conversion-multiple.png)

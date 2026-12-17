@@ -8,6 +8,7 @@ Menu shortcuts work when their commands are available. Open the named page, wind
 
 | Command | Shortcut |
 | --- | --- |
+| Archive Completeness… | Shift–Command–K |
 | About DownAudible | Control–Shift–Command–A |
 | Settings… | Command–Comma |
 | Open Audio Files… | Command–O |
@@ -220,7 +221,7 @@ Your keyboard may label Fn with a globe. Dictation and emoji shortcuts can depen
 
 ## Keyboard navigation
 
-Turn on **Keyboard navigation** in **System Settings > Keyboard** to move through buttons and other controls with Tab. Use focus to reach items such as account names, help chapters, category filters, settings tabs, and confirmation buttons.
+Turn on **Keyboard navigation** in **System Settings > Keyboard** to move through buttons and other controls with Tab. Use focus to reach items such as account names, help chapters, category filters, settings pages, and confirmation buttons.
 
 On most Mac keyboards, the key labelled Delete works as Backspace. Press Fn–Delete for Forward Delete.
 

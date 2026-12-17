@@ -23,7 +23,7 @@ If you downloaded the portable ZIP, extract the entire folder and open **DownAud
 1. Open **DownAudible**.
 2. Choose **Continue** in setup. The pages use the same controls as **File > Settings…**.
 3. On **Accounts**, choose **Add Account…** to connect Audible, or **Import Account…** to bring in an existing account. See [Accounts and Sign-In](help-02-accounts.md).
-4. On **Files**, choose your archive folder. Review **Downloads**, **Conversion**, **Jobs**, and **Notifications** as needed.
+4. On **Files**, choose your archive folder. Review **Downloads**, **Conversion**, **Jobs**, **Notifications** and **Audiobookshelf** as needed.
 5. Choose **Open DownAudible** or **View DownAudible Help**.
 
 ![Setup welcome showing Skip Setup and Continue.](images/setup-welcome.png)
@@ -33,6 +33,8 @@ If you downloaded the portable ZIP, extract the entire folder and open **DownAud
 Choose **Skip Setup** to go to the final page with the default settings. From a settings page, **Skip Configuration** keeps your choices and goes to the final page. **Back** returns to the last page you visited. To return to the wizard later, choose **Help > Set Up DownAudible…**.
 
 ![Setup finish page with View DownAudible Help and Open DownAudible.](images/setup-finish.png)
+
+Use **General** to start at login or keep DownAudible running in the background. Choose **Automation** to schedule new downloads and missing conversions. **Storage** controls which files appear for cleanup. [Review the settings](help-12-settings.md).
 
 In **Library**, choose whether to refresh automatically. **Downloads** uses **Auto** for the Audible source. To make several copies of each book, use **Add Conversion** in **Conversion**. In **Files**, choose **Save to** and whether to **Keep library data with audiobooks**. You can change these choices in Settings.
 
