@@ -52,7 +52,8 @@ final class ArchiveWatcher {
                 let context = Unmanaged<Context>.fromOpaque(pointer).takeUnretainedValue()
                 let list = Unmanaged<CFArray>.fromOpaque(paths).takeUnretainedValue() as NSArray
                 let matches = list.compactMap { $0 as? String }.contains { path in
-                    context.root == "/" || path == context.root
+                    guard !path.hasPrefix(context.root + "/DownAudible Library/") else { return false }
+                    return context.root == "/" || path == context.root
                         || path.hasPrefix(context.root + "/") || context.root.hasPrefix(path + "/")
                 }
                 if matches { context.changed() }

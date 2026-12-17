@@ -24,15 +24,29 @@ struct AudioImport: Identifiable, Sendable {
 
     static func matches(_ files: [LocalAudioFile], books: [AudibleBook], existing: Set<String>) throws -> [Choice] {
         var claimed = existing
-        let groups = Dictionary(grouping: files) { file -> String in
-            let numbered = file.trackNumber != nil || file.isSegment == true
-                || file.url.lastPathComponent.range(of: #"(?i)^(?:part|chapter|track)?[ _.-]*\d+"#, options: .regularExpression) != nil
-            guard numbered && file.edited != true else { return file.url.path }
+        let byID = Dictionary(grouping: books) { $0.asin.uppercased() }
+        let numbered = files.map { original in
+            var file = original
+            let stem = file.url.deletingPathExtension().lastPathComponent
+            if let part = stem.firstMatch(of: /(?i)^(.+?)[ _.-]+(?:part|chapter|track)[ _.-]*(\d{1,5})(?:[ _.-]+of[ _.-]+(\d{1,5}))?$/) {
+                file.collectionTitle = file.collectionTitle ?? String(part.1)
+                file.trackNumber = Int(part.2)
+                file.trackTotal = part.3.flatMap { Int($0) } ?? file.trackTotal
+                file.isSegment = true
+            } else if file.trackNumber == nil,
+                      let prefix = stem.firstMatch(of: /(?i)^(?:part|chapter|track)?[ _.-]*(\d{1,3})(?:[ _.-]|$)/) {
+                file.trackNumber = Int(prefix.1)
+            }
+            return file
+        }
+        let groups = Dictionary(grouping: numbered) { file -> String in
+            guard (file.trackNumber != nil || file.isSegment == true) && file.edited != true else { return file.url.path }
             return [file.url.deletingLastPathComponent().path, file.format, file.asin ?? "", file.collectionTitle ?? ""]
                 .joined(separator: "\u{0}")
         }
         var results: [Choice] = []
-        for group in groups.values {
+        for key in groups.keys.sorted() {
+            guard let group = groups[key] else { continue }
             try Task.checkCancellation()
             let ordered = group.sorted {
                 if let a = $0.trackNumber, let b = $1.trackNumber, a != b { return a < b }
@@ -49,7 +63,8 @@ struct AudioImport: Identifiable, Sendable {
             let candidate = LocalAudioFile(url: first.url, format: first.format,
                 title: first.collectionTitle ?? first.title, author: first.collectionAuthor ?? first.author,
                 asin: first.asin, durationSeconds: duration, collectionTitle: first.title, collectionAuthor: first.author)
-            let matches = try LocalAudioIndex(files: [candidate]).matches(for: books)
+            let candidates = first.asin.map { byID[$0.uppercased()] ?? [] } ?? books
+            let matches = try LocalAudioIndex(files: [candidate]).matches(for: candidates)
             let asin = matches.keys.first
             let known = asin.map(claimed.contains) == true
             if let asin, !incomplete { claimed.insert(asin) }

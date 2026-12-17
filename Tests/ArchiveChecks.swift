@@ -571,6 +571,15 @@ struct ArchiveChecks {
         precondition(suggestions.count == 1 && suggestions[0].selected && suggestions[0].files[0].trackNumber == 1)
         let incomplete = try AudioImport.matches([tracks[0]], books: [book], existing: [])
         precondition(incomplete[0].incomplete && !incomplete[0].selected)
+        let parts = try [3, 1, 2].map { number in
+            let url = workspace.appending(path: "Journey - Part 0\(number) of 3.mp3")
+            try Data("Part \(number)".utf8).write(to: url)
+            return LocalAudioFile(url: url, format: "mp3", title: "Track", author: nil, asin: book.id, durationSeconds: 20)
+        }
+        let ordered = try AudioImport.matches(parts, books: [book], existing: [])
+        check(ordered.count == 1 && ordered[0].selected && ordered[0].files.compactMap(\.trackNumber) == [1, 2, 3])
+        let gap = try AudioImport.matches(Array(parts.prefix(2)), books: [book], existing: [])
+        check(gap.count == 1 && gap[0].incomplete && !gap[0].selected)
         let tools = workspace.appending(path: "ScanTools", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: tools, withIntermediateDirectories: false)
         let probe = tools.appending(path: "ffprobe")

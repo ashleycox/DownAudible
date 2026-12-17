@@ -71,7 +71,7 @@ struct MediaTools: Sendable {
         var files: [URL] = []
         for case let file as URL in entries {
             try Task.checkCancellation()
-            if file.lastPathComponent == "DownAudible Library" {
+            if file.lastPathComponent.lowercased() == "downaudible library" {
                 entries.skipDescendants()
                 continue
             }
@@ -135,8 +135,8 @@ struct MediaTools: Sendable {
             url: url, format: format, title: title ?? (fallback.isEmpty ? stem : fallback),
             author: artist, asin: asin, durationSeconds: inspection?.durationSeconds,
             metadata: metadata.isEmpty ? nil : metadata, isSegment: isSegment ? true : nil,
-            trackNumber: tags["track"]?.split(separator: "/").first.flatMap { Int($0) },
-            trackTotal: totals.first, edited: MediaTags.isEditedBook(tags),
+            trackNumber: (tags["track"] ?? tags["disc"])?.split(separator: "/").first.flatMap { Int($0) },
+            trackTotal: totals.first { $0 > 1 }, edited: MediaTags.isEditedBook(tags),
             collectionTitle: collection, collectionAuthor: collectionAuthor
         )
     }

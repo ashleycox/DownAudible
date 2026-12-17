@@ -30,7 +30,7 @@ struct MediaInput: Sendable {
     }
 }
 
-struct FileRevision: Codable, Equatable, Sendable {
+struct FileRevision: Codable, Hashable, Sendable {
     let inode: UInt64
     let device: UInt64
     let size: UInt64

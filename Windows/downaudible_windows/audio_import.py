@@ -1,6 +1,7 @@
 """Local discovery and reviewed imports. Only explicitly approved moves retire source files."""
 from collections import defaultdict
 from dataclasses import dataclass, replace
+from hashlib import sha256
 from pathlib import Path
 import re
 from time import sleep
@@ -43,8 +44,18 @@ class Choice:
 
 def proposals(audio, books, existing, cancel=None):
     groups = defaultdict(dict)
+    by_id = {book["asin"].upper(): book for book in books}
     for item in audio:
-        numbered = item.track_number or item.is_segment or re.match(r"(?i)^(?:part|chapter|track)?[ _.-]*\d+", item.path.stem)
+        stem = item.path.stem
+        part = re.fullmatch(r"(.+?)[ _.-]+(?:part|chapter|track)[ _.-]*(\d{1,5})(?:[ _.-]+of[ _.-]+(\d{1,5}))?", stem, re.I)
+        if part:
+            item = replace(item, collection=item.collection or part[1], track_number=int(part[2]),
+                           track_total=int(part[3]) if part[3] else item.track_total, is_segment=True)
+        elif item.track_number is None:
+            prefix = re.match(r"^(?:part|chapter|track)?[ _.-]*(\d{1,3})(?:[ _.-]|$)", stem, re.I)
+            if prefix:
+                item = replace(item, track_number=int(prefix[1]))
+        numbered = item.track_number is not None or item.is_segment
         key = (item.path.parent, item.asin, item.collection, item.format) if numbered and not item.edited else item.path
         groups[key][item.path] = item
     results = []
@@ -58,7 +69,9 @@ def proposals(audio, books, existing, cancel=None):
         durations = [item.duration_seconds for item in files]
         candidate = replace(first, title=first.collection or first.title, collection=first.title, is_segment=False,
                             duration_seconds=sum(durations) if all(durations) else None)
-        asin = None if incomplete else next(iter(match_books(books, [candidate], cancel=cancel)), None)
+        identified = by_id.get(first.asin.upper()) if first.asin else None
+        candidates = [identified] if identified else books
+        asin = None if incomplete else next(iter(match_books(candidates, [candidate], cancel=cancel)), None)
         reason = ("Edited or incomplete set" if incomplete else "Choose a book or skip" if not asin else
                   "Another copy is saved" if asin in existing else
                   "Audible identifier" if first.asin else "Title and book details")
@@ -72,15 +85,21 @@ def proposals(audio, books, existing, cancel=None):
 def discover(tools, folder, data_dir, settings, owner, books, automatic=False, cancel=None):
     existing = set(settings["matches"].get(owner, {}))
     known = set()
+    copies = []
     for row in archive_receipts(data_dir):
         for paths in row.get("groups", {}).values():
             known.update(map(Path, paths))
         if row.get("account_id") == owner:
             existing.add(row.get("asin"))
+            if row.get("complete_backup", True):
+                copies.extend((row.get("asin"), list(map(Path, paths))) for kind, paths in row.get("groups", {}).items()
+                              if paths and kind in ("audio", "conversion", "linked_audio"))
     for account, asin, group in matched_groups(settings):
         known.update(group.files)
         if account == owner:
             existing.add(asin)
+            copies.append((asin, list(group.files)))
+    missing = missing_copies(data_dir, owner, copies, {book["asin"] for book in books})
     dismissed = settings.get("reviewed_files", {}).get(owner, {}) if automatic else {}
     paths = [path for path in tools.audio_paths(folder, cancel=cancel) if path not in known and path.stat().st_size]
     before = {path: revision(path) for path in paths}
@@ -92,10 +111,44 @@ def discover(tools, folder, data_dir, settings, owner, books, automatic=False, c
         sleep(2)
     audio = tools.scan_files(candidates, cancel)
     result = proposals(audio, books, existing, cancel)
+    for choice in result:
+        ids = missing.get(tuple(map(tuple, choice.revisions)), set())
+        if choice.incomplete or len(ids) != 1:
+            continue
+        asin, = ids
+        if all(not file.asin or file.asin.upper() == asin.upper() for file in choice.files):
+            choice.asin, choice.selected = asin, False
+            choice.reason = "Previously saved at another location"
     return result if all(before[path] == revision(path) for path in candidates) else []
 
 
-def apply(data_dir, owner, layout, choice, book, action, cancel=None, checkpoint=None):
+def missing_copies(data_dir, owner, copies, books):
+    """Keep file identities local. Match only fully missing sets in their original order."""
+    key = sha256(owner.encode()).hexdigest()
+    cache = data_dir / "File Identities" / f"{key}.json"
+    previous = read_json(cache) or {}
+    current = {}
+    missing = defaultdict(set)
+    for asin, paths in copies:
+        if not paths or asin not in books:
+            continue
+        absent = True
+        for path in paths:
+            name = str(path)
+            try:
+                current[name] = revision(path)
+                absent = False
+            except (OSError, ValueError):
+                if name in previous:
+                    current[name] = previous[name]
+        if absent and all(str(path) in previous for path in paths):
+            missing[tuple(tuple(previous[str(path)]) for path in paths)].add(asin)
+    if current != previous:
+        write_json(cache, current)
+    return missing
+
+
+def apply(data_dir, owner, layout, choice, book, action, cancel=None, checkpoint=None, client=None):
     paths = [file.path for file in choice.files]
     if choice.incomplete or not choice.asin or choice.asin != book["asin"] or choice.revisions != list(map(revision, paths)):
         raise ValueError("The selected files changed. Review them again.")
@@ -107,6 +160,13 @@ def apply(data_dir, owner, layout, choice, book, action, cancel=None, checkpoint
     perform_copies(copies, layout.root, cancel)
     if choice.revisions != list(map(revision, paths)) or any(digest(c.destination, cancel) != c.checksum for c in copies):
         raise ValueError("An imported file changed. The original files have been kept.")
+    if client:
+        from .jobs import voucher_reference
+        for copy in copies:
+            if copy.source.suffix.lower() == ".aaxc":
+                ref = voucher_reference(copy.source)
+                if client.has_session(ref):
+                    client.save_session(voucher_reference(copy.destination), client.session(ref))
     names = list(map(str, targets))
     kind = "audio" if choice.files[0].format in ("aa", "aax", "aaxc") else "conversion"
     row = {"asin": choice.asin, "account_id": owner, "root": str(layout.root), "files": names,

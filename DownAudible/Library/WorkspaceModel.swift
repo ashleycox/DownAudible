@@ -2557,7 +2557,7 @@ extension WorkspaceModel {
         let linked = matchesByAccount.values.flatMap { Array($0.manual.values) + Array($0.automatic.values) }
         let known = Set(exportedFiles.keys).union(validLocalMatches.keys).union(localMatches.excluded)
         do {
-            let choices = try await archive.discover(in: folder, books: books, existing: known,
+            let choices = try await archive.discover(in: folder, account: archiveID(for: account), books: books, existing: known,
                 excluded: Set(linked.joined()), dismissed: automatic ? dismissed : [:], automatic: automatic)
             guard current == layout, account.id == activeAccountID, !Task.isCancelled, !isTransferring,
                   audioImport == nil, !automatic || canRemoveAccounts else { return }

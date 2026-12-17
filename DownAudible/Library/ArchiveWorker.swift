@@ -1954,9 +1954,34 @@ extension ArchiveWorker {
         })
     }
 
-    func discover(in folder: URL, books: [AudibleBook], existing: Set<String>, excluded: Set<URL>,
+    /// Only suggest a move when the complete, ordered copy disappeared and its file identities still agree.
+    private func missingCopies(account: String, books: Set<String>) -> [[FileRevision]: Set<String>] {
+        let cacheKey = "\(indexKey).FileIdentities.\(account)"
+        let previous = defaults.data(forKey: cacheKey).flatMap {
+            try? JSONDecoder().decode([URL: FileRevision].self, from: $0)
+        } ?? [:]
+        var current: [URL: FileRevision] = [:]
+        var missing: [[FileRevision]: Set<String>] = [:]
+        for (key, record) in records {
+            guard let parts = Self.recordParts(key), parts.account == account, books.contains(parts.asin) else { continue }
+            let linked = (record.bookVariants ?? []).filter { $0.kind == .linked }.map(\.files)
+            for files in record.audioGroups + linked where !files.isEmpty {
+                let revisions = files.map(FileRevision.init)
+                for (url, revision) in zip(files, revisions) { current[url] = revision ?? previous[url] }
+                if revisions.allSatisfy({ $0 == nil }) {
+                    let prior = files.compactMap { previous[$0] }
+                    if prior.count == files.count { missing[prior, default: []].insert(parts.asin) }
+                }
+            }
+        }
+        if current != previous, let data = try? JSONEncoder().encode(current) { defaults.set(data, forKey: cacheKey) }
+        return missing
+    }
+
+    func discover(in folder: URL, account: String, books: [AudibleBook], existing: Set<String>, excluded: Set<URL>,
                   dismissed: [URL: FileRevision], automatic: Bool) async throws -> [AudioImport.Choice] {
         let known = trackedFiles().union(excluded)
+        let missing = missingCopies(account: account, books: Set(books.map(\.id)))
         let paths = try MediaTools.audioFiles(at: folder).filter { !known.contains($0) }
         let changed = paths.filter { dismissed[$0] != FileRevision($0) }
         guard !changed.isEmpty else { return [] }
@@ -1967,7 +1992,13 @@ extension ArchiveWorker {
         let files = try await media.scan(files: candidates)
         guard candidates.map(FileRevision.init) == before else { return [] }
         let stillUnknown = trackedFiles().union(excluded)
-        return try AudioImport.matches(files.filter { !stillUnknown.contains($0.url) }, books: books, existing: existing)
+        let choices = try AudioImport.matches(files.filter { !stillUnknown.contains($0.url) }, books: books, existing: existing)
+        return choices.map { choice in
+            guard !choice.incomplete, let ids = missing[choice.revisions], ids.count == 1, let id = ids.first,
+                  choice.files.allSatisfy({ $0.asin == nil || $0.asin?.uppercased() == id.uppercased() }) else { return choice }
+            return AudioImport.Choice(files: choice.files, revisions: choice.revisions, reason: "Previously saved at another location",
+                                      incomplete: false, asin: id, selected: false)
+        }
     }
 
     func importAudio(_ choice: AudioImport.Choice, book: AudibleBook, account: String,

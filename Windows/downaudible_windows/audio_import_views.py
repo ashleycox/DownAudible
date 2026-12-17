@@ -110,7 +110,7 @@ def review(frame, *, folder=None, automatic=False):
             def import_selected(cancel):
                 for choice in choices:
                     if choice.selected:
-                        apply(frame.data_dir, owner, layout, choice, books[choice.asin], action, cancel, frame.save_library)
+                        apply(frame.data_dir, owner, layout, choice, books[choice.asin], action, cancel, frame.save_library, frame.library.client)
                 return True
 
             if frame.archive_tools.run("Import Audiobooks", import_selected):
