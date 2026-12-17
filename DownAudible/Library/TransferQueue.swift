@@ -84,6 +84,7 @@ struct TransferBatch: Codable, Sendable {
     struct Requirement: Codable, Sendable {
         var options: DownloadOptions
         var conversion: ConversionPreferences
+        var newTitle: Bool?
     }
     var requirements: [String: Requirement]?
     var automated: Bool?

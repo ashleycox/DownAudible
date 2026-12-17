@@ -93,6 +93,7 @@ def complete(frame, rows, *, automatic=False):
             options.update(downloadAnnotations=False, downloadChapters=False, downloadCover=False)
         jobs.append(dict(kind="Download", title=book["title"], book=book, options=options, account_id=account,
                          matched_sources=[] if original else local, required_outputs=missing,
+                         automatic_source="purchase" if new else "conversion",
                          pdf_backfill=not options["downloadAudio"]))
     if jobs:
         batch = dict(frame.queue_settings(), existing_files="reuse", automated=automatic, completing=True)

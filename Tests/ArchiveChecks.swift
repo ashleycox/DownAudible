@@ -1752,6 +1752,18 @@ struct ArchiveChecks {
         let cached = try await store.load()
         check(cached[account]?.changes?.added == [retained] && cached[account]?.changes?.removed == [plus])
         check(cached[account]?.refreshed == refreshed && cached[other] == nil)
+        var modified = updated
+        modified.books.append(plus)
+        try await store.save([account: modified, other: old])
+        var edited = modified
+        edited.books[1].title = "Edited title"
+        try await store.save([account: edited])
+        let reopened = try await store.load()
+        check(reopened[account]?.books == edited.books && reopened[other] == nil)
+        try FileManager.default.removeItem(at: workspace.appending(path: "LibraryCatalog.sqlite"))
+        try await store.save([account: edited])
+        let recreated = try await store.load()
+        check(recreated[account]?.books == edited.books)
         check(AudibleRetryDelay(error: AudibleError.rateLimited, now: refreshed)?.until.timeIntervalSince(refreshed) == 900)
         check(AudibleRetryDelay(error: AudibleError.licenseThrottled, now: refreshed)?.until.timeIntervalSince(refreshed) == 3_600)
         check(AudibleRetryDelay(error: AudibleError.licenseEntitlement, now: refreshed) == nil)
@@ -2025,6 +2037,20 @@ struct ArchiveChecks {
             apiOptions: apiOptions, layout: layout, options: options, conversion: conversion,
             appleBooks: .off, preferences: TransferPreferences(), jobLimit: 2
         )
+        var auto = batch
+        auto.automated = true
+        var controls = AutomationPreferences()
+        check(!controls.permits(auto.work[0], in: auto))
+        controls.purchases = true
+        controls.plus = true
+        check(controls.permits(auto.work[0], in: auto))
+        auto.requirements = [book.id: .init(options: options, conversion: conversion, newTitle: false)]
+        check(!controls.permits(auto.work[0], in: auto))
+        controls.convert = true
+        controls.purchases = false
+        check(controls.permits(auto.work[0], in: auto))
+        controls.convert = false
+        check(controls.permits(batch.work[0], in: batch))
         batch.activation = activation
         let partialRoot = workspace.appending(path: "Queued")
         let partial = IncompleteDownloads.folder(for: book.id, account: account.id.uuidString, root: partialRoot)

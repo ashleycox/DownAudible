@@ -1317,6 +1317,8 @@ class MainFrame(ArchiveFiles, wx.Frame):
         self.library.close_catalogue()
         self.watcher.Stop()
         self.update_timer.Stop()
+        if hasattr(self, "open_window_timer"):
+            self.open_window_timer.Stop()
         if hasattr(self, "audiobookshelf"):
             self.audiobookshelf.close()
         if self.queue.pending:
@@ -1378,9 +1380,20 @@ def main():
     app.SetAppName("DownAudible")
     app.SetVendorName("Ashley Cox")
     profile_key = stable_id(os.path.normcase(str(data.resolve())))[:32]
+    from .background import OpenWindowSignal
+    signal = OpenWindowSignal(profile_key) if os.name == "nt" else None
     profile_lock = wx.SingleInstanceChecker(f"DownAudible-{profile_key}", str(data))
     if profile_lock.IsAnotherRunning():
         message = "DownAudible is already open for this profile."
+        signalled = False
+        if signal:
+            try:
+                if not args.capture_help and not args.smoke_test:
+                    signalled = signal.request()
+            finally:
+                signal.close()
+        if signalled:
+            return
         if args.capture_help or args.smoke_test:
             raise RuntimeError(message)
         wx.MessageBox(message, "DownAudible", wx.OK | wx.ICON_INFORMATION)
@@ -1397,6 +1410,8 @@ def main():
                 frame = MainFrame(store.data if store else data, default_resources(), demo=demo, store=store,
                                   test_mode=args.capture_help is not None or args.smoke_test is not None)
                 app.SetTopWindow(frame)
+                if signal:
+                    signal.listen(frame)
                 if demo or not frame.settings["setup_complete"] or not frame.settings["background"]["hidden"] or not frame.background.tray:
                     frame.Show()
                 if args.capture_help or args.smoke_test:
@@ -1417,6 +1432,9 @@ def main():
     except Exception:
         LOG.exception("DownAudible could not start")
         raise
+    finally:
+        if signal:
+            signal.close()
 
 
 if __name__ == "__main__":

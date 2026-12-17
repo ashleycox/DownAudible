@@ -339,6 +339,22 @@ class BatchQueue:
             self.state = previous
             raise
 
+    def automation_changed(self, preferences):
+        """Apply new limits to pending work without interrupting a running download."""
+        with self.lock:
+            batch = self.state["current"]
+            if not batch or not batch["settings"].get("automated") or not self.pending:
+                return
+            batch["settings"]["background"] = deepcopy(preferences)
+            self._dispatch()
+            self._publish()
+
+    @staticmethod
+    def _enabled(job, config):
+        if job.get("automatic_source") == "conversion":
+            return config["convert"]
+        return config["purchases"] and (config["plus"] or not job["book"].get("isAudiblePlus"))
+
     def _dispatch(self, *, released=False):
         batch = self.state["current"]
         if self.closing or self.cancelled_batch or not batch:
@@ -347,21 +363,25 @@ class BatchQueue:
         jobs = batch["jobs"]
         settings = batch["settings"]
         now = self.clock()
+        wake_at = None
+        reason = ""
         if settings.get("automated"):
             from .pacing import waiting
             reason = waiting(settings["background"], settings["archive_root"])
-            if reason and any(job["status"] == "Waiting" for job in jobs):
-                for job in jobs:
-                    if job["status"] == "Waiting":
-                        job["detail"] = reason
-                self._schedule_pacing(now + 60)
-                return
-        wake_at = None
         downloads = sum(job["status"] == "Running" and job.get("phase", "download") == "download" for job in jobs)
         conversions = len(self.running) - downloads
         for job in jobs:
             if job["status"] != "Waiting":
                 continue
+            if settings.get("automated") and not job.get("local_settings"):
+                if not self._enabled(job, settings["background"]):
+                    self._clear_pacing(job)
+                    job.update(status="Stopped", detail="Automatic backup disabled. Retry to start manually.")
+                    continue
+                if reason:
+                    job["detail"] = reason
+                    wake_at = min(now + 60, wake_at or now + 60)
+                    continue
             retry = job.get("refusal_until")
             if retry is not None and retry > now:
                 wake_at = retry if wake_at is None else min(wake_at, retry)
@@ -634,6 +654,7 @@ class BatchQueue:
                     if current and current["jobs"]:
                         self.state["history"].insert(0, current)
                     self.state["current"] = batch
+                batch["settings"]["automated"] = False
                 for job in jobs:
                     self._clear_pacing(job)
                     job.pop("refusal_attempts", None)

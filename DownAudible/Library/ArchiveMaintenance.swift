@@ -1,33 +1,6 @@
 import AppKit
 import AVFoundation
 
-struct AutomationPreferences: Codable, Sendable {
-    var purchases = false
-    var plus = false
-    var convert = false
-    var start = 0
-    var end = 0
-    var reserve = 2
-    var age = 30
-    var partials = true
-    var duplicates = false
-    var spoken = 0
-
-    var enabled: Bool { purchases || convert }
-
-    func pauseReason(at root: URL, hour: Int = Calendar.current.component(.hour, from: .now)) -> String? {
-        if !enabled { return "Automatic jobs paused in Settings." }
-        if start != end, !(start < end ? (start..<end).contains(hour) : hour >= start || hour < end) {
-            return "Waiting for scheduled hours."
-        }
-        let volume = FileManager.default.fileExists(atPath: root.path) ? root : root.deletingLastPathComponent()
-        guard let free = try? volume.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity else {
-            return "Waiting for library drive."
-        }
-        return free < reserve * 1_000_000_000 ? "Waiting for \(reserve) GB of free space." : nil
-    }
-}
-
 @MainActor final class ProgressSpeaker {
     private let synthesizer = AVSpeechSynthesizer()
     private var last = Date.distantPast
@@ -199,8 +172,12 @@ extension WorkspaceModel {
         nextAutomation = Date.now.addingTimeInterval(1800)
         do {
             let settings = conversionPreferences
+            let account = activeAccountID
+            let revision = libraryDocument?.revision
             let rows = try await audit()
-            guard canMaintain, automation.enabled, signedIn, settings == conversionPreferences, libraryAvailable else { return }
+            guard canMaintain, automation.enabled, signedIn, settings == conversionPreferences, libraryAvailable,
+                  account == activeAccountID, revision == libraryDocument?.revision,
+                  automation.pauseReason(at: outputDirectory) == nil else { return }
             let count = complete(rows, automatic: true)
             automationSummary = count == 0 ? "Automatic backup checked. No jobs needed." : "Queued \(count) automatic jobs."
         } catch { automationSummary = error.localizedDescription }
@@ -234,7 +211,7 @@ extension WorkspaceModel {
                     return safe
                 }
             }
-            requirements[row.id] = .init(options: options, conversion: conversion)
+            requirements[row.id] = .init(options: options, conversion: conversion, newTitle: new)
             work.append(.library(book, matches: options.keepOriginal ? [] : local))
         }
         guard !work.isEmpty else { return 0 }

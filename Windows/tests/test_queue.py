@@ -53,6 +53,26 @@ class BatchQueueTests(TestCase):
         self.addCleanup(self.convert.set)
         return queue
 
+    def test_current_automation_limits_and_disabled_jobs(self):
+        run = Mock(return_value=([], []))
+        queue = self.create(run)
+        config = dict(purchases=True, plus=True, convert=True, start=0, end=0, reserve=10**9, schedule=False)
+        plus = request("PLUS")
+        plus["book"]["isAudiblePlus"] = True
+        queue.submit([plus, dict(request("LOCAL"), automatic_source="conversion"), request("PURCHASE")],
+                     dict(SETTINGS, automated=True, background=config, archive_root=str(self.folder)))
+        self.addCleanup(queue._schedule_pacing, None)
+        self.assertTrue(queue.pending)
+        queue.automation_changed(dict(config, plus=False, convert=False))
+        self.assertEqual([j["status"] for j in queue.snapshot()["current"]["jobs"]], ["Stopped", "Stopped", "Waiting"])
+        queue.automation_changed(dict(config, purchases=False))
+        self.assertFalse(queue.pending)
+        run.assert_not_called()
+        batch = queue.snapshot()["current"]
+        queue.retry(batch["id"], [batch["jobs"][0]["id"]])
+        self.assertTrue(self.finished.wait(5))
+        run.assert_called_once()
+
     def test_download_slot_becomes_available_while_the_first_title_converts(self):
         def run(job, settings, cancelled, update):
             if job["title"] == "DEMO000001":

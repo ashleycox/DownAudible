@@ -555,6 +555,29 @@ class SettingsPage(Form):
         self.note("Uses local time. Equal hours allow all day. Jobs already running can finish.")
         self.number(config, "reserve", "Pause below free space (GB)", 0, 10000)
 
+        self.heading("Status")
+        background = getattr(self.frame, "background", None)
+        status = self.note(background.status if background else "Ready")
+        def check_now():
+            if self.values_for(config) != config:
+                if wx.MessageBox("Save these automation settings and check now?", "Check Now",
+                                 wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, self) != wx.YES:
+                    return
+                with save_settings_changes(self.frame):
+                    config.update(self.values_for(config))
+            background.check_now()
+        button = self.button("Check Now", lambda: self.frame.guard(check_now))
+        button.Enable(background is not None)
+        if background:
+            def refresh_status(event):
+                message = background.status
+                if self.notes[-1][1] != message:
+                    self.notes[-1] = (status, message)
+                    status.SetLabel(message)
+                    self.Layout()
+                event.Skip()
+            status.Bind(wx.EVT_UPDATE_UI, refresh_status)
+
     def storage(self):
         config = self.settings["background"]
         self.heading("Cleanup review")

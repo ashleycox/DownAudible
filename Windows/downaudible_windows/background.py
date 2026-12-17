@@ -13,6 +13,38 @@ from . import maintenance
 from .pacing import waiting
 
 
+class OpenWindowSignal:
+    """A per-profile, per-session event lets Explorer reopen a hidden instance."""
+    def __init__(self, profile):
+        from ctypes import wintypes
+        kernel = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel.CreateEventW.argtypes = (ctypes.c_void_p, wintypes.BOOL, wintypes.BOOL, wintypes.LPCWSTR)
+        kernel.CreateEventW.restype = wintypes.HANDLE
+        kernel.SetEvent.argtypes = kernel.CloseHandle.argtypes = (wintypes.HANDLE,)
+        kernel.WaitForSingleObject.argtypes = (wintypes.HANDLE, wintypes.DWORD)
+        kernel.WaitForSingleObject.restype = wintypes.DWORD
+        self.kernel = kernel
+        self.handle = kernel.CreateEventW(None, False, False, f"Local\\DownAudible-Open-{profile}")
+
+    def request(self):
+        return bool(self.handle and self.kernel.SetEvent(self.handle))
+
+    def listen(self, frame):
+        if not self.handle:
+            return
+        def poll(event):
+            if not frame._closed and self.kernel.WaitForSingleObject(self.handle, 0) == 0:
+                frame.show_main_window()
+        timer = frame.open_window_timer = wx.Timer(frame)
+        frame.Bind(wx.EVT_TIMER, poll, timer)
+        timer.Start(500)
+
+    def close(self):
+        if self.handle:
+            self.kernel.CloseHandle(self.handle)
+            self.handle = None
+
+
 def login(frame):
     if os.name != "nt" or frame.demo:
         return
@@ -114,11 +146,13 @@ class Background:
         self.monitor = ChangeMonitor()
         self.due = 0
         self.checking = False
+        self.status = "Ready"
         self.apply()
 
     def apply(self):
         frame = self.frame
         config = frame.settings["background"]
+        frame.queue.automation_changed(config)
         if frame.demo:
             return
         if config["hidden"] or config["tray"] or config["login"]:
@@ -134,43 +168,56 @@ class Background:
             self.tray = None
         self.due = 0
 
-    def tick(self):
+    def report(self, message):
+        self.status = message
+        self.frame.set_status(message)
+
+    def check_now(self):
+        self.due = 0
+        self.tick(manual=True)
+
+    def tick(self, *, manual=False):
         frame = self.frame
         config = frame.settings["background"]
         account = frame.library.active_account_id
         if (not frame.store or frame.store.read_only or not account or frame.library.all_accounts or self.checking or frame.queue.pending
-                or frame.library._refresh_request or frame._maintenance or not frame.library.is_signed_in(account)
+                or frame.library._refresh_request or frame._maintenance or frame._moving or not frame.library.is_signed_in(account)
                 or monotonic() < self.due or not (config["purchases"] or config["convert"])):
+            if manual:
+                self.report("Enable automation, sign in to one writable account and finish active work first.")
             return
         reason = waiting(config, frame.settings["archive_root"])
         if reason:
-            frame.set_status(reason)
+            self.report(reason)
             return
         self.due = monotonic() + 1800
         try:
             frame.store.verify()
             request = maintenance.audit_request(frame)
         except (ValueError, OSError) as error:
-            frame.set_status(str(error))
+            self.report(str(error))
             return
         self.checking = True
+        self.report("Checking automatic backups…")
         revision = frame.store.document["revision"]
+        config = config.copy()
 
         def completed(result):
             self.checking = False
             if (frame._closed or frame._moving or frame._maintenance or frame.queue.pending or
                     account != frame.library.active_account_id or frame.library.all_accounts or
-                    not (config["purchases"] or config["convert"]) or revision != frame.store.document["revision"]):
+                    config != frame.settings["background"] or revision != frame.store.document["revision"]):
                 self.due = monotonic() + 30
+                self.status = "Waiting to check the active library again."
                 return
             if "problem" in result:
-                frame.set_status(result["problem"])
+                self.report(result["problem"])
                 return
             try:
                 count = maintenance.complete(frame, result["rows"], automatic=True)
-                frame.set_status(f"Automatic backup queued {count} books." if count else "Automatic backup checked. No jobs needed.")
+                self.report(f"Automatic backup queued {count} books." if count else "Automatic backup checked. No jobs needed.")
             except (ValueError, OSError) as error:
-                frame.set_status(str(error))
+                self.report(str(error))
 
         def check():
             wx.CallAfter(completed, maintenance.service.run(request))

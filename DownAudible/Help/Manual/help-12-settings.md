@@ -141,7 +141,7 @@ Select **Download newly purchased books** to process new titles in the active ac
 
 Select **Create missing conversions from saved audio** to fill gaps in your configured conversions using local files. Ignored titles and titles no longer listed are skipped. These options are off by default.
 
-Enter start and end hours in local time from 0 to 23. For example, 22 to 6 runs overnight. Equal hours allow all day. **Pause below free space** reserves space on the destination drive. A job already in progress can finish. Automatic transfers follow the same limits and **Notifications** settings as manual transfers.
+Enter start and end hours in local time from 0 to 23. For example, 22 to 6 runs overnight. Equal hours allow all day. **Pause below free space** reserves space on the destination drive. Changes to the schedule and free space limit apply to waiting jobs. Turning off an automation stops its waiting jobs. A job already in progress can finish. You can retry stopped jobs manually from **Downloads**. Automatic transfers follow the same limits and **Notifications** settings as manual transfers.
 
 Keep DownAudible running for scheduled checks. It checks the active account after refresh and about every 30 minutes when idle. Choose **Check Now** to check the active account between scheduled checks. Open **Downloads** to review results or retry interrupted jobs.
 

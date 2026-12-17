@@ -10,7 +10,7 @@ Choose **Reset Confirmations** to ask again before hiding books or ignoring thei
 
 ![General settings showing update options, Show Tooltips, and Reset Confirmations.](images/settings-general.png)
 
-Turn on **Start DownAudible at login** to open the app when you sign in. **Start in the system tray without opening a window** starts DownAudible hidden. With **Keep running in the system tray on close or Exit**, closing the window or choosing Exit leaves transfers and scheduled checks running. Double-click the icon to return.
+Turn on **Start DownAudible at login** to open the app when you sign in. **Start in the system tray without opening a window** starts DownAudible hidden. With **Keep running in the system tray on close or Exit**, closing the window or choosing Exit leaves transfers and scheduled checks running. Double-click the icon or launch DownAudible again to show the existing window.
 
 Open the DownAudible icon in the system tray to read the status. Choose **Open DownAudible** to return to the main window, **DownAudible Settings…** to change preferences or **Quit DownAudible** to stop the app.
 
@@ -72,11 +72,11 @@ Select **Download newly purchased books** to process new titles in the active ac
 
 Select **Create missing conversions from saved audio** to fill gaps in your configured conversions using local files. Ignored titles and titles no longer listed are skipped. These options are off by default.
 
-Select **Restrict automatic jobs to these hours** and enter start and end hours in local time from 0 to 23. For example, 22 to 6 runs overnight. Equal hours allow all day. **Pause below free space** reserves space on the destination drive. A job already in progress can finish. Automatic transfers follow the same limits and **Notifications** settings as manual transfers.
+Select **Restrict automatic jobs to these hours** and enter start and end hours in local time from 0 to 23. For example, 22 to 6 runs overnight. Equal hours allow all day. **Pause below free space** reserves space on the destination drive. Changes to the schedule and free space limit apply to waiting jobs. Turning off an automation stops its waiting jobs. A job already in progress can finish. You can retry stopped jobs manually from **Downloads**. Automatic transfers follow the same limits and **Notifications** settings as manual transfers.
 
-Keep DownAudible running for scheduled checks. It checks the active account after refresh and about every 30 minutes when idle. Open **Downloads** to review results or retry interrupted jobs.
+Keep DownAudible running for scheduled checks. It checks the active account after refresh and about every 30 minutes when idle. Choose **Check Now** to check the active account between scheduled checks. If you changed the automation settings, confirm whether to save them before checking. Read the result under **Status**. Open **Downloads** to review results or retry interrupted jobs.
 
-![Automation settings for purchases, Plus, missing conversions, hours and free space.](images/settings-automation.png)
+![Automation settings with download options, the schedule, status and Check Now.](images/settings-automation.png)
 
 ## Storage
 
