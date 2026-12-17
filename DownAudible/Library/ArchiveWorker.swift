@@ -8,6 +8,8 @@ actor ArchiveWorker {
         var originals: [StoredAudio] = []
         var converted: URL?
         var conversions: [String: [URL]]?
+        var conversionSettings: [String: String]?
+        var outputIDs: [String: String]?
         var history: [[URL]]?
         var fileSizes: [URL: Int]?
         var requestID: UUID?
@@ -56,7 +58,13 @@ actor ArchiveWorker {
             return urls.allSatisfy(contains) ? urls : []
         }
 
-        mutating func addConversion(_ urls: [URL], key: String) {
+        mutating func addConversion(_ urls: [URL], key: String, output: ConversionPreferences? = nil) {
+            if let output, let encoded = try? JSONEncoder().encode(output.outputRecipe) {
+                if conversionSettings == nil { conversionSettings = [:] }
+                conversionSettings?[key] = String(decoding: encoded, as: UTF8.self)
+                if outputIDs == nil { outputIDs = [:] }
+                outputIDs?[key] = output.outputID
+            }
             let previous = conversions?[key] ?? []
             if !previous.isEmpty, previous != urls { history = (history ?? []) + [previous] }
             if conversions == nil { conversions = [:] }
@@ -432,7 +440,7 @@ actor ArchiveWorker {
                     issues.append("One \(output.format.displayName) file was saved because there were no further chapter boundaries.")
                 }
                 addedConverted += files
-                record.addConversion(files, key: recipes[index])
+                record.addConversion(files, key: recipes[index], output: output)
                 if record.conversionDates == nil { record.conversionDates = [:] }
                 for file in files { record.conversionDates?[file] = .now }
                 if !fellBack, !originalsToTrash.isEmpty, !groups.contains(where: \.isEmpty) {
@@ -626,7 +634,7 @@ actor ArchiveWorker {
         )
         guard let first = converted.first else { throw ArchiveError.noAudio }
         record.aaxCleanup = original.map { AAXCleanup(recipe: recipe, sources: [$0], converted: converted) }
-        record.addConversion(converted, key: recipe)
+        record.addConversion(converted, key: recipe, output: conversion)
         save(&record, for: key, written: converted)
         await feedback(.converted)
         let cleanup = try finishAAXCleanup(
@@ -730,7 +738,7 @@ actor ArchiveWorker {
             filenameSuffix: suffix, progress: progress
         )
         guard let first = converted.first else { throw ArchiveError.noAudio }
-        record.addConversion(converted, key: recipe)
+        record.addConversion(converted, key: recipe, output: conversion)
         save(&record, for: key, written: converted)
         await feedback(.converted)
         return ExportReceipt(url: first, converted: converted, addedConverted: converted)
@@ -1714,7 +1722,7 @@ extension ArchiveWorker {
             await feedback(.preparingConversion)
             outputs = try await convertAudio(inputs, audible: audible, title: ArchiveTitle(work.book), layout: layout,
                                              preferences: conversion, progress: progress)
-            record.addConversion(outputs, key: recipe)
+            record.addConversion(outputs, key: recipe, output: conversion)
             save(&record, for: key, written: outputs)
             await feedback(.converted)
         }
@@ -2073,7 +2081,9 @@ extension ArchiveWorker {
                 let sizes = files.map { record.fileSizes?[$0] ?? Self.fileSize($0) ?? 0 }
                 let owned = managed && kind != .linked && files.allSatisfy { record.excludedFromTrash?.contains($0) != true }
                 result.append(.init(id: id, asin: parts.asin, kind: kind, paths: paths, sizes: sizes, managed: owned,
-                                    complete: kind != .incomplete && kind != .edited, recipe: recipe))
+                                    complete: kind != .incomplete && kind != .edited, recipe: recipe,
+                                    outputID: recipe.flatMap { record.outputIDs?[$0] },
+                                    settings: recipe.flatMap { record.conversionSettings?[$0] }))
             }
             add(.original, record.originals.map(\.url))
             for (recipe, files) in (record.conversions ?? [:]).sorted(by: { $0.key < $1.key }) {
@@ -2108,14 +2118,15 @@ extension ArchiveWorker {
                 }
             }
             links[parts.asin, default: []] += external
-            if keepPrevious && parts.root != layout.root.path {
-                for files in record.audioGroups {
+            if parts.root != layout.root.path {
+                for files in record.audioGroups where keepPrevious || files.contains(where: {
+                    record.excludedFromTrash?.contains($0) == true
+                }) {
                     links[parts.asin, default: []].append(.init(kind: .linked, files: files, added: .now,
-                                                                 isExternal: true, expectedSizes: record.fileSizes))
+                                                               isExternal: true, expectedSizes: record.fileSizes))
                 }
-            } else {
-                updated.removeValue(forKey: key)
             }
+            if !keepPrevious || parts.root == layout.root.path { updated.removeValue(forKey: key) }
         }
         for group in groups {
             let files = try group.paths.map { try PortableArchive.file($0, in: layout.root) }
@@ -2125,11 +2136,18 @@ extension ArchiveWorker {
             for (url, size) in zip(files, group.sizes) where size > 0 { sizes[url] = size }
             record.fileSizes = sizes
             if !group.managed { record.excludedFromTrash = (record.excludedFromTrash ?? []).union(files) }
-            switch group.kind {
+            let kind = group.kind.isAudio && group.kind != .edited && !group.complete ? .incomplete : group.kind
+            switch kind {
             case .original where record.originals.isEmpty:
                 record.originals = files.map { StoredAudio(url: $0, asin: group.asin) }
             case .original, .converted:
-                if let recipe = group.recipe { record.addConversion(files, key: recipe) }
+                if let recipe = group.recipe {
+                    record.addConversion(files, key: recipe)
+                    if record.outputIDs == nil { record.outputIDs = [:] }
+                    if record.conversionSettings == nil { record.conversionSettings = [:] }
+                    record.outputIDs?[recipe] = group.outputID
+                    record.conversionSettings?[recipe] = group.settings
+                }
                 else { record.history = (record.history ?? []) + [files] }
             case .pdf: record.pdf = files.first
             case .annotations: record.annotations = files.first
@@ -2141,7 +2159,7 @@ extension ArchiveWorker {
                 chapters[group.id] = files.first
                 record.chapters = chapters
             case .linked, .incomplete, .edited:
-                links[group.asin, default: []].append(.init(kind: group.kind, files: files, added: nil,
+                links[group.asin, default: []].append(.init(kind: kind, files: files, added: nil,
                                                              isExternal: !group.managed, expectedSizes: sizes))
             }
             updated[key] = record
@@ -2154,6 +2172,27 @@ extension ArchiveWorker {
         defaults.set(data, forKey: indexKey)
         guard defaults.data(forKey: indexKey) == data else { throw ArchiveError.cannotSaveOutput }
         records = updated
+    }
+
+    func partialGroups(root: URL, books: [String], account: String) throws -> [LiveLibrary.Group] {
+        let folders = IncompleteDownloads.folders(in: root)
+        guard !folders.isEmpty else { return [] }
+        var groups: [LiveLibrary.Group] = []
+        for id in Set(books) {
+            let folder = IncompleteDownloads.folder(for: id, account: account, root: root)
+            guard folders.contains(folder.lastPathComponent) else { continue }
+            let audio = folder.appending(path: "audio")
+            guard let relative = PortableArchive.relativePath(of: audio, in: root) else { continue }
+            let directory = try PortableArchive.file(relative, in: root)
+            guard FileManager.default.fileExists(atPath: directory.path) else { continue }
+            for url in try FileManager.default.contentsOfDirectory(at: directory, includingPropertiesForKeys: nil) {
+                guard ["partial", "aax", "aaxc", "aa", "mp3", "m4a", "m4b"].contains(url.pathExtension.lowercased()),
+                      let path = PortableArchive.relativePath(of: url, in: root), let size = Self.fileSize(url) else { continue }
+                groups.append(.init(id: UUID().uuidString, asin: id, kind: .incomplete, paths: [path],
+                                    sizes: [size], managed: true, complete: false, recipe: nil))
+            }
+        }
+        return groups
     }
 
     func stageMove(_ groups: [LiveLibrary.Group], from old: URL, to new: URL) throws -> [VerifiedCopy] {

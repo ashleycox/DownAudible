@@ -74,7 +74,7 @@ struct MediaChapter: Codable, Hashable, Sendable {
 }
 
 struct LocalAudioFile: Identifiable, Codable, Hashable, Sendable {
-    let url: URL
+    var url: URL
     let format: String
     let title: String
     let author: String?

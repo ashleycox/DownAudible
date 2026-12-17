@@ -839,6 +839,13 @@ class LibraryPanel(WorkspacePanel):
         return options
 
     def refresh(self, *, all_accounts=False, background=False):
+        if getattr(self.frame, "store", None):
+            try:
+                self.frame.store.verify()
+            except (OSError, ValueError):
+                if not background:
+                    self.frame.set_status("Use File > Choose Library to open a writable library.")
+                return
         if background and (not self.frame.settings.get("background_library_refresh") or self.frame.queue.pending):
             return
         if self._refresh_request is not None:
@@ -906,6 +913,11 @@ class LibraryPanel(WorkspacePanel):
                     failures.append(f"{current[identifier]}: Could not save the offline library.")
             self._fetch_message = ""
             self.show_cached_catalogue()
+            if loaded and getattr(self.frame, "store", None):
+                try:
+                    self.frame.save_library()
+                except (OSError, ValueError) as exc:
+                    failures.append(str(exc))
             if failures:
                 message = failures[0] if len(failures) == 1 else f"Could not refresh {len(failures)} Audible accounts."
                 if self.books:

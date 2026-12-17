@@ -385,6 +385,7 @@ final class WorkspaceModel {
 
     var canStartDownloads: Bool {
         didRestoreTransfers && signedIn && !accountBusy && !signInBusy && !isTransferring && !isFinishingForQuit
+            && !isScanning && !changingLibrary && !readOnlyLibrary
     }
     var canRequestDownloads: Bool { canStartDownloads && downloadRequest == nil && bookEditRequest == nil }
     var canAddToDownloadQueue: Bool {
@@ -865,13 +866,13 @@ final class WorkspaceModel {
     }
 
     func refreshAllAccounts() async {
-        guard !isRefreshing, !isScanning, !signInBusy, !accountBusy else { return }
+        guard !isRefreshing, !isScanning, !signInBusy, !accountBusy, !readOnlyLibrary else { return }
         await refreshCatalogs(signedInCatalogAccounts)
     }
 
     private func startBackgroundLibraryRefresh() {
         backgroundLibraryTask?.cancel()
-        guard initialLoad, backgroundLibraryRefresh else { return }
+        guard initialLoad, backgroundLibraryRefresh, !readOnlyLibrary else { return }
         backgroundLibraryTask = Task { [weak self] in
             while !Task.isCancelled {
                 do { try await Task.sleep(for: .seconds(30 * 60)) } catch { return }
@@ -882,7 +883,7 @@ final class WorkspaceModel {
     }
 
     private func refreshCatalogs(_ targets: [SavedAudibleAccount]) async {
-        guard !targets.isEmpty else { return }
+        guard !targets.isEmpty, !readOnlyLibrary, libraryAvailable else { return }
         if let start = apiOptions.purchaseStart, let end = apiOptions.purchaseEnd,
            Calendar.current.compare(start, to: end, toGranularity: .day) == .orderedDescending {
             let message = "Choose a purchase end date on or after the start date in Settings > Library."
@@ -1010,7 +1011,7 @@ final class WorkspaceModel {
     }
 
     private func watchFiles() {
-        guard initialLoad else { return }
+        guard initialLoad, !changingLibrary else { return }
         let changed: @Sendable () -> Void = { [weak self] in
             Task { @MainActor in self?.scheduleFileCheck() }
         }
@@ -1024,6 +1025,7 @@ final class WorkspaceModel {
     }
 
     private func scheduleFileCheck() {
+        guard !changingLibrary else { return }
         scheduleDiscovery()
         // File events already arrive in batches. Keep one additional check pending.
         guard fileCheckTask == nil else { return }
@@ -2436,7 +2438,7 @@ extension WorkspaceModel {
     }
 
     func canManageBookFiles(_ request: BookFilesRequest) -> Bool {
-        activeAccountID == request.account.id && !isTransferring && !isFinishingForQuit
+        activeAccountID == request.account.id && !isTransferring && !isFinishingForQuit && !readOnlyLibrary && !changingLibrary
     }
 
     func linkBookFileCopy(_ paths: [URL], request: BookFilesRequest) async throws {
@@ -2608,6 +2610,57 @@ extension WorkspaceModel {
         var local: URL { URL.applicationSupportDirectory.appending(path: "DownAudible/Libraries/\(id)") }
     }
 
+    /// Kept in Application Support until the new index, local queues and location agree.
+    private struct MoveRecovery: Codable {
+        let old: Location
+        let target: Location
+        let nextRevision: UUID
+        let document: LiveLibrary
+        let index: Data?
+        let transfers: TransferQueueSnapshot
+        let uploads: [ShelfUpload]
+        let destinations: [String]
+
+        var file: URL { old.local.appending(path: "Move.json") }
+
+        func save() throws {
+            try FileManager.default.createDirectory(at: old.local, withIntermediateDirectories: true)
+            try JSONEncoder().encode(self).write(to: file, options: .atomic)
+        }
+    }
+
+    private func restoreMove(_ plan: MoveRecovery, live: Bool) async throws {
+        let old = plan.old
+        let original = defaults.string(forKey: "OriginalLibraryID") == old.id.uuidString
+        let indexKey = original ? "ArchiveIndex" : "ArchiveIndex.\(old.id)"
+        if plan.target.storage == old.storage {
+            let saved = try LiveLibrary.read(old.storage, expecting: old.id)
+            if saved.revision == plan.nextRevision {
+                try plan.document.write(old.storage, replacing: saved.revision)
+            } else if saved.revision != plan.document.revision {
+                throw LiveLibrary.Failure("The library changed during recovery. Check the original drive.")
+            }
+        } else if let saved = try? LiveLibrary.read(plan.target.storage, expecting: old.id),
+                  saved.revision == plan.nextRevision {
+            let file = LiveLibrary.location(plan.target.storage)
+            try FileManager.default.moveItem(at: file, to: file.deletingLastPathComponent()
+                .appending(path: "Interrupted-\(plan.nextRevision).json"))
+        }
+        defaults.set(plan.index, forKey: indexKey)
+        let queueFolder = original ? URL.applicationSupportDirectory.appending(path: "DownAudible") : old.local
+        try JSONEncoder().encode(plan.transfers).write(to: queueFolder.appending(path: "Transfers.json"), options: .atomic)
+        try JSONEncoder().encode(plan.uploads).write(to: queueFolder.appending(path: "AudiobookshelfUploads.json"), options: .atomic)
+        if live {
+            await archive.selectIndex(original ? nil : old.id)
+            lastBatch = plan.transfers.batch
+            transfers = plan.transfers.transfers
+            transferHistory = plan.transfers.history
+            shelfQueue = ShelfUploadQueue(file: queueFolder.appending(path: "AudiobookshelfUploads.json"))
+            await refreshShelfUploads()
+        }
+        try FileManager.default.removeItem(at: plan.file)
+    }
+
     private var currentLocation: Location { Location(id: libraryID, root: outputDirectory, portable: keepLibraryTogether) }
     private var libraryAvailable: Bool {
         guard keepLibraryTogether else { return true }
@@ -2655,10 +2708,8 @@ extension WorkspaceModel {
             }
             profile.pending = titlePreferences.pendingIDs(for: id).sorted()
             profile.excluded = matchesByAccount[id]?.excluded.sorted() ?? []
-            let encoder = JSONEncoder()
-            encoder.outputFormatting = [.sortedKeys]
-            profile.macViews = String(decoding: try encoder.encode(libraryOrganization.savedViews(for: id)), as: UTF8.self)
-            profile.windowsViews = libraryDocument?.profiles.first { $0.id == portableID }?.windowsViews
+            profile.views = Dictionary(libraryOrganization.savedViews(for: id).map { ($0.name, LiveLibrary.View($0)) },
+                                       uniquingKeysWith: { first, _ in first })
             result.profiles.append(profile)
         }
         return result
@@ -2688,6 +2739,26 @@ extension WorkspaceModel {
 
     private func openInitialLibrary() async -> Bool {
         if let saved: Location = Self.load("CurrentLibrary", from: defaults) {
+            let recovery = saved.local.appending(path: "Move.json")
+            if FileManager.default.fileExists(atPath: recovery.path) {
+                do {
+                    let plan = try JSONDecoder().decode(MoveRecovery.self, from: Data(contentsOf: recovery))
+                    guard plan.old.id == saved.id else { throw BookFilesError.stale }
+                    if saved.root == plan.old.root && saved.portable == plan.old.portable {
+                        let lock = try LiveLibrary.Lease(saved.storage)
+                        defer { withExtendedLifetime(lock) {} }
+                        try await restoreMove(plan, live: false)
+                    } else { try FileManager.default.removeItem(at: recovery) }
+                    notice = Notice(title: "Interrupted Library Move",
+                                    message: "Review both folders before removing any duplicate files. The last saved location is \(saved.root.path).")
+                } catch {
+                    let prompt = NSAlert(error: error)
+                    prompt.informativeText = "Reconnect the library drive and reopen DownAudible to recover the interrupted move."
+                    prompt.runModal()
+                    NSApp.terminate(nil)
+                    return false
+                }
+            }
             if NSEvent.modifierFlags.contains(.shift), await chooseLibrary(starting: true) { return true }
             var target = saved
             while true {
@@ -2709,7 +2780,16 @@ extension WorkspaceModel {
                 }
             }
         }
-        defaults.set(libraryID.uuidString, forKey: "OriginalLibraryID")
+        if let original = defaults.string(forKey: "OriginalLibraryID").flatMap(UUID.init(uuidString:)) {
+            libraryID = original
+        } else { defaults.set(libraryID.uuidString, forKey: "OriginalLibraryID") }
+        if NSEvent.modifierFlags.contains(.shift) {
+            catalogSnapshots = (try? await catalogStore.load()) ?? [:]
+            do {
+                try await flushLibrary()
+                if await chooseLibrary(starting: true) { return true }
+            } catch { show("Couldn’t prepare the local library", error: error) }
+        }
         return true
     }
 
@@ -2820,9 +2900,7 @@ extension WorkspaceModel {
             }
             matchesByAccount[id, default: LocalMatches()].excluded = Set(profile.excluded)
             for (asin, tags) in profile.tags { organization.changeTags(tags, for: [asin], account: id, adding: true) }
-            if let data = profile.macViews?.data(using: .utf8), let views = try? JSONDecoder().decode([SavedLibraryView].self, from: data) {
-                for view in views { organization.save(view, for: id) }
-            }
+            for (name, view) in profile.views ?? [:] { organization.save(view.saved(name: name), for: id) }
             for (rule, ids) in [(LibraryTitlePreferences.Rule.hidden, profile.hidden), (.ignored, profile.ignored)] {
                 let selected = Set(ids)
                 preferences.set(rule, for: profile.books.filter { selected.contains($0.id) }.map(LibraryTitlePreferences.Title.init),
@@ -2863,7 +2941,7 @@ extension WorkspaceModel {
         let target = Location(id: libraryID, root: destination, portable: portable ?? old.portable)
         let relocating = destination.path != old.root.path
         guard relocating || target.portable != old.portable else { return true }
-        guard !changingLibrary, !isTransferring, !isRefreshing, !isScanning, !accountBusy, !readOnlyLibrary,
+        guard !changingLibrary, !isTransferring, !isRefreshing, !isScanning, !accountBusy, !readOnlyLibrary, !hasPendingQueueWrite,
               shelfTask == nil, libraryAvailable else {
             notice = Notice(title: "Library Busy or Unavailable", message: "Check the library location and wait for active jobs to finish.")
             return false
@@ -2887,6 +2965,7 @@ extension WorkspaceModel {
         accountBusy = true
         discovery?.cancel()
         librarySave?.cancel()
+        var recovery: MoveRecovery?
         defer {
             changingLibrary = false
             accountBusy = false
@@ -2895,7 +2974,13 @@ extension WorkspaceModel {
         do {
             try await flushLibrary()
             guard var document = libraryDocument else { return false }
-            let groups = document.profiles.flatMap(\.groups)
+            var groups = document.profiles.flatMap(\.groups)
+            if relocating {
+                for account in accounts {
+                    let books = catalogSnapshots[account.id]?.books.map(\.id) ?? []
+                    groups += try await archive.partialGroups(root: old.root, books: books, account: archiveID(for: account))
+                }
+            }
             let managed = groups.filter(\.managed)
             let files = Set(managed.flatMap(\.paths))
             var move = false
@@ -2915,9 +3000,6 @@ extension WorkspaceModel {
                 default: return false
                 }
             }
-            if move && (transfers.contains(where: \.canRetry) || shelfUploads.contains(where: { $0.state != .sent })) {
-                throw LiveLibrary.Failure("Finish or remove outstanding transfers and Audiobookshelf uploads before moving files.")
-            }
             let sameStore = target.storage.path == old.storage.path
             let lease = try sameStore ? libraryLease : LiveLibrary.Lease(target.storage, creating: true)
             var copies: [VerifiedCopy] = []
@@ -2927,8 +3009,28 @@ extension WorkspaceModel {
                     document.profiles[index].groups.removeAll { !move || !$0.managed }
                 }
             }
+            let remap = Dictionary(uniqueKeysWithValues: copies.map { ($0.source.standardizedFileURL, $0.target) })
+            var batch = lastBatch
+            var pending = transfers
+            var history = transferHistory
+            if move {
+                try batch?.relocate(from: old.root, to: destination, files: remap, transfers: &pending)
+                for index in history.indices {
+                    var entry = history[index]
+                    try entry.batch.relocate(from: old.root, to: destination, files: remap, transfers: &entry.transfers)
+                    history[index] = entry
+                }
+            }
             let previous = document.revision
             document.revision = UUID()
+            let original = defaults.string(forKey: "OriginalLibraryID") == libraryID.uuidString
+            let plan = MoveRecovery(old: old, target: target, nextRevision: document.revision,
+                document: libraryDocument ?? document,
+                index: defaults.data(forKey: original ? "ArchiveIndex" : "ArchiveIndex.\(libraryID)"),
+                transfers: TransferQueueSnapshot(batch: lastBatch, transfers: transfers, history: transferHistory),
+                uploads: try await shelfQueue.list(), destinations: copies.map(\.target.path))
+            try plan.save()
+            recovery = plan
             try document.write(target.storage, replacing: sameStore ? previous : nil)
             let newLayout = ArchiveLayout(root: destination, template: folderTemplate, filenameStyle: filenameStyle,
                                           filenameLength: filenameLength, naming: outputNaming)
@@ -2938,11 +3040,21 @@ extension WorkspaceModel {
                                                     previousRoot: old.root, keepPrevious: !move)
                 }
             }
+            if move {
+                try await shelfQueue.relocate(remap)
+                await refreshShelfUploads()
+                lastBatch = batch
+                transfers = pending
+                transferHistory = history
+                try await saveQueue()
+            }
             libraryDocument = document
             libraryLease = lease
             keepLibraryTogether = target.portable
             outputDirectory = destination
             rememberLibrary()
+            recovery = nil
+            try FileManager.default.removeItem(at: plan.file)
             if !sameStore {
                 if old.portable == false { defaults.removeObject(forKey: "LocalLibrary") }
                 let current = try LiveLibrary.read(old.storage, expecting: old.id)
@@ -2954,6 +3066,14 @@ extension WorkspaceModel {
             if !copies.isEmpty { try await archive.retire(copies) }
             return true
         } catch {
+            if let recovery {
+                do { try await restoreMove(recovery, live: true) }
+                catch {
+                    readOnlyLibrary = true
+                    show("Reconnect the drive and reopen DownAudible to finish recovery", error: error)
+                    return false
+                }
+            }
             show("Check the library location and remaining files", error: error)
             return false
         }

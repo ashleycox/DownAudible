@@ -75,7 +75,7 @@ struct TransferBatch: Codable, Sendable {
     var work: [TransferWork]
     let account: SavedAudibleAccount?
     let apiOptions: AudibleAPIOptions
-    let layout: ArchiveLayout
+    var layout: ArchiveLayout
     let options: DownloadOptions
     let conversion: ConversionPreferences
     let appleBooks: AppleBooksDestination
@@ -179,5 +179,47 @@ actor TransferQueueStore {
             throw QueueError.writeFailed
         }
         lastRevision = revision
+    }
+}
+
+extension TransferBatch {
+    mutating func relocate(from old: URL, to new: URL, files: [URL: URL], transfers: inout [Transfer]) throws {
+        func mapped(_ file: URL) -> URL { files[file.standardizedFileURL] ?? file }
+        func input(_ source: BookEditSource) throws -> BookEditSource {
+            let url = mapped(source.audio.url)
+            if url == source.audio.url { return source }
+            guard source.revision == FileRevision(source.audio.url), let revision = FileRevision(url) else {
+                throw BookFilesError.stale
+            }
+            return BookEditSource(audio: StoredAudio(url: url, asin: source.audio.asin), revision: revision)
+        }
+        if layout.root.standardizedFileURL.path == old.path {
+            layout = ArchiveLayout(root: new, template: layout.template, filenameStyle: layout.filenameStyle,
+                                   filenameLength: layout.filenameLength, naming: layout.naming)
+        }
+        work = try work.map { item in
+            switch item {
+            case let .library(book, matches): return .library(book, matches: matches.map(mapped))
+            case let .local(file):
+                var moved = file
+                moved.url = mapped(file.url)
+                return .local(moved)
+            case let .bookFileConversion(job):
+                return .bookFileConversion(.init(book: job.book, inputs: try job.inputs.map(input), isExcerpt: job.isExcerpt))
+            case let .editedBook(job):
+                return .editedBook(.init(origin: job.origin, sources: try job.sources.map(input),
+                                         audibleChapters: job.audibleChapters, edit: job.edit))
+            }
+        }
+        if let owners = localBookOwners {
+            localBookOwners = Dictionary(owners.map { (mapped($0.key), $0.value) }, uniquingKeysWith: { a, _ in a })
+        }
+        for index in transfers.indices {
+            transfers[index].files = transfers[index].files.map(mapped)
+            if case let .done(url, note) = transfers[index].status { transfers[index].status = .done(mapped(url), note: note) }
+            if let partial = transfers[index].partialFolder, let path = PortableArchive.relativePath(of: partial, in: old) {
+                transfers[index].partialFolder = try PortableArchive.file(path, in: new)
+            }
+        }
     }
 }

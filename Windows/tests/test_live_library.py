@@ -58,15 +58,27 @@ class LibraryTests(unittest.TestCase):
         self.assertFalse((self.root / NAME).exists())
         self.assertEqual(read(second.data)["libraryID"], doc["libraryID"])
 
+    def test_read_only_local_library_uses_a_separate_cache(self):
+        self.store.relocate(self.settings, self.root, False, False)
+        location = read_json(self.home / "CurrentLibrary.json")
+        other = LibraryStore.open(self.home, location, read_only=True)
+        self.addCleanup(other.close)
+        self.assertEqual(other.document, self.store.document)
+        self.assertNotEqual(other.data, self.home)
+        self.assertEqual(read_json(self.home / "CurrentLibrary.json"), location)
+        with self.assertRaises(ValueError):
+            other.verify()
+
     def test_wrong_library_and_unsafe_path(self):
         with self.assertRaises(ValueError):
             read(self.root, identity())
         doc = read(self.root)
         with self.assertRaises(ValueError):
             commit(self.root, doc, identity())
-        doc["profiles"][0]["groups"][0]["paths"] = ["../Other.m4b"]
-        with self.assertRaises(ValueError):
-            commit(self.root, doc, doc["revision"])
+        for path in ("../Other.m4b", "DownAudible Library/Other.m4b", "Other.exe"):
+            doc["profiles"][0]["groups"][0]["paths"] = [path]
+            with self.assertRaises(ValueError):
+                commit(self.root, doc, doc["revision"])
 
     def test_no_overwrite_and_verified_move(self):
         destination = self.folder / "New"
@@ -86,6 +98,50 @@ class LibraryTests(unittest.TestCase):
             self.store.relocate(self.settings, destination, True, True)
         self.assertFalse(self.book.exists())
         self.assertEqual(read_json(self.home / "Receipts/1.json")["groups"]["conversion"], [str(target)])
+
+    def test_interrupted_download_and_upload_follow_the_move(self):
+        from downaudible_windows.audiobookshelf import UploadBook, UploadEntry, UploadQueue, UploadTarget
+        from downaudible_windows.jobs import JobRunner
+        from downaudible_windows.queue import BatchQueue
+        runner = JobRunner(self.home, None, None)
+        queue = BatchQueue(self.home / "Queue.json", runner.run, lambda: None, lambda *args: None)
+        self.addCleanup(queue.close)
+        book = dict(asin=self.asin, title="Journey")
+        job = dict(kind="Download", account_id=self.account, book=book, options={"downloadAudio": True},
+                   title="Journey", id="download", files=[str(self.book)], status="Interrupted", detail="Stopped")
+        queue.state["current"] = dict(id="test", settings=self.settings.copy(), jobs=[job])
+        stage = runner.stage_for(job, self.settings)
+        stage.prepare()
+        (stage.path / "part.partial").write_bytes(b"pending")
+        uploads = UploadQueue(self.home / "Uploads.json")
+        self.addCleanup(uploads.close)
+        target = UploadTarget("https://books.example.com", "sample", "books", "Books", "/books")
+        uploads.entries.append(UploadEntry("upload", target, UploadBook.prepare(book, [self.book]), False, 1))
+        destination = self.folder / "Moved"
+        destination.mkdir()
+        with patch("downaudible_windows.live_library.recycle_source", return_value=False):
+            kept = self.store.relocate(self.settings, destination, True, True, queues=(queue, uploads, runner))
+        self.assertEqual(kept, [str(self.book)])
+        moved = str(destination / "Author/Journey.m4b")
+        self.assertEqual(uploads.entries[0].book.files[0].path, moved)
+        self.assertEqual(queue.snapshot()["current"]["jobs"][0]["files"], [moved])
+        self.assertEqual((runner.stage_for(job, self.settings).path / "part.partial").read_bytes(), b"pending")
+
+    def test_interrupted_move_restores_previous_library(self):
+        from downaudible_windows.live_library import recover_location
+        destination = self.folder / "Other"
+        destination.mkdir()
+        class Interrupted:
+            def relocate(self, *args):
+                raise InterruptedError("Simulated interruption")
+        with self.assertRaises(InterruptedError):
+            self.store.relocate(self.settings, destination, True, True, queues=(Interrupted(), None, None))
+        self.store.close()
+        self.assertTrue(recover_location(self.home, read_json(self.home / "CurrentLibrary.json")))
+        self.assertTrue(self.book.is_file())
+        self.assertFalse((destination / NAME).exists())
+        self.assertEqual(read_json(self.home / "Receipts/1.json")["root"], str(self.root))
+        self.assertEqual(read(self.root)["libraryID"], self.store.document["libraryID"])
 
     def test_new_files_only(self):
         destination = self.folder / "Next"

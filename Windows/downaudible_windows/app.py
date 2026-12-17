@@ -229,7 +229,8 @@ class MainFrame(wx.Frame):
         self._latest_status = value
 
     def choose_library(self, requested=None):
-        if not self.store or self.queue.pending or self.library._refresh_request or self._moving:
+        if (not self.store or self.queue.pending or self.library._refresh_request or self._moving
+                or any(entry["status"] == "Uploading" for entry in self.audiobookshelf.snapshot())):
             self.set_status("Wait for active transfers or library checks to finish.")
             return
         if requested is None:
@@ -1163,6 +1164,8 @@ class MainFrame(wx.Frame):
         if summary != getattr(self, "_last_queue_summary", None):
             self._last_queue_summary = summary
             self._load_receipts()
+            if getattr(self, "store", None) and not self.queue.active:
+                self.guard(self.save_library)
             if state["current"] is not None:
                 self.library.clear_finished_backups(state["current"])
             self.library.render()

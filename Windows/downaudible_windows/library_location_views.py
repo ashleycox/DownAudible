@@ -3,7 +3,7 @@ from pathlib import Path
 
 import wx
 
-from .live_library import LibraryStore, NAME
+from .live_library import LibraryStore, NAME, recover_location
 from .state import read_json
 
 
@@ -35,6 +35,9 @@ def open_library(home, requested=None):
         location, create = requested
     while True:
         try:
+            if location and "data" in location and recover_location(home, location):
+                wx.MessageBox("The last saved library location has been restored. Review both folders before removing "
+                              "any duplicate files.", "Interrupted Library Move", wx.OK | wx.ICON_INFORMATION)
             return LibraryStore.open(home, location, create=create)
         except (OSError, ValueError) as error:
             if isinstance(error, PermissionError) and location and not create:
@@ -89,12 +92,13 @@ def change_destination(frame):
             if answer == wx.ID_CANCEL:
                 raise ValueError("The destination has not changed.")
             move = answer == wx.ID_YES
-        if move and any(item["status"] not in {"Sent", "Already in library"} for item in frame.audiobookshelf.snapshot()):
+        if move and any(item["status"] == "Uploading" for item in frame.audiobookshelf.snapshot()):
             raise ValueError("Finish pending Audiobookshelf uploads before moving files.")
     frame._moving = True
     try:
         result = frame.archive_tools.run("Change Library Location", lambda cancel: store.relocate(
-            settings, root, portable, move, client=frame.library.client, cancel=cancel))
+            settings, root, portable, move, client=frame.library.client, cancel=cancel,
+            queues=(frame.queue, frame.audiobookshelf, frame.runner)))
         if result is None and (store.root != root or store.portable != portable):
             raise ValueError("The destination has not changed.")
         if result:

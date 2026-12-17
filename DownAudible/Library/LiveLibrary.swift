@@ -14,6 +14,49 @@ struct LiveLibrary: Codable, Sendable {
         let complete: Bool
         let recipe: String?
         var outputID: String?
+        var settings: String?
+    }
+
+    struct View: Codable, Sendable {
+        var id: UUID?
+        var search: String
+        var sort: String
+        var reverse: Bool
+        var filters: [String: String]
+
+        private static let names = ["author": "authors", "narrator": "narrators", "genre": "genres",
+                                    "downloadStatus": "status", "duration": "durationSeconds"]
+
+        init(_ saved: SavedLibraryView) {
+            id = saved.id
+            search = saved.search
+            sort = Self.names[saved.sort.field.rawValue] ?? saved.sort.field.rawValue
+            reverse = saved.sort.direction == .descending
+            filters = [:]
+            for field in LibraryFilters.Field.allCases {
+                filters[Self.names[field.rawValue] ?? field.rawValue] = saved.filters[field]
+            }
+            filters["status"] = saved.filters.status?.displayName
+            filters["tags"] = saved.filters.tag
+            filters["listeningProgress"] = saved.filters.listening?.rawValue
+            filters["access"] = saved.filters.access?.rawValue
+            filters["visibility"] = saved.filters.visibility?.rawValue
+        }
+
+        func saved(name: String) -> SavedLibraryView {
+            var restored = LibraryFilters()
+            for field in LibraryFilters.Field.allCases {
+                restored[field] = filters[Self.names[field.rawValue] ?? field.rawValue]
+            }
+            restored.status = LibraryDownloadStatus.allCases.first { $0.displayName == filters["status"] }
+            restored.tag = filters["tags"]
+            restored.listening = filters["listeningProgress"].flatMap(LibraryFilters.Listening.init(rawValue:))
+            restored.access = filters["access"].flatMap(LibraryFilters.Access.init(rawValue:))
+            restored.visibility = filters["visibility"].flatMap(LibraryFilters.Visibility.init(rawValue:))
+            let key = Self.names.first { $0.value == sort }?.key ?? sort
+            let order = LibrarySort(field: LibrarySortField(rawValue: key) ?? .title, direction: reverse ? .descending : .ascending)
+            return SavedLibraryView(id: id ?? UUID(), name: name, search: search, sort: order, filters: restored)
+        }
     }
 
     struct Profile: Codable, Sendable {
@@ -27,8 +70,7 @@ struct LiveLibrary: Codable, Sendable {
         var ignored: [String] = []
         var pending: [String] = []
         var excluded: [String] = []
-        var macViews: String?
-        var windowsViews: String?
+        var views: [String: View]?
     }
 
     struct Failure: LocalizedError {
@@ -56,8 +98,18 @@ struct LiveLibrary: Codable, Sendable {
                 guard !group.paths.isEmpty, group.sizes.count == group.paths.count, group.sizes.allSatisfy({ $0 >= 0 }) else {
                     throw Failure("Invalid file group in the library.")
                 }
+                let extensions: Set<String> = switch group.kind {
+                case .cover: ["jpg", "jpeg", "png", "webp"]
+                case .pdf: ["pdf"]
+                case .chapters, .annotations: ["json"]
+                default: PortableArchive.playableAudio.union(["aa", "aax", "aaxc"])
+                }
                 for path in group.paths {
-                    guard !path.lowercased().hasPrefix("downaudible library/") else { throw PortableArchiveError.unsafePath(path) }
+                    guard !path.lowercased().hasPrefix("downaudible library/"),
+                          extensions.contains(URL(filePath: path).pathExtension.lowercased()),
+                          !(group.managed && group.kind == .linked) else {
+                        throw PortableArchiveError.unsafePath(path)
+                    }
                     _ = try PortableArchive.file(path, in: root)
                 }
             }

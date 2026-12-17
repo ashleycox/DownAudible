@@ -2,7 +2,7 @@
 
 from collections.abc import Iterable
 from contextlib import ExitStack, contextmanager
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from hashlib import sha256
 from http.client import HTTPConnection, HTTPException, HTTPSConnection
 from ipaddress import ip_address
@@ -555,6 +555,31 @@ class UploadQueue:
                     raise
                 self._wake()
             return count
+
+    def relocate(self, paths):
+        with self.condition:
+            if any(entry.status == "Uploading" for entry in self.entries):
+                raise ShelfError("Wait for the current upload to finish.")
+            entries = []
+            for entry in self.entries:
+                if entry.status in ("Sent", "Already in library"):
+                    entries.append(entry)
+                    continue
+                files = []
+                for file in entry.book.files:
+                    if file.path in paths:
+                        with Path(file.path).open("rb") as stream:
+                            file.check(stream)
+                        file = replace(UploadFile.prepare(paths[file.path]), name=file.name)
+                    files.append(file)
+                entries.append(replace(entry, book=replace(entry.book, files=tuple(files))))
+            if entries != self.entries:
+                previous, self.entries = self.entries, entries
+                try:
+                    self._write()
+                except Exception:
+                    self.entries = previous
+                    raise
 
     def snapshot(self):
         with self.condition:

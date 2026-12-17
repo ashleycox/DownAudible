@@ -15,7 +15,7 @@ nonisolated struct ShelfUpload: Codable, Identifiable, Sendable {
     }
 
     var id = UUID()
-    let book: ShelfBook
+    var book: ShelfBook
     let destination: ShelfDestination
     var stamps: [ShelfFileStamp]?
     var state = State.waiting
@@ -65,6 +65,26 @@ actor ShelfUploadQueue {
             snapshot[index].detail = nil
         }
         try save(snapshot)
+    }
+
+    func relocate(_ paths: [URL: URL]) throws {
+        guard current == nil else { throw ArchiveVerificationError.transfersRunning }
+        var snapshot = try list()
+        var changed = false
+        for index in snapshot.indices where snapshot[index].state != .sent {
+            let book = snapshot[index].book
+            func moved(_ file: URL) -> URL { paths[file.standardizedFileURL] ?? file }
+            guard book.files.contains(where: { moved($0) != $0 }) else { continue }
+            if let expected = snapshot[index].stamps, try book.files.map(ShelfFileStamp.init) != expected {
+                throw ShelfError.fileChanged
+            }
+            let replacement = ShelfBook(asin: book.asin, title: book.title, authors: book.authors, series: book.series,
+                                        audio: book.audio.map(moved), cover: book.cover.map(moved), pdf: book.pdf.map(moved))
+            snapshot[index].book = replacement
+            snapshot[index].stamps = try replacement.files.map(ShelfFileStamp.init)
+            changed = true
+        }
+        if changed { try save(snapshot) }
     }
 
     func clearSent() throws {

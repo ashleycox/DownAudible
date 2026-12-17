@@ -714,16 +714,49 @@ struct ArchiveChecks {
         let account = UUID()
         let profile = LiveLibrary.Profile(id: account, name: "One", marketplace: .unitedKingdom,
                                           books: [book], groups: [group])
-        let document = LiveLibrary(profiles: [profile])
+        var filters = LibraryFilters()
+        filters[.author] = "Demo"
+        filters.listening = .started
+        let saved = SavedLibraryView(name: "Started", search: "Travel", sort: LibrarySort(field: .duration), filters: filters)
+        var document = LiveLibrary(profiles: [profile])
+        document.profiles[0].views = [saved.name: LiveLibrary.View(saved)]
         try document.write(root, replacing: nil)
         check(try LiveLibrary.read(root, expecting: document.libraryID).profiles[0].groups.count == 1)
+        // Exercise the actual Windows reader and writer on the same offline catalogue.
+        let roundTrip = Process()
+        roundTrip.executableURL = URL(filePath: "/usr/bin/env")
+        roundTrip.arguments = ["python3", "-c", """
+            import sys
+            from pathlib import Path
+            sys.path.insert(0, "Windows")
+            from downaudible_windows.live_library import read, commit, identity
+            root = Path(sys.argv[1])
+            doc = read(root)
+            previous = doc["revision"]
+            doc["revision"] = identity()
+            doc["profiles"][0]["tags"] = {"B000000011": ["Train"]}
+            view = doc["profiles"][0]["views"]["Started"]
+            assert view["filters"]["authors"] == "Demo" and view["sort"] == "durationSeconds"
+            view["reverse"] = True
+            commit(root, doc, previous)
+            """, root.path]
+        try roundTrip.run()
+        roundTrip.waitUntilExit()
+        check(roundTrip.terminationStatus == 0)
+        let updated = try LiveLibrary.read(root, expecting: document.libraryID)
+        let view = updated.profiles[0].views?["Started"]?.saved(name: "Started")
+        check(view?.sort.direction == .descending && view?.filters == filters)
+        check(updated.revision != document.revision && updated.profiles.first?.tags[book.id] == ["Train"])
         check((try? LiveLibrary.read(root, expecting: UUID())) == nil)
         check((try? LiveLibrary.Lease(root)) == nil)
         check((try? document.write(root, replacing: UUID())) == nil)
         try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
         let suite = "LibraryChecks-\(UUID())"
         defer { UserDefaults.standard.removePersistentDomain(forName: suite) }
-        let worker = ArchiveWorker(media: MediaTools(), defaultsSuite: suite)
+        let probe = root.appending(path: "ffprobe")
+        try "#!/bin/sh\nexit 1\n".write(to: probe, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: probe.path)
+        let worker = ArchiveWorker(media: MediaTools(toolDirectory: root), defaultsSuite: suite)
         let copies = try await worker.stageMove([group], from: root, to: other)
         check(copies.count == 1 && FileRevision(file) != nil)
         check(try Data(contentsOf: copies[0].target) == Data("audio".utf8))
@@ -733,6 +766,14 @@ struct ArchiveChecks {
         check(inventory[book.id]?.files == [copies[0].target])
         let repeated = try? await worker.stageMove([group], from: root, to: other)
         check(repeated == nil && FileRevision(file) != nil)
+        let prior = try await worker.discover(in: other, account: account.uuidString, books: [book], existing: [],
+                                              excluded: [], dismissed: [:], automatic: false)
+        check(prior.isEmpty)
+        try FileManager.default.moveItem(at: copies[0].target, to: other.appending(path: "Unknown.m4b"))
+        let moved = try await worker.discover(in: other, account: account.uuidString, books: [book], existing: [],
+                                              excluded: [], dismissed: [:], automatic: false)
+        check(moved.count == 1 && moved[0].asin == book.id && !moved[0].selected)
+        check(moved[0].reason.contains("another location"))
     }
 
     private static func checkMediaChapterBounds() throws {
@@ -1062,6 +1103,12 @@ struct ArchiveChecks {
             """#
         let probeScript = #"""
             #!/bin/sh
+            for input do :; done
+            case "$input:$(cat "$input")" in
+                *.mp3:Converted*)
+                    printf '%s\n' '{"streams":[{"index":0,"codec_type":"audio","codec_name":"mp3","duration":"1","sample_rate":"44100","channels":1}],"chapters":[],"format":{}}'
+                    exit 0 ;;
+            esac
             cat <<'PROBE'
             {"streams":[{"index":0,"codec_type":"audio","codec_name":"aac","duration":"2","sample_rate":"44100","channels":1}],
              "chapters":[{"start_time":"0","end_time":"0.5","tags":{"title":"Opening"}},
@@ -1113,6 +1160,20 @@ struct ArchiveChecks {
             book, account: account, audible: client, matches: [matched], layout: layout, options: options,
             existingFiles: .reuse, progress: { _, _ in }
         )
+        var multiple = ConversionPreferences()
+        multiple.addOutput()
+        let both = try await archive.download(
+            book, account: account, audible: client, matches: [matched], layout: layout, options: options,
+            existingFiles: .reuse, conversion: multiple, progress: { _, _ in }
+        )
+        check(both.groups.count == 2 && both.groups[0] == converted.converted)
+        check(both.groups[1].count == 3 && both.groups[1].allSatisfy { $0.pathExtension == "mp3" })
+        let shelf = await archive.shelfBook(book, account: account, layout: layout,
+                                            output: multiple.outputs[1], includePDF: false)
+        check(shelf?.audio == both.groups[1])
+        try FileManager.default.removeItem(at: both.groups[1][0])
+        check(await archive.shelfBook(book, account: account, layout: layout,
+                                      output: multiple.outputs[1], includePDF: false) == nil)
         let savedEdit = try await archive.prepareBookEdit(
             origin, localAudio: [], account: account, audible: client, layout: layout, activationBytes: nil
         )

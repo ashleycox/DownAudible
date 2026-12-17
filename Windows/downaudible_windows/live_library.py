@@ -2,7 +2,6 @@
 from collections import defaultdict
 from copy import deepcopy
 from hashlib import sha256
-import json
 import os
 from pathlib import Path
 import shutil
@@ -11,7 +10,7 @@ from uuid import UUID, uuid4
 from .book_files import archive_receipts, receipt_rows
 from .library_catalog import Catalogue
 from .media_recycle import recycle_source
-from .portable_archive import Copy, contained_path, digest, perform_copies
+from .portable_archive import AUDIO, EXTRAS, Copy, contained_path, digest, perform_copies
 from .state import api_options, load_settings, read_json, write_json
 
 NAME = "DownAudible Library/Library.json"
@@ -46,8 +45,11 @@ def validate(document, root):
                 if (not paths or group["kind"] not in LOCAL_KINDS or len(paths) != len(group["sizes"])
                         or any(type(n) is not int or n < 0 for n in group["sizes"])):
                     raise ValueError("Invalid audiobook file group.")
+                extensions = EXTRAS.get(group["kind"], AUDIO)
                 for path in paths:
-                    if path.casefold().startswith("downaudible library/"):
+                    if (path.casefold().startswith("downaudible library/") or Path(path).suffix.lower() not in extensions
+                            or type(group["managed"]) is not bool or type(group["complete"]) is not bool
+                            or (group["managed"] and group["kind"] == "linked")):
                         raise ValueError("Invalid audiobook location.")
                     contained_path(root, path)
     except (KeyError, TypeError, AttributeError) as exc:
@@ -124,12 +126,11 @@ def grouped_files(data, root):
                 or (kind == "conversion" and "managed_files" not in row))
             result[account][key] = dict(id=key, asin=asin, paths=paths, sizes=sizes, kind=category, managed=owned,
                                         complete=category not in ("incomplete", "edited") and row.get("complete_backup", True),
-                                        recipe=row.get("recipe"), outputID=row.get("output_id"))
+                                        recipe=row.get("recipe"), outputID=row.get("output_id"), settings=row.get("settings"))
     return result
 
 
 def snapshot(document, data, root, settings, catalogue):
-    existing = {p["id"]: p for p in document["profiles"]}
     groups = grouped_files(data, root)
     profiles = []
     for account in settings["audible_accounts"]:
@@ -148,8 +149,7 @@ def snapshot(document, data, root, settings, catalogue):
                              ignored=sorted(settings["library_ignored_books"].get(owner, {})),
                              pending=sorted(saved.get("pending", {})),
                              excluded=sorted(key for key, value in settings["matches"].get(owner, {}).items() if not value),
-                             windowsViews=json.dumps(settings["saved_library_views"].get(owner, []), sort_keys=True),
-                             macViews=existing.get(identifier, {}).get("macViews")))
+                             views=deepcopy(settings["saved_library_views"].get(owner) or {})))
     return dict(document, profiles=profiles)
 
 
@@ -172,7 +172,7 @@ def restore(document, data, root, settings):
                                                        if book["asin"] in profile[kind]}
         matches = settings["matches"].setdefault(owner, {})
         settings["matches"][owner] = {k: v for k, v in matches.items() if v} | {k: [] for k in profile["excluded"]}
-        settings["saved_library_views"][owner] = json.loads(profile.get("windowsViews") or "[]")
+        settings["saved_library_views"][owner] = deepcopy(profile.get("views") or {})
         for group in profile["groups"]:
             names = [str(contained_path(root, p)) for p in group["paths"]]
             kind = LOCAL_KINDS[group["kind"]]
@@ -180,12 +180,57 @@ def restore(document, data, root, settings):
                              groups={kind: names}, sizes=dict(zip(names, group["sizes"])),
                              completed=[kind], managed_files=names if group["managed"] else [],
                              origin="linked" if kind == "linked_audio" else "library",
-                             complete_backup=group["complete"], recipe=group.get("recipe"),
+                             complete_backup=group["complete"], recipe=group.get("recipe"), settings=group.get("settings"),
                              output_id=group.get("outputID") or "primary"))
     settings["audible_accounts"] = profiles
     if not any(p["id"] == settings["audible_account"] for p in profiles):
         settings["audible_account"] = profiles[0]["id"] if profiles else None
     write_json(data / "Receipts/Library.json", {"portable_receipts": rows})
+
+
+def recover_location(home, location):
+    """Restore local records from before a move when its new location wasn't committed."""
+    if not location:
+        return False
+    data = Path(location["data"])
+    path = data / "Library Move.json"
+    plan = read_json(path)
+    if not plan:
+        return False
+    if plan["libraryID"] != location["id"]:
+        raise ValueError("The unfinished move belongs to another library.")
+    if location["root"] == plan["source"] and location["portable"] == plan["portable"]:
+        storage = Path(plan["source"]) if plan["portable"] else data
+        lease = Lease(storage)
+        try:
+            saved = read(storage, location["id"])
+            if saved["revision"] == plan["next"]:
+                commit(storage, plan["document"], saved["revision"])
+            elif saved["revision"] != plan["revision"]:
+                raise ValueError("The library changed during the move. Check the original drive.")
+            for name, value in plan["records"].items():
+                if name not in ("Queue.json", "Audiobookshelf Uploads.json", "Settings.json") and (
+                        Path(name).parent != Path("Receipts") or Path(name).suffix != ".json"):
+                    raise ValueError("Invalid move recovery record.")
+                write_json(contained_path(data, name), value)
+            for old, new in plan.get("partial", []):
+                original = contained_path(data / "Partial Downloads", old)
+                moved = contained_path(data / "Partial Downloads", new)
+                if moved.exists() and not original.exists():
+                    moved.rename(original)
+            secondary = Path(plan["destination"]) if plan["newPortable"] else data
+            if secondary != storage and (secondary / NAME).is_file():
+                with_other = Lease(secondary)
+                try:
+                    if read(secondary, location["id"])["revision"] == plan["next"]:
+                        manifest = secondary / NAME
+                        manifest.rename(manifest.with_name(f"Interrupted-{UUID(plan['next'])}.json"))
+                finally:
+                    with_other.close()
+        finally:
+            lease.close()
+    path.unlink()
+    return True
 
 
 class LibraryStore:
@@ -223,6 +268,8 @@ class LibraryStore:
             data = home / "Read Only" / uuid4().hex
         settings = load_settings(data / "Settings.json")
         storage = root if portable else data
+        if read_only and not portable:
+            storage = Path(location["data"]) if location else home
         lock = None if read_only else Lease(storage, create)
         try:
             if not create:
@@ -236,7 +283,7 @@ class LibraryStore:
             if create:
                 commit(storage, document)
             store = cls(home, data, root, portable, document, lock, read_only)
-            if location:
+            if location and (portable or "library_revision" not in settings):
                 settings["setup_complete"] = True
             store.remember(settings)
             return store
@@ -267,6 +314,8 @@ class LibraryStore:
     def save(self, settings, catalogue):
         if self.read_only:
             return
+        if (self.data / "Library Move.json").exists():
+            raise ValueError("Reopen DownAudible to recover the interrupted move.")
         updated = snapshot(self.document, self.data, self.root, settings, catalogue)
         if updated == self.document:
             return
@@ -279,7 +328,7 @@ class LibraryStore:
         if self.lock:
             self.lock.close()
 
-    def relocate(self, settings, destination, portable, move, *, client=None, cancel=None):
+    def relocate(self, settings, destination, portable, move, *, client=None, cancel=None, queues=None):
         from .jobs import voucher_reference
         from .audio_import import revision
 
@@ -324,9 +373,14 @@ class LibraryStore:
         saved = self.document
         staged = []
         try:
-            write_json(pending, dict(source=str(old), destination=str(destination), revision=saved["revision"],
-                                     copies=[dict(source=str(c.source), target=str(c.destination), digest=c.checksum)
-                                             for c in copies]))
+            receipts = {entry for entry, _, _ in receipt_rows(self.data)}
+            files = receipts | {self.data / name for name in ("Settings.json", "Audiobookshelf Uploads.json", "Queue.json")}
+            plan = dict(libraryID=saved["libraryID"], source=str(old), destination=str(destination),
+                        portable=self.portable, newPortable=portable, revision=saved["revision"],
+                        next=document["revision"], document=saved,
+                        records={p.relative_to(self.data).as_posix(): read_json(p) for p in files if p.is_file()},
+                        copies=[dict(source=str(c.source), target=str(c.destination), digest=c.checksum) for c in copies])
+            write_json(pending, plan)
             for item in copies:
                 perform_copies([item], destination, cancel)
                 staged.append(item)
@@ -349,30 +403,42 @@ class LibraryStore:
                     item.destination.unlink()
             pending.unlink(missing_ok=True)
             raise
-        if changing:
-            remap = {str(c.source): str(c.destination) for c in copies}
-            def update(row):
-                if row.get("origin") == "linked" or not row.get("root") or Path(row["root"]) != old:
-                    return
-                paths = [name for group in row.get("groups", {}).values() for name in group]
-                if not paths:
-                    return
-                if not move or not any(p in remap for p in paths):
-                    row["origin"] = "linked"
-                    return
-                row["root"] = str(destination)
-                for field in ("files", "managed_files"):
-                    row[field] = [remap.get(p, p) for p in row.get(field, [])]
-                row["groups"] = {kind: [remap.get(p, p) for p in group] for kind, group in row["groups"].items()}
-                row["sizes"] = {remap.get(p, p): n for p, n in row.get("sizes", {}).items()}
-                row["cleanup"] = []
-            for entry in {entry for entry, _, _ in receipt_rows(self.data)}:
-                data = read_json(entry)
-                for row in data.get("portable_receipts", [data]):
-                    update(row)
-                write_json(entry, data)
-                if read_json(entry) != data:
-                    raise ValueError("The saved file records could not be verified. Originals have been kept.")
+        try:
+            if changing:
+                remap = {str(c.source): str(c.destination) for c in copies}
+                def update(row):
+                    if row.get("origin") == "linked" or not row.get("root") or Path(row["root"]) != old:
+                        return
+                    paths = [name for group in row.get("groups", {}).values() for name in group]
+                    if not paths:
+                        return
+                    if not move or not any(p in remap for p in paths):
+                        row["origin"] = "linked"
+                        return
+                    row["root"] = str(destination)
+                    for field in ("files", "managed_files"):
+                        row[field] = [remap.get(p, p) for p in row.get(field, [])]
+                    row["groups"] = {kind: [remap.get(p, p) for p in group] for kind, group in row["groups"].items()}
+                    row["sizes"] = {remap.get(p, p): n for p, n in row.get("sizes", {}).items()}
+                    row["cleanup"] = []
+                for entry in {entry for entry, _, _ in receipt_rows(self.data)}:
+                    data = read_json(entry)
+                    for row in data.get("portable_receipts", [data]):
+                        update(row)
+                    write_json(entry, data)
+                    if read_json(entry) != data:
+                        raise ValueError("The saved file records could not be verified. Originals have been kept.")
+                if move and queues:
+                    transfers, uploads, runner = queues
+                    def record_partial(folders):
+                        plan["partial"] = [[src.name, dst.name] for src, dst in folders.items()]
+                        write_json(pending, plan)
+                    transfers.relocate(old, destination, remap, runner, record_partial)
+                    uploads.relocate(remap)
+        except Exception:
+            if lease is not self.lock:
+                lease.close()
+            raise
         previous_lock = self.lock
         self.root, self.portable, self.lock, self.document = destination, portable, lease, document
         self.remember(settings)

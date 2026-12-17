@@ -163,6 +163,58 @@ class BatchQueue:
         self._recovery_path = None
         return backup
 
+    def relocate(self, old, new, paths, runner, record_partial):
+        """Redirect only jobs that use this root. Partial downloads remain in the local profile."""
+        from .jobs import file_revision, is_reparse
+
+        with self.lock:
+            if self.pending:
+                raise ValueError("Wait for transfers to finish before moving files.")
+            state = deepcopy(self.state)
+            folders = {}
+            for batch in [state["current"], *state["history"]]:
+                if not batch:
+                    continue
+                settings = batch["settings"]
+                previous = settings.copy()
+                if Path(settings.get("archive_root", "")) == old:
+                    settings["archive_root"] = str(new)
+                for job in batch["jobs"]:
+                    stage = runner.stage_for(job, previous) if job["kind"] == "Download" else None
+                    for fields in (job, job.get("options", {})):
+                        if Path(fields.get("destination") or "") == old:
+                            fields["destination"] = str(new)
+                        for key in ("files", "sources", "matches", "matched_sources"):
+                            if isinstance(fields.get(key), list):
+                                fields[key] = [paths.get(name, name) for name in fields[key]]
+                    if stage and stage.destination == old and stage.path.exists():
+                        target = runner.stage_for(job, settings).path
+                        if is_reparse(stage.root) or is_reparse(stage.path) or target.exists():
+                            raise ValueError("Check the existing partial download before moving files.")
+                        folders[stage.path] = target
+                    for key in ("source_revisions", "revisions"):
+                        if key in job:
+                            for name in list(job[key]):
+                                if name in paths:
+                                    job[key].pop(name)
+                                    job[key][paths[name]] = file_revision(Path(paths[name]).stat())
+                    if job.get("source") in paths:
+                        job["source"] = paths[job["source"]]
+                        if job.get("revision"):
+                            job["revision"] = file_revision(Path(job["source"]).stat())
+            record_partial(folders)
+            renamed = []
+            try:
+                for source, target in folders.items():
+                    source.rename(target)
+                    renamed.append((source, target))
+                self._write_state(state)
+            except Exception:
+                for source, target in reversed(renamed):
+                    target.rename(source)
+                raise
+            self.state = state
+
     def snapshot(self):
         with self.lock:
             return deepcopy(self.state)
