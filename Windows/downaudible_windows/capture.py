@@ -42,7 +42,8 @@ from .portable_archive import AudioGroup, Member, Title, load_index, prepare_pla
 from .portable_archive_views import ArchiveBrowser
 from .reading_views import AnnotationsDialog, GoodreadsDialog
 from .refusal import RetryAfter
-from .settings_views import PAGES, SettingsDialog, SetupDialog, place_dialog
+from .download_presets import built_in_settings, preset_values
+from .settings_views import PAGES, PresetEditor, SettingsDialog, SetupDialog, place_dialog
 from .state import write_json
 from .transfer_views import DownloadDialog, restore_download_defaults_dialog
 
@@ -265,9 +266,15 @@ def run_capture(frame, directory, smoke=None):
         finally:
             frame.settings[IGNORED_BOOKS] = previous
 
+    def preset_editor():
+        choices = built_in_settings("M4B + MP3 by chapter", frame.settings["download"])
+        return PresetEditor(frame, frame, "Demo Player", preset_values(*choices), False)
+
     def download_options():
         dialog = DownloadDialog(frame, [sample_books[1]])
-        dialog.apply_preset("MP3 by chapter")
+        dialog.SetSize(dialog.FromDIP((700, 760)))
+        dialog.destination.ChangeValue(r"C:\Audiobooks")
+        dialog.apply_preset("M4B + MP3 by chapter")
         return dialog
 
     def edit_metadata():
@@ -675,6 +682,7 @@ def run_capture(frame, directory, smoke=None):
         ("import-openaudible", import_open_audible, None, 600),
         ("library-status", library_status, None, 450),
         ("download-options", download_options, None, 400),
+        ("download-preset-editor", preset_editor, None, 400),
         ("download-restore-defaults", lambda: restore_download_defaults_dialog(frame), None, 350),
         ("download-visible-results", lambda: frame.bulk_download_dialog("Download Visible Results", 3), None, 400),
         ("audible-wishlist", frame.library.wishlist, None, 700),

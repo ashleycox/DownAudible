@@ -191,10 +191,14 @@ final class HelpCapture {
         try capture("download-options", size: (560, 600)) {
             DownloadOptionsView(model: model, request: DownloadRequest(books: [books[2]]))
         }
-        if requested.isEmpty || requested.contains("download-manage-presets-menu") {
+        if requested.isEmpty || !requested.isDisjoint(with: ["download-manage-presets-menu", "download-preset-editor"]) {
             let presets = model.downloadPresets
-            let (options, conversion) = BuiltInDownloadPreset.mp3ByChapter.settings(keeping: model.downloadOptions)
-            model.downloadPresets = [DownloadPreset(name: "Demo Player", options: options, conversion: conversion)]
+            let (options, conversion) = BuiltInDownloadPreset.m4bAndMP3.settings(keeping: model.downloadOptions)
+            let demo = DownloadPreset(name: "Demo Player", options: options, conversion: conversion)
+            model.downloadPresets = [demo]
+            try capture("download-preset-editor", size: (560, 480)) {
+                DownloadPresetEditor(model: model, preset: demo) { _ in }
+            }
             defer { model.downloadPresets = presets }
             try capture("download-manage-presets-menu", title: "Download As", size: (560, 600), menu: .toolbar("Manage Presets")) {
                 DownloadOptionsView(model: model, request: DownloadRequest(books: [books[2]]))

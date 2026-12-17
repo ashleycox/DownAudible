@@ -12,7 +12,7 @@ Audiobookshelf is a server you can run to listen to your audiobook library on ot
 
 ## Choose a conversion
 
-When a book has several configured outputs, choose **Conversion to upload** in **Settings > Audiobookshelf**. A complete set of chapters counts as one copy. If you remove that conversion, select another before uploading. When sending saved books you can choose a conversion for that upload.
+When a book has several configured outputs, choose **Conversion to upload** in **Settings > Audiobookshelf**. A complete set of chapters counts as one copy. Each [download preset](help-04-downloads.md) saves its own choice. In **Download As…**, you can choose a different conversion for just that batch. If you remove that conversion, select another before uploading. When sending saved books you can choose a conversion for that upload.
 
 ## Send books you have already saved
 

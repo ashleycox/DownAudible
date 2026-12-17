@@ -8,11 +8,9 @@ Use **Download Selected**, **Download Missing**, or **Download Entire Library** 
 
 Choose **Download Selected As…**, **Download Missing As…**, or **Download Entire Library As…** to review what to save, choose a destination, and see example paths before starting. The contextual menu offers **Download As…** for the books you choose there.
 
-Use **Apply Preset** to choose **M4B only**, **Original + M4B**, or **MP3 by chapter**. These presets change the audio options and keep your companion-file selections. Use **Manage Presets > Save as Preset…** to keep your own choices. Choose **Rename Preset…** to change the name or **Remove Preset** to delete a preset you saved.
+In **Download As…**, choose **Apply Preset** to use a preset for this batch. **Apply Defaults** puts back your current download options, conversions, destination and folder template. It leaves your saved settings and presets intact.
 
-![Manage Presets menu showing Save as Preset, Rename Preset, Remove Preset, and Restore Defaults.](images/download-manage-presets-menu.png)
-
-Choose **Manage Presets > Restore Defaults…**, then **Restore Defaults** to reset the current and future audio, companion-file, and conversion options. The defaults save original Audible audio with automatic conversion off. Your named presets, destination, and folder template stay in place.
+To return to the original app settings, choose **Manage Presets > Restore Defaults…**, then **Restore Defaults**. This resets audio, companion files and conversions for this batch and future downloads. The defaults save original Audible audio with automatic conversion off. Your named presets, destination, and folder template stay in place.
 
 ![Restore Download Defaults confirmation with Cancel and Restore Defaults buttons.](images/download-restore-defaults.png)
 
@@ -25,6 +23,28 @@ Choose **Download Missing PDFs…** to check the loaded library for unsaved comp
 ![Download sheet showing Apply Preset, file and destination options, and Use as download defaults.](images/download-options.png)
 
 To save only converted audio from a new download, turn off **Keep the original after conversion**. To move a previously saved AAX file to Trash after a new MP3 conversion, also turn on **Move converted AAX files to Trash** in **Settings > Conversion**.
+
+## Save and reuse download presets
+
+In **Settings > Downloads**, choose **Set Default Preset** to use a preset for future downloads. Choose **M4B only**, **Original + M4B**, **MP3 by chapter** or **M4B + MP3 by chapter**. These built-in presets keep your companion file choices. You can also choose a preset you saved.
+
+To make your own preset for two players, follow these steps.
+
+1. In **Downloads**, choose **Set Default Preset > M4B + MP3 by chapter**. Select the companion files you want to save.
+2. In **Conversion**, select each output to change its name, audio quality or chapter layout. Use **Add Conversion** for another copy.
+3. In **Audiobookshelf**, choose **Conversion to upload**. For example, send the M4B to your server and keep the MP3 chapters for your player.
+4. Return to **Downloads** and choose **Manage Presets > Save as Preset…**. Enter a unique name and choose **Save**.
+5. Choose the saved name under **Set Default Preset**. The name appears beside **Default preset**.
+
+You can also save a preset from **Download As…**. Presets include all conversions and the Audiobookshelf choice. Your destination, folder template and Audible source settings stay separate.
+
+![Manage Presets menu showing Save as Preset, Edit Preset, Rename Preset, Remove Preset and Restore Defaults.](images/download-manage-presets-menu.png)
+
+Choose **Manage Presets > Edit Preset…** and the preset name. Use **Conversion Options…** to edit, add or remove outputs. Choose **Conversion to upload** for Audiobookshelf. Choose **Save** when you finish. Editing the default preset also changes future downloads. Editing another preset leaves your defaults alone.
+
+![Edit Preset showing one M4B, separate MP3 chapters and the choice of conversion to upload.](images/download-preset-editor.png)
+
+Use **Rename Preset…** to change a name or **Remove Preset** to delete a saved preset. Removing a default preset keeps its settings and your files. If you change settings directly, **Custom settings** appears when they differ from the preset. Choose the preset again to reapply it.
 
 ## Choose a format, quality and download layout
 

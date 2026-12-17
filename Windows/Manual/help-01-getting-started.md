@@ -36,7 +36,7 @@ Choose **Skip Setup** to go to the final page with the default settings. From a 
 
 Use **General** to start at login or keep DownAudible running in the background. Choose **Automation** to schedule new downloads and missing conversions. **Storage** controls which files appear for cleanup. [Review the settings](help-12-settings.md).
 
-In **Library**, choose whether to refresh automatically. **Downloads** uses **Auto** for the Audible source. To make several copies of each book, use **Add Conversion** in **Conversion**. In **Files**, choose **Save to** and whether to **Keep library data with audiobooks**. You can change these choices in Settings.
+In **Library**, choose whether to refresh automatically. **Downloads** uses **Auto** for the Audible source. Choose **Set Default Preset** for your usual downloads, or use **Manage Presets** to [save your own choices](help-04-downloads.md). Use **Add Conversion** in **Conversion** to make another copy of each book. In **Files**, choose **Save to** and whether to **Keep library data with audiobooks**. You can change these choices in Settings.
 
 ## Your first download
 

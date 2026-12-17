@@ -8,7 +8,9 @@ In **Settings > Conversion**, choose the first output, then select **Add Convers
 
 ![Two conversions for the same book, one M4B and separate MP3 chapters.](images/conversion-multiple.png)
 
-Turn on conversion in **Downloads** to use the list for new downloads. In **Download As**, use **Conversion Options…** for a particular batch. Each output uses the source audio. If a conversion fails, keep the source and retry the unfinished job in **Downloads**. A book with no usable chapters can produce a single file.
+Turn on conversion in **Downloads** to use the list for new downloads. To reuse the whole list, choose **Manage Presets > Save as Preset…** in **Downloads**. The [download preset](help-04-downloads.md) also remembers which conversion to send to Audiobookshelf.
+
+In **Download As**, use **Conversion Options…** for a particular batch. Each output uses the source audio. If a conversion fails, keep the source and retry the unfinished job in **Downloads**. A book with no usable chapters can produce a single file.
 
 To send one copy to your server, use **Conversion to upload** in [Audiobookshelf settings](help-14-audiobookshelf.md).
 

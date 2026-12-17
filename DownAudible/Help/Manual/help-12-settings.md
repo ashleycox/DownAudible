@@ -64,6 +64,8 @@ The purchase date settings affect which titles the library loads. Use **Filter L
 
 ## Downloads
 
+Choose **Set Default Preset** for future downloads. **Manage Presets** lets you save the current download choices and all conversions, edit a saved preset, rename or remove it, or restore the app defaults. **Restore Defaults…** keeps your named presets and file locations. See [Downloading Books](help-04-downloads.md).
+
 ![Downloads settings showing Audible source format, Download quality, and Convert downloads to M4B.](images/settings-downloads.png)
 
 ![Downloads settings showing companion file options and cover sizes.](images/download-extras.png)
@@ -74,7 +76,7 @@ The purchase date settings affect which titles the library loads. Use **Filter L
 | Audible source format | **Auto** is the default. It compares available formats for each book at your chosen download quality. When the quality figures are comparable, it prefers the higher rate. Otherwise it tries enabled Widevine stereo, AAX and AAXC in that order. **AAX with fallback** tries Widevine stereo first when enabled for the account, then AAX and AAXC as available. **AAX only** requires AAX. **AAXC** requests AAXC directly. |
 | Download quality | Requests **Best**, **High** or **Normal** from Audible. The default is **Best**. The available audio depends on the title and marketplace. |
 | Prefer whole-book downloads | Tries to download the whole book in one file before requesting parts. On by default. Turn it off to request individual files for titles Audible lists as multipart. |
-| Convert downloads to M4B, M4A or MP3 | Converts downloads using **Output format** in **Conversion**. Off by default. The label shows the selected format. |
+| Convert downloads to M4B, M4A or MP3 | Creates each output listed in **Conversion**. Off by default. The label shows the selected formats. |
 | Keep the original after conversion | Saves the original download as well as the converted copy. On by default. This setting applies when both audio downloading and conversion are on. |
 | Download companion PDFs | Saves PDFs supplied by Audible for the title. Off by default. |
 | Save cover images | Saves artwork as separate image files. Off by default. |

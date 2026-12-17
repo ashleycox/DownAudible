@@ -8,21 +8,41 @@ In **Library**, select one or more books. Choose **Download Selected** to use yo
 
 Check **Ignore Downloads** in a book’s context menu to skip it in new audio downloads. Clear the check mark or use **Include** in the **Ignored Titles** view to restore eligibility. Hidden titles remain eligible for library-wide downloads. See [Hide titles or ignore their downloads](help-03-library.md#hide-titles-or-ignore-their-downloads).
 
-![Download As showing Apply Preset, file and destination options, example paths, and Use as download defaults.](images/download-options.png)
+![Download As showing one M4B, MP3 chapters, the conversion to upload, both example paths and Apply Defaults.](images/download-options.png)
 
-Use **Apply Preset** to choose **M4B only**, **Original + M4B**, or **MP3 by chapter**. These presets change the audio options and keep your companion-file selections. Use **Manage Presets > Save as Preset…** to keep your own choices. Choose **Rename Preset…** to change the name or **Remove Preset** to delete a preset you saved.
+In **Download As…**, choose **Apply Preset** to use a preset for this batch. **Apply Defaults** puts back your current download options, conversions, destination and folder template. It leaves your saved settings and presets intact.
 
-![Manage Presets menu showing Save as Preset, Rename Preset, Remove Preset, and Restore Defaults.](images/download-manage-presets-menu.png)
-
-Choose **Manage Presets > Restore Defaults…**, then **Restore Defaults** to reset the current and future audio, companion-file, and conversion options. The defaults save original Audible audio with automatic conversion off. Your named presets, destination, and folder template stay in place.
+To return to the original app settings, choose **Manage Presets > Restore Defaults…**, then **Restore Defaults**. This resets audio, companion files and conversions for this batch and future downloads. The defaults save original Audible audio with automatic conversion off. Your named presets, destination, and folder template stay in place.
 
 ![Restore Download Defaults confirmation with Cancel and Restore Defaults buttons.](images/download-restore-defaults.png)
 
-Choose any combination of audio, available PDFs, cover images, chapter JSON and annotation JSON. For companion files only, clear **Download audio**. Select **Convert to M4B** or the option for your current output format to convert the audio, then use **Output format** and **Chapters** to choose what to save. With conversion on, **Keep the original after conversion** saves the Audible audio alongside the converted copy. **Open after saving** can open the first original audio file or the first converted file in the Windows app associated with that format.
+Choose any combination of audio, available PDFs, cover images, chapter JSON and annotation JSON. For companion files only, clear **Download audio**. Select **Convert to M4B** or the option for your current output format to convert the audio, then use **Output format** and **Chapters** to choose what to save. When the preset makes several copies, **Conversions** lists them all. Choose **Conversion Options…** to change the list. With conversion on, **Keep the original after conversion** saves the Audible audio alongside the converted copy. **Open after saving** can open the first original audio file or the first converted file in the Windows app associated with that format.
 
 Choose **Audiobooks > Download > Download Missing PDFs…** to find titles in the current account view with a PDF available and no complete PDF recorded in the selected archive. Confirm **Download PDFs** to queue only the missing companion PDFs. This also checks titles with saved audio. The audio stays in place.
 
 Use **Save to** and **Folder template** to choose where the files go. **Example paths** shows where DownAudible expects to save the first title. Select **Use as download defaults** before choosing **Download** to save the displayed options, destination, and folder template for future downloads. Leave it clear to use the options for the current batch.
+
+## Save and reuse download presets
+
+In **Settings > Downloads**, choose **Set Default Preset** to use a preset for future downloads. Choose **M4B only**, **Original + M4B**, **MP3 by chapter** or **M4B + MP3 by chapter**. These built-in presets keep your companion file choices. You can also choose a preset you saved.
+
+To make your own preset for two players, follow these steps.
+
+1. In **Downloads**, choose **Set Default Preset > M4B + MP3 by chapter**. Select the companion files you want to save.
+2. In **Conversion**, select each output to change its name, audio quality or chapter layout. Use **Add Conversion** for another copy.
+3. In **Audiobookshelf**, choose **Conversion to upload**. For example, send the M4B to your server and keep the MP3 chapters for your player.
+4. Return to **Downloads** and choose **Manage Presets > Save as Preset…**. Enter a unique name and choose **OK**.
+5. Choose the saved name under **Set Default Preset**. Choose **OK** to save your changes. **Cancel** discards the changes you made in Settings.
+
+You can also save a preset from **Download As…**. Presets include all conversions and the Audiobookshelf choice. Your destination, folder template and Audible source settings stay separate.
+
+![Manage Presets menu showing Save as Preset, Edit Preset, Rename Preset, Remove Preset and Restore Defaults.](images/download-manage-presets-menu.png)
+
+Choose **Manage Presets > Edit Preset…** and the preset name. Select an output under **Conversions** to edit it. Use **Add Conversion** or **Remove Conversion** to change the list. Choose **Conversion to upload** for Audiobookshelf. Choose **Save** when you finish. Editing the default preset also changes future downloads. Editing another preset leaves your defaults alone.
+
+![Edit Preset showing one M4B, separate MP3 chapters and the choice of conversion to upload.](images/download-preset-editor.png)
+
+Use **Rename Preset…** to change a name or **Remove Preset** to delete a saved preset. Removing a default preset keeps its settings and your files. If you change settings directly, **Custom settings** appears when they differ from the preset. Choose the preset again to reapply it.
 
 ## Format and quality
 

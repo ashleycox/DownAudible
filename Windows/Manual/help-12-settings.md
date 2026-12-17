@@ -36,7 +36,9 @@ Choose **OK**, then **Refresh Library** or press **Ctrl+R** to load books with t
 
 ## Downloads
 
-Use **Download audio** and the companion file switches to choose what to save. **Convert downloads to M4B** enables automatic conversion and shows the **Output format** chosen in **Conversion**. **Keep the original after conversion** saves the Audible audio alongside the converted copy.
+Choose **Set Default Preset** for future downloads. **Manage Presets** lets you save the current download choices and all conversions, edit a saved preset, rename or remove it, or restore the app defaults. **Restore Defaults…** keeps your named presets and file locations. See [Downloading Books](help-04-downloads.md).
+
+Use **Download audio** and the companion file switches to choose what to save. **Convert downloads to M4B** enables automatic conversion and shows all the formats chosen in **Conversion**. **Keep the original after conversion** saves the Audible audio alongside the converted copy.
 
 **Audible source format**, **Download quality**, and **Prefer whole-book downloads** control what DownAudible requests from Audible. **Chapter file layout** applies to saved chapter JSON. **Cover sizes** controls separate artwork. **Open after saving** can open original or converted audio using the Windows app associated with its file format.
 
