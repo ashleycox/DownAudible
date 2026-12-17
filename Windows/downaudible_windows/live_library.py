@@ -96,12 +96,12 @@ class Lease:
         self.file.close()
 
 
-def commit(root, document, previous=None):
+def commit(root, document, previous=None, baseline=None):
     validate(document, root)
     path = contained_path(root, NAME)
     if previous is None and exists(root):
         raise FileExistsError("This folder already contains a library.")
-    database.save(path, document, previous)
+    database.save(path, document, previous, baseline)
 
 
 def migrate(root, document):
@@ -154,10 +154,10 @@ def snapshot(document, data, root, settings, catalogue):
             books.append(book)
         profiles.append(dict(id=identifier, name=account["name"], marketplace=account["marketplace"], books=books,
                              retired=saved.get("retired", []),
-                             edits=settings.get("edits", {}).get(owner, {}),
-                             collections=settings.get("collections", {}).get(owner, {}),
+                             edits=deepcopy(settings.get("edits", {}).get(owner, {})),
+                             collections=deepcopy(settings.get("collections", {}).get(owner, {})),
                              groups=sorted(groups[owner].values(), key=lambda group: group["id"]),
-                             tags=settings["library_tags"].get(owner, {}),
+                             tags=deepcopy(settings["library_tags"].get(owner, {})),
                              hidden=sorted(settings["library_hidden_books"].get(owner, {})),
                              ignored=sorted(settings["library_ignored_books"].get(owner, {})),
                              pending=sorted(saved.get("pending", {})),
@@ -182,7 +182,7 @@ def restore(document, data, root, settings):
         catalogue.persist(owner, entry)
         for key in ("edits", "collections"):
             settings.setdefault(key, {})[owner] = deepcopy(profile.get(key, {}))
-        settings["library_tags"][owner] = profile["tags"]
+        settings["library_tags"][owner] = deepcopy(profile["tags"])
         for kind in ("hidden", "ignored"):
             settings[f"library_{kind}_books"][owner] = {book["asin"]: book["title"] for book in books
                                                        if book["asin"] in profile[kind]}
@@ -339,7 +339,7 @@ class LibraryStore:
         if updated == self.document:
             return
         updated["revision"] = identity()
-        commit(self.storage, updated, self.document["revision"])
+        commit(self.storage, updated, self.document["revision"], self.document)
         self.document = updated
         self.remember(settings)
 

@@ -2,7 +2,7 @@ import SwiftUI
 
 // The order and content here apply to both Settings and the setup assistant.
 enum SettingsPane: CaseIterable, Identifiable {
-    case general, accounts, library, downloads, conversion, files, jobs, notifications, audiobookshelf
+    case general, accounts, library, downloads, conversion, files, jobs, notifications, audiobookshelf, automation, storage
 
     var id: Self { self }
 
@@ -15,6 +15,8 @@ enum SettingsPane: CaseIterable, Identifiable {
         case .conversion: "Conversion"
         case .files: "Files"
         case .jobs: "Jobs"
+        case .automation: "Automation"
+        case .storage: "Storage"
         case .notifications: "Notifications"
         case .audiobookshelf: "Audiobookshelf"
         }
@@ -29,6 +31,8 @@ enum SettingsPane: CaseIterable, Identifiable {
         case .conversion: "waveform"
         case .files: "folder"
         case .jobs: "list.bullet.rectangle"
+        case .automation: "clock"
+        case .storage: "internaldrive"
         case .notifications: "bell"
         case .audiobookshelf: "server.rack"
         }
@@ -43,6 +47,8 @@ enum SettingsPane: CaseIterable, Identifiable {
         case .conversion: "Choose the format, chapters, and audio settings for converted files."
         case .files: "Choose where and how DownAudible names saved files."
         case .jobs: "Set transfer speed, progress, and logging."
+        case .automation: "Schedule downloads and conversions."
+        case .storage: "Review space and clean up old or duplicate files."
         case .notifications: "Check macOS permissions and choose how DownAudible announces transfer results."
         case .audiobookshelf: "Connect your Audiobookshelf server and choose what to upload."
         }
@@ -69,6 +75,10 @@ enum SettingsPane: CaseIterable, Identifiable {
             FilePreferencesView(model: model)
         case .jobs:
             JobPreferencesView(model: model)
+        case .automation:
+            AutomationPreferencesView(model: model)
+        case .storage:
+            StoragePreferencesView(model: model)
         case .notifications:
             TransferFeedbackSettingsView(model: model)
         case .audiobookshelf:
@@ -89,17 +99,23 @@ struct PreferencesView: View {
     }
 
     var body: some View {
-        TabView(selection: $selection) {
-            ForEach(SettingsPane.allCases) { pane in
-                Tab(value: pane) {
-                    pane.content(for: model, softwareUpdater: softwareUpdater)
-                } label: {
-                    Label(pane.title, systemImage: pane.systemImage)
-                        .appHelp(pane.helpTag)
-                }
+        HStack(spacing: 0) {
+            List(SettingsPane.allCases, selection: Binding<SettingsPane?>(
+                get: { selection }, set: { if let pane = $0 { selection = pane } }
+            )) { pane in
+                Label(pane.title, systemImage: pane.systemImage)
+                    .appHelp(pane.helpTag)
+                    .tag(pane)
             }
+            .listStyle(.sidebar)
+            .accessibilityLabel("Settings pages")
+            .frame(width: 186)
+            Divider()
+            selection.content(for: model, softwareUpdater: softwareUpdater)
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .id(selection)
         }
-        .frame(width: 720, height: 600)
+        .frame(minWidth: 820, idealWidth: 908, minHeight: 560, idealHeight: 625)
     }
 }
 

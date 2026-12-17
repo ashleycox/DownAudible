@@ -18,7 +18,8 @@ from .audible_dialogs import (
     text_field,
 )
 from .dialog_layout import DialogLayout, place_window
-from .library import COLUMNS, BookList, browse_books, export_dialog, normalized
+from .library import COLUMNS, BookList, export_dialog
+from .library_browsing import browse_books, normalized
 
 CATALOG_COLUMNS = (COLUMNS[0], COLUMNS[1], ("Series", "series", 130), ("ASIN", "asin", 102))
 

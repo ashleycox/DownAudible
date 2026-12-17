@@ -492,7 +492,7 @@ def app_resources(root, media, publisher):
         shutil.copyfile(sound, sounds / sound.name)
     audible = resources / "Audible"
     audible.mkdir()
-    for helper in ("audible_helper.py", "download_transfer.py", "widevine_download.py", "android_sign_in.py",
+    for helper in ("archive_service.py", "audible_helper.py", "download_transfer.py", "widevine_download.py", "android_sign_in.py",
                    "audible_reports.py", "chapter_repair.py", "open_audible_import.py"):
         shutil.copyfile(REPOSITORY / "Scripts" / "Audible" / helper, audible / helper)
     shutil.copytree(media, resources / "Media")
@@ -597,6 +597,9 @@ def build(
         launcher = bundle_launcher(
             root, scratch, TARGETS[architecture], toolchain, icon, release
         )
+        if package_format == "check":
+            print(f"Verified {architecture} application in temporary staging.", flush=True)
+            return
         if signer:
             sign_executable(launcher, signer)
         artifacts = []
@@ -631,7 +634,8 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--arch", choices=("x64", "arm64", "both"), default="both")
     parser.add_argument(
-        "--format", choices=("portable", "installer", "both"), default="both"
+        "--format", choices=("portable", "installer", "both", "check"), default="both",
+        help="Use check to build and validate in temporary staging without publishing packages."
     )
     parser.add_argument("--output", type=Path, default=WINDOWS / "dist")
     parser.add_argument(
@@ -655,7 +659,7 @@ def main():
         parser.error("the update publisher must be a single certificate subject")
     signer = None
     if options.sign_with:
-        if options.media_only or not publisher:
+        if options.media_only or options.format == "check" or not publisher:
             parser.error("--sign-with requires a packaged build and --update-publisher")
         signer = shutil.which(str(Path(options.sign_with).expanduser()))
         if not signer:

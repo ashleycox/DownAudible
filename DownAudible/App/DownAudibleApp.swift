@@ -9,6 +9,12 @@ struct DownAudibleApp: App {
     @Environment(\.scenePhase) private var scenePhase
     @NSApplicationDelegateAdaptor(DownAudibleAppDelegate.self) private var appDelegate
     @AppStorage private var showsStatusBar: Bool
+    @AppStorage("StartHidden") private var startHidden = true
+    @AppStorage("KeepRunning") private var keepRunning = false
+    private let loginLaunch = CommandLine.arguments.contains("--background")
+    private var hidden: Bool {
+        loginLaunch && startHidden && UserDefaults.standard.bool(forKey: "HasFinishedOnboarding")
+    }
     @State private var model: WorkspaceModel
     @State private var showingOnboarding = false
     @State private var showingConversionOptions = false
@@ -26,7 +32,16 @@ struct DownAudibleApp: App {
         scenes
             .onChange(of: scenePhase, initial: true) { [openWindow] in
                 appDelegate.model = model
-                appDelegate.observeTransferNotifications { openWindow(id: "workspace") }
+                appDelegate.observeTransferNotifications {
+                    NSApp.setActivationPolicy(.regular)
+                    NSApp.activate()
+                    openWindow(id: "workspace")
+                }
+                if hidden && !appDelegate.didStartInBackground {
+                    appDelegate.didStartInBackground = true
+                    NSApp.setActivationPolicy(.accessory)
+                    Task { await model.load() }
+                }
             }
     }
 
@@ -39,9 +54,19 @@ struct DownAudibleApp: App {
                           sidebarVisibility: $sidebarVisibility, openManual: { openHelp() })
                 .frame(minWidth: 720, minHeight: 440)
         }
+        .defaultLaunchBehavior(hidden ? .suppressed : .automatic)
+        .restorationBehavior(.disabled)
         .defaultSize(width: 1_080, height: 640)
         .windowResizability(.contentMinSize)
         .commands {
+            CommandGroup(replacing: .appTermination) {
+                Button(keepRunning ? "Minimise to Menu Bar" : "Quit DownAudible") {
+                    if keepRunning {
+                        NSApp.hide(nil)
+                        NSApp.setActivationPolicy(.accessory)
+                    } else { NSApp.terminate(nil) }
+                }.keyboardShortcut("q")
+            }
             CommandGroup(replacing: .appInfo) {
                 Button("About DownAudible") { openWindow(id: "about") }
                     .keyboardShortcut("a", modifiers: [.command, .control, .shift])
@@ -53,6 +78,8 @@ struct DownAudibleApp: App {
             CommandGroup(replacing: .newItem) {
                 Button("Choose Library…") { Task { await model.chooseLibrary() } }
                     .disabled(!model.canRemoveAccounts || showingOnboarding)
+                MaintenanceCommands(model: model)
+                    .disabled(showingOnboarding)
                 LibraryFolderActions(model: model, inMenuBar: true)
                     .disabled(showingOnboarding)
                 Divider()
@@ -210,6 +237,20 @@ struct DownAudibleApp: App {
             }
         }
 
+        MenuBarExtra("DownAudible", systemImage: "headphones",
+                     isInserted: .constant(hidden || keepRunning || model.automation.enabled || model.showApplet)) {
+            Text(model.backgroundStatus)
+            Divider()
+            Button("Open DownAudible") {
+                NSApp.setActivationPolicy(.regular)
+                NSApp.unhide(nil)
+                NSApp.activate()
+                openWindow(id: "workspace")
+            }
+            SettingsLink { Text("DownAudible Settings…") }
+            Divider()
+            Button("Quit DownAudible") { NSApp.terminate(nil) }
+        }
         Settings {
             PreferencesView(model: model, softwareUpdater: appDelegate.softwareUpdater)
         }
@@ -346,6 +387,10 @@ struct WorkspaceView: View {
             guard model.signedIn && model.canSwitchAccounts && !model.isCheckingFiles else { return }
             Task { await model.recheckFiles() }
         }
+        .sheet(isPresented: $model.reviewArchive) { ArchiveReviewView(model: model) }
+        .sheet(item: $model.metadataBook) { book in MetadataView(model: model, book: book) }
+        .sheet(isPresented: $model.organiseLibrary) { StorageReviewView(model: model, organising: true) }
+        .sheet(isPresented: $model.manageStorage) { StorageReviewView(model: model) }
         .sheet(item: $model.audioImport) { request in
             AudioImportView(model: model, request: request)
         }

@@ -15,7 +15,7 @@ xcrun swiftc -warnings-as-errors -swift-version 6 -strict-concurrency=complete \
     DownAudible/App/DownAudibleIdentity.swift \
     DownAudible/Audible/{AudibleAnnotations,AudibleClient,AudibleInsights}.swift \
     DownAudible/Media/*.swift \
-    DownAudible/Library/{AppleBooks,ArchiveLayout,ArchiveVerification,ArchiveWatcher,ArchiveWorker,IncompleteDownloads,CatalogueDatabase,LiveLibrary,LibraryExport,PortableArchive}.swift \
+    DownAudible/Library/{AppleBooks,ArchiveLayout,ArchiveVerification,ArchiveWatcher,ArchiveRecord,ArchiveWorker,IncompleteDownloads,CatalogueDatabase,LiveLibrary,LibraryExport,PortableArchive}.swift \
     DownAudible/Library/{Audiobookshelf,DownloadPacing,ShelfUploadQueue,SpreadsheetExport}.swift \
     DownAudible/Library/{GoodreadsExport,LibraryBrowsing,LibraryCatalog,LibraryFilterSuggestions,LibraryOrganization,LibraryTitlePreferences}.swift \
     DownAudible/Library/{QueueCompletionSound,TransferFeedback}.swift \

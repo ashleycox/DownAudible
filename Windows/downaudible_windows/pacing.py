@@ -140,3 +140,24 @@ class DownloadPacer:
             except OSError as error:
                 if self.policy.applies(plus):
                     raise OSError("DownAudible couldn’t save its daily download usage. Check the application data folder.") from error
+
+
+def waiting(config, root, hour=None):
+    from datetime import datetime
+    from pathlib import Path
+    import shutil
+    if hour is None:
+        hour = datetime.now().hour
+    start, end = config["start"], config["end"]
+    if config["schedule"] and start != end and not (
+            start <= hour < end if start < end else hour >= start or hour < end):
+        return "Waiting for scheduled hours"
+    try:
+        path = Path(root)
+        while not path.exists() and path != path.parent:
+            path = path.parent
+        if shutil.disk_usage(path).free < config["reserve"] * 1_000_000_000:
+            return "Waiting for free disk space"
+    except OSError:
+        return "Waiting for the library drive"
+    return ""

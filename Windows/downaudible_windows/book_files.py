@@ -3,12 +3,14 @@
 import os
 import re
 import stat
+from copy import deepcopy
 from dataclasses import dataclass
+from functools import lru_cache
 from datetime import datetime
 from hashlib import sha256
 from pathlib import Path
 
-from .archive import recorded_file
+from .archive import ArchiveCopy, recorded_file
 from .state import read_json, write_json
 
 AUDIO_EXTENSIONS = {".aa", ".aax", ".aaxc", ".m4a", ".m4b", ".mp3"}
@@ -30,10 +32,21 @@ def known_kind(kind):
     return kind in LABELS or kind.startswith(("cover-", INCOMPLETE_PREFIX))
 
 
+@lru_cache(maxsize=16384)
+def _cached_receipt(entry, device, inode, size, modified, changed):
+    return read_json(entry)
+
+
+def clear_receipt_cache():
+    _cached_receipt.cache_clear()
+
+
 def receipt_rows(data_dir, *, folder=None):
     for entry in (folder if folder is not None else data_dir / "Receipts").glob("*.json"):
         try:
-            value = read_json(entry)
+            info = entry.stat()
+            value = deepcopy(_cached_receipt(entry, info.st_dev, info.st_ino, info.st_size,
+                                             info.st_mtime_ns, info.st_ctime_ns))
             if not isinstance(value, dict):
                 continue
             rows = value.get("portable_receipts")
@@ -442,3 +455,40 @@ def recycle_group(group, data_dir, settings, recycle):
     if isinstance(value.get("completed"), list):
         value["completed"] = [step for step in value["completed"] if step != group.kind]
     write_json(group.receipt, value)
+
+
+def receipt_index(data_dir):
+    receipts = {}
+    saved_pdfs = {}
+    linked_audio = {}
+    for value in archive_receipts(data_dir):
+        try:
+            root, account, asin = (value.get(key) for key in ("root", "account_id", "asin"))
+            if value.get("origin") == "linked" and account and asin and value.get("complete_backup") is not False:
+                sizes = value.get("sizes", {})
+                for kind in ("linked_audio", "audio", "conversion", "matched"):
+                    paths = tuple(Path(path) for path in value.get("groups", {}).get(kind, []))
+                    if paths and all(path.is_absolute() for path in paths) and isinstance(sizes, dict):
+                        linked_audio.setdefault((account, asin), []).append(ArchiveCopy(paths, sizes, original=False))
+            if not root or not account or not asin:
+                continue
+            root = Path(root).resolve()
+            groups, sizes = value.get("groups", {}), value.get("sizes", {})
+            if not isinstance(sizes, dict):
+                sizes = {}
+            for filename in groups.get("pdf", ()):
+                path = Path(filename)
+                if path.is_relative_to(root) and path.suffix.casefold() == ".pdf":
+                    saved_pdfs.setdefault((root, account, asin), []).append((path, sizes))
+            for name in ("audio", "conversion", "matched"):
+                if value.get("complete_backup") is False:
+                    continue
+                files = tuple(Path(file) for file in groups.get(name, ()))
+                if not files or not all(path.is_relative_to(root) for path in files):
+                    continue
+                group_sizes = {str(path): sizes[str(path)] for path in files if str(path) in sizes}
+                copy = ArchiveCopy(files, group_sizes, original=name == "audio")
+                receipts.setdefault((root, account, asin), []).append(copy)
+        except (ValueError, OSError, AttributeError, TypeError, RuntimeError):
+            continue
+    return receipts, saved_pdfs, linked_audio

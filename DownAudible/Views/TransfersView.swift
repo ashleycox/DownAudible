@@ -169,6 +169,10 @@ struct TransfersView: View {
                     .font(.callout)
                     .appHelp("Counts jobs that saved their output, including jobs with a warning.")
                 if isRunning && model.transferPreferences.showProgress {
+                    TimelineView(.periodic(from: .now, by: 5)) { tick in
+                        Text(model.estimate(at: tick.date)).font(.caption).foregroundStyle(.secondary)
+                            .appHelp("Estimates use elapsed time, duration and output bitrates. Automatic quality assumes 96 kbps.")
+                    }
                     let finished = transfers.count(where: \.isFinished)
                     ProgressView(value: Double(finished), total: Double(transfers.count))
                         .labelsHidden()

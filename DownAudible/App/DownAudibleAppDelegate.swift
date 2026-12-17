@@ -3,6 +3,14 @@ import Sparkle
 
 @MainActor
 final class DownAudibleAppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterDelegate {
+    var didStartInBackground = false
+
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        sender.setActivationPolicy(.regular)
+        sender.unhide(nil)
+        return true
+    }
+
     weak var model: WorkspaceModel?
     private(set) lazy var softwareUpdater = SoftwareUpdater(delegate: self)
     private var awaitingTransfers = false
@@ -52,6 +60,7 @@ final class DownAudibleAppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterD
     func updaterShouldRelaunchApplication(_ updater: SPUUpdater) -> Bool { !rejectPostponedUpdate }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if model?.maintenanceBusy == true { return .terminateCancel }
         if awaitingTransfers { return .terminateLater }
         guard let model, model.isTransferring || model.hasPendingQueueWrite || model.hasLibraryChanges else { return .terminateNow }
 

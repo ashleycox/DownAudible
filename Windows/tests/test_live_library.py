@@ -1,7 +1,8 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from types import SimpleNamespace
+from unittest.mock import Mock, patch
 
 from downaudible_windows.library_catalog import Catalogue
 from downaudible_windows.live_library import LibraryStore, NAME, commit, identity, read
@@ -36,6 +37,26 @@ class LibraryTests(unittest.TestCase):
         self.addCleanup(self.store.close)
         self.settings = load_settings(self.home / "Settings.json")
         self.store.relocate(self.settings, self.root, True, False)
+
+    def test_reorganisation_updates_the_portable_catalogue_and_undo(self):
+        from downaudible_windows import maintenance as work
+        self.settings["folder_template"] = "Sorted"
+        frame = SimpleNamespace(store=self.store, settings=self.settings, data_dir=self.home,
+                                queue=Mock(), audiobookshelf=Mock(), runner=Mock(),
+                                save_library=lambda: self.store.save(self.settings, self.catalogue))
+        change, = work.plan(frame)
+        target = self.root / change["destination"]
+        self.assertEqual(target.parent, self.root / "Sorted")
+        with patch.object(work, "recycle_source", side_effect=lambda file, before: file.unlink() or True):
+            work.apply_plan(frame, [change])
+            self.assertFalse(self.book.exists())
+            self.assertEqual(target.read_bytes(), b"audio")
+            self.assertEqual(read(self.root)["profiles"][0]["groups"][0]["paths"], [change["destination"]])
+            self.assertEqual(work.plan(frame), [])
+            work.apply_plan(frame, read_json(self.home / "Reorganisation.json")["changes"])
+        self.assertEqual(self.book.read_bytes(), b"audio")
+        self.assertFalse(target.exists())
+        self.assertEqual(read(self.root)["profiles"][0]["groups"][0]["paths"], ["Author/Journey.m4b"])
 
     def test_round_trip_and_lock(self):
         doc = read(self.root)

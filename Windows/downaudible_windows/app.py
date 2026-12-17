@@ -16,13 +16,13 @@ from uuid import uuid4
 import wx
 import wx.adv
 
-from .archive import ArchiveCopy, match_books, recorded_file
+from .archive import match_books, recorded_file
 from .audio_import_views import review
 from .audible import AudibleError
 from .audiobookshelf import ShelfError, UploadQueue, UploadTarget, stored_token
 from .audiobookshelf_views import ShelfUploadsDialog
 from .book_file_views import BookFiles
-from .book_files import archive_receipts, path_key, source_associations
+from .book_files import path_key, source_associations
 from .dialog_layout import constrain_window
 from .helpbook import build_help
 from .jobs import SECRET_SETTINGS, JobRunner, stable_id
@@ -41,7 +41,6 @@ from .state import (
     FEEDBACK_EVENTS,
     app_data,
     load_settings,
-    read_json,
     write_json,
 )
 from .transfer_views import DownloadDialog, TransfersPanel
@@ -84,6 +83,8 @@ class MainFrame(wx.Frame):
         self.store = store
         self.next_library = None
         self._moving = False
+        self._maintenance = False
+        self._full_exit = False
         if store and store.read_only:
             self.SetTitle("DownAudible — Read Only")
         icon = resource_dir / "DownAudible.ico"
@@ -189,8 +190,12 @@ class MainFrame(wx.Frame):
         self.update_timer = wx.Timer(self)
         self.Bind(wx.EVT_TIMER, lambda event: self.check_updates(quiet=True) if self.settings["check_updates"] else None,
                   self.update_timer)
+        from .background import Background
+        self.background = Background(self)
+        self._review_due = False
+        self.Bind(wx.EVT_ACTIVATE, self.activation_changed)
         if not demo:
-            self.watcher.Start(15000)
+            self.watcher.Start(5000)
             self.update_timer.Start(6 * 60 * 60 * 1000)
             wx.CallAfter(self.monitor_files)
             wx.CallAfter(self.start_update_checks)
@@ -227,6 +232,35 @@ class MainFrame(wx.Frame):
         if hasattr(self, "status"):
             self.SetStatusText(value)
         self._latest_status = value
+
+    def clear_cache(self):
+        from .maintenance_views import confirm
+        if self._maintenance or getattr(self, "_review_open", False):
+            self.set_status("Wait for file checks to finish.")
+            return
+        if confirm(self, "Clear saved file identities, checksums and dismissed file reviews? Books and accounts are kept.", "Clear Cache"):
+            for name in ("Cache", "File Identities"):
+                folder = self.data_dir / name
+                if folder.exists() and not folder.is_symlink() and folder.resolve() == folder:
+                    for file in folder.glob("*.sqlite" if name == "Cache" else "*.json"):
+                        file.unlink()
+            from .book_files import clear_receipt_cache
+            clear_receipt_cache()
+            self.settings.pop("reviewed_files", None)
+            self.save_settings()
+            self.background.monitor.close()
+            self._load_receipts()
+            self.set_status("Cache cleared. The library will be checked again.")
+
+    def review_storage(self):
+        from .maintenance_views import storage
+        self.guard(storage, self)
+
+    def open_archive_files(self, asin):
+        entry = self.library.catalogue.get(self.library.active_account_id) or {}
+        book = next((book for book in self.library.books + entry.get("retired", []) if book["asin"] == asin), None)
+        if book:
+            self.book_files.show(book)
 
     def choose_library(self, requested=None):
         if (not self.store or self.queue.pending or self.library._refresh_request or self._moving
@@ -336,7 +370,13 @@ class MainFrame(wx.Frame):
             self._menu_populators[menu] = populate
 
         file = wx.Menu()
+        from . import maintenance_views
         item(file, "Choose Library…", self.choose_library)
+        item(file, "Archive Completeness…\tCtrl+Shift+K", lambda: self.guard(maintenance_views.review, self))
+        item(file, "Edit Metadata…", self.edit_metadata)
+        item(file, "Storage and Cleanup…", self.review_storage)
+        item(file, "Reorganise Library…", lambda: self.guard(maintenance_views.reorganise, self))
+        item(file, "Undo Reorganisation…", lambda: self.guard(maintenance_views.reorganise, self, True))
         item(file, "Import Audiobooks from Folder…\tCtrl+Shift+F", self.import_folder)
         item(file, "Re-scan Files for Changes\tCtrl+Shift+R", lambda: review(self))
         item(file, "Show Matched Folder in File Explorer", lambda: self.open_file(self.matched_folder()) if self.matched_folder() else None)
@@ -792,7 +832,7 @@ class MainFrame(wx.Frame):
             self.set_status("No downloadable books are selected.")
 
     def queue_settings(self):
-        excluded = {"reviewed_files", "profile_ids", "library_revision", "matches", "match_folders", "automatic_matches", "audible_accounts", "audible_account", "library_sort",
+        excluded = {"edits", "collections", "reviewed_files", "profile_ids", "library_revision", "matches", "match_folders", "automatic_matches", "audible_accounts", "audible_account", "library_sort",
                     "library_tags", "saved_library_views", "download_presets", HIDDEN_BOOKS, IGNORED_BOOKS, SKIP_CONFIRMATIONS}
         return {key: value for key, value in self.settings.items() if key not in excluded}
 
@@ -864,6 +904,13 @@ class MainFrame(wx.Frame):
         if count:
             self.show_transfers()
         return bool(count)
+
+    def edit_metadata(self):
+        from .maintenance_views import edit_metadata
+        selection = self.library.selected_books()
+        if len(selection) != 1 or self.library.all_accounts:
+            raise ValueError("Select one book in the active account.")
+        edit_metadata(self, selection[0])
 
     def edit_selected(self):
         if self.converter.IsShown():
@@ -965,55 +1012,36 @@ class MainFrame(wx.Frame):
                 if job["kind"] == "Download" and job["status"] in statuses and job.get("options", {}).get("downloadAudio")}
 
     def _load_receipts(self):
-        receipts = {}
-        saved_pdfs = {}
-        linked_audio = {}
-        for value in archive_receipts(self.data_dir):
-            try:
-                root, account, asin = (value.get(key) for key in ("root", "account_id", "asin"))
-                if value.get("origin") == "linked" and account and asin and value.get("complete_backup") is not False:
-                    sizes = value.get("sizes", {})
-                    for kind in ("linked_audio", "audio", "conversion", "matched"):
-                        paths = tuple(Path(path) for path in value.get("groups", {}).get(kind, []))
-                        if paths and all(path.is_absolute() for path in paths) and isinstance(sizes, dict):
-                            linked_audio.setdefault((account, asin), []).append(ArchiveCopy(paths, sizes, original=False))
-                if not root or not account or not asin:
-                    continue
-                root = Path(root).resolve()
-                groups, sizes = value.get("groups", {}), value.get("sizes", {})
-                if not isinstance(sizes, dict):
-                    sizes = {}
-                for filename in groups.get("pdf", ()):
-                    path = Path(filename)
-                    if path.is_relative_to(root) and path.suffix.casefold() == ".pdf":
-                        saved_pdfs.setdefault((root, account, asin), []).append((path, sizes))
-                for name in ("audio", "conversion", "matched"):
-                    if value.get("complete_backup") is False:
-                        continue
-                    files = tuple(Path(file) for file in groups.get(name, ()))
-                    if not files or not all(path.is_relative_to(root) for path in files):
-                        continue
-                    group_sizes = {str(path): sizes[str(path)] for path in files if str(path) in sizes}
-                    copy = ArchiveCopy(files, group_sizes, original=name == "audio")
-                    receipts.setdefault((root, account, asin), []).append(copy)
-            except (ValueError, OSError, AttributeError, TypeError, RuntimeError):
-                continue
-        self._receipts = receipts
-        self._pdf_receipts = saved_pdfs
-        self._linked_book_files = linked_audio
+        from .book_files import receipt_index
+        self._receipts, self._pdf_receipts, self._linked_book_files = receipt_index(self.data_dir)
+
+    def activation_changed(self, event):
+        event.Skip()
+        if event.GetActive() and self._review_due and not self._closed:
+            self._review_due = False
+            wx.CallAfter(review, self, automatic=True)
 
     def monitor_files(self, event=None):
-        if self._moving or self._closed or (self.store and self.store.read_only):
+        if self._moving or self._closed or self._maintenance or (self.store and self.store.read_only):
+            return
+        if self.store and not self.demo:
+            self.background.tick()
+        roots = tuple(filter(None, (self.settings["archive_root"], self.matched_folder())))
+        if not self.background.monitor.changed(roots):
             return
         if self.store:
             try:
                 self.store.verify()
-                self.save_library()
+                self._load_receipts()
+                self.library.render()
             except (OSError, ValueError):
                 self.set_status("Library unavailable. Reconnect the drive or use File > Choose Library.")
                 return
         self.scan_archive()
-        review(self, automatic=True)
+        if wx.GetActiveWindow() == self:
+            review(self, automatic=True)
+        else:
+            self._review_due = True
 
     def import_folder(self):
         folder = self.archive_tools.choose_folder("Import Audiobooks from Folder")
@@ -1179,10 +1207,15 @@ class MainFrame(wx.Frame):
             return
         self._load_receipts()
         self.library.render()
+        if getattr(self, "store", None):
+            self.guard(self.save_library)
         state = self.queue.snapshot()
         batch = next((item for item in (state["current"], *state["history"]) if item and item["id"] == batch_id), None)
         if batch is None or not any(job["status"] in {"Completed", "Warning", "Failed"} for job in batch["jobs"]):
             return
+        if batch.get("settings", {}).get("automated"):
+            done = sum(job["status"] == "Completed" for job in batch["jobs"])
+            self.set_status(f"Automatic backup finished. {done} completed, {len(batch['jobs']) - done} need attention.")
         sounds = []
         for event, label in FEEDBACK_EVENTS.items():
             identifiers = events.get(event, ())
@@ -1481,6 +1514,15 @@ class MainFrame(wx.Frame):
     def on_close(self, event):
         active = self.queue.active
         can_veto = event.CanVeto()
+        if can_veto and getattr(self, "_maintenance", False):
+            event.Veto()
+            return
+        if (can_veto and getattr(self, "background", None) and self.background.tray and not self._full_exit
+                and self.settings["background"]["tray"] and not self.next_library and not self._restart_for_update
+                and not self._exit_pending):
+            event.Veto()
+            self.Hide()
+            return
         if self._exit_pending and can_veto:
             event.Veto()
             return
@@ -1521,6 +1563,8 @@ class MainFrame(wx.Frame):
             except (OSError, ValueError) as exc:
                 self.error(str(exc), "Could Not Save Library")
         self._closed = True
+        if getattr(self, "background", None):
+            self.background.close()
         self.library.close_catalogue()
         self.watcher.Stop()
         self.update_timer.Stop()
@@ -1604,7 +1648,8 @@ def main():
                 frame = MainFrame(store.data if store else data, default_resources(), demo=demo, store=store,
                                   test_mode=args.capture_help is not None or args.smoke_test is not None)
                 app.SetTopWindow(frame)
-                frame.Show()
+                if demo or not frame.settings["setup_complete"] or not frame.settings["background"]["hidden"] or not frame.background.tray:
+                    frame.Show()
                 if args.capture_help or args.smoke_test:
                     from .capture import run_capture, run_smoke
                     if args.capture_help:

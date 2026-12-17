@@ -26,7 +26,7 @@ from .state import (
     native_folder_template,
 )
 
-PAGES = ("General", "Accounts", "Library", "Downloads", "Conversion", "Files", "Jobs", "Notifications", "Audiobookshelf")
+PAGES = ("General", "Accounts", "Library", "Downloads", "Conversion", "Files", "Jobs", "Notifications", "Audiobookshelf", "Automation", "Storage")
 
 DOWNLOAD_CHOICES = (
     ("downloadAudio", "Download audio"), ("convert", "Convert audio"),
@@ -87,9 +87,17 @@ def place_dialog(dialog, parent, preferred, minimum):
 def save_settings_changes(frame):
     settings = frame.settings
     before = deepcopy(settings)
+    login_changed = False
     try:
         yield
+        background = settings.get("background")
+        if background and background.get("login") != before.get("background", {}).get("login"):
+            from .background import login
+            login(frame)
+            login_changed = True
         frame.save_settings()
+        if getattr(frame, "background", None):
+            frame.background.apply()
     except Exception:
         for key in settings.keys() - before.keys():
             del settings[key]
@@ -100,6 +108,8 @@ def save_settings_changes(frame):
                 current.update(value)
             else:
                 settings[key] = value
+        if login_changed:
+            login(frame)
         raise
 
 
@@ -290,6 +300,15 @@ class SettingsPage(Form):
         self.bindings.append((self.settings, "update_choice_made", lambda: self.update_choice_made))
         checking.Bind(wx.EVT_CHECKBOX, update_checking)
         self.button("Check for Updates…", self.frame.check_updates).SetToolTip("Check for a new version now.")
+        config = self.settings["background"]
+        self.heading("Background and accessibility")
+        self.check(config, "login", "Start DownAudible at login")
+        self.check(config, "hidden", "Start in the system tray without opening a window")
+        self.check(config, "tray", "Keep running in the system tray on close or Exit")
+        self.check(config, "speak", "Speak transfer progress")
+        self.number(config, "spoken", "Seconds between announcements", 15, 300)
+        self.button("Clear Cache…", self.frame.clear_cache).SetToolTip(
+            "Clear file identities, dismissed scans and checksums. Keeps books, accounts and transfers.")
         self.heading("Interface")
         self.check(self.settings, "show_help_tags", "Show Tooltips").SetToolTip(
             "Show descriptions when you point to DownAudible controls."
@@ -419,6 +438,8 @@ class SettingsPage(Form):
         self.remove = self.button("Remove Conversion", self.remove_output)
         self.remove.SetToolTip("Remove this conversion from future jobs. Saved audio stays in place.")
         profile = self.output_editor = self.outputs[0].copy()
+        name = self.text(profile, "name", "Conversion name (optional)")
+        self.setters["name"] = lambda value: name.ChangeValue(value or "")
         self.heading("Output format and chapters")
         output_format = self.choice(profile, "format", "Output format", [(value, value.upper()) for value in ("m4b", "m4a", "mp3")])
         output_format.SetToolTip("Use M4B for audiobook players, M4A for general audio players, or MP3 for broad compatibility.")
@@ -481,6 +502,7 @@ class SettingsPage(Form):
             self.FitInside()
 
         self.sync_output = sync_controls
+        name.Bind(wx.EVT_TEXT, sync_controls)
         for control in (output_format, chapters, mp3_mode, quality, bitrate, channels, sample_rate):
             control.Bind(wx.EVT_CHOICE, sync_controls)
         sync_controls()
@@ -517,6 +539,35 @@ class SettingsPage(Form):
         if len(self.outputs) > 1:
             self.outputs.pop(self.active_output)
             self.select_output(max(0, self.active_output - 1), save=False)
+
+    def automation(self):
+        config = self.settings["background"]
+        self.heading("Automatic backups")
+        self.check(config, "purchases", "Download newly purchased books")
+        self.check(config, "plus", "Include new Audible Plus titles")
+        self.check(config, "convert", "Create missing conversions from saved audio")
+        self.note("Checks the active account while DownAudible runs. Enable automatic library refresh for new titles. "
+                  "Uses your download limits and the sounds and alerts in Notifications.")
+        self.heading("Schedule")
+        self.check(config, "schedule", "Restrict automatic jobs to these hours")
+        self.number(config, "start", "Start hour (0–23)", 0, 23)
+        self.number(config, "end", "End hour (0–23)", 0, 23)
+        self.note("Uses local time. Equal hours allow all day. Jobs already running can finish.")
+        self.number(config, "reserve", "Pause below free space (GB)", 0, 10000)
+
+    def storage(self):
+        config = self.settings["background"]
+        self.heading("Cleanup review")
+        self.check(config, "duplicates", "Find identical audio files by checksum")
+        self.check(config, "partials", "Include abandoned partial downloads")
+        self.number(config, "age", "Minimum age of partial files (days)", 1, 3650)
+        self.note("Review storage usage and select files to recycle. "
+                  "Linked audio and unmatched books are protected.")
+        def review_storage():
+            from .maintenance_views import storage
+            choices = self.values_for(config)
+            self.frame.guard(storage, self.frame, choices)
+        self.button("Review Storage and Clean Up…", review_storage)
 
     def files(self):
         self.heading("Destination")

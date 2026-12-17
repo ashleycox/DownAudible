@@ -187,7 +187,7 @@ class BatchQueue:
                         for key in ("files", "sources", "matches", "matched_sources"):
                             if isinstance(fields.get(key), list):
                                 fields[key] = [paths.get(name, name) for name in fields[key]]
-                    if stage and stage.destination == old and stage.path.exists():
+                    if old != new and stage and stage.destination == old and stage.path.exists():
                         target = runner.stage_for(job, settings).path
                         if is_reparse(stage.root) or is_reparse(stage.path) or target.exists():
                             raise ValueError("Check the existing partial download before moving files.")
@@ -251,7 +251,7 @@ class BatchQueue:
     def download_addition_state(self, account):
         with self.lock:
             batch = self.state["current"]
-            if not self.pending or self.closing or self.cancelled_batch or not batch or not account:
+            if not self.pending or self.closing or self.cancelled_batch or not batch or not account or batch["settings"].get("completing"):
                 return None
             first = batch["jobs"][0]
             if first["kind"] != "Download" or first.get("account_id") != account or first["options"].get("repair"):
@@ -347,6 +347,15 @@ class BatchQueue:
         jobs = batch["jobs"]
         settings = batch["settings"]
         now = self.clock()
+        if settings.get("automated"):
+            from .pacing import waiting
+            reason = waiting(settings["background"], settings["archive_root"])
+            if reason and any(job["status"] == "Waiting" for job in jobs):
+                for job in jobs:
+                    if job["status"] == "Waiting":
+                        job["detail"] = reason
+                self._schedule_pacing(now + 60)
+                return
         wake_at = None
         downloads = sum(job["status"] == "Running" and job.get("phase", "download") == "download" for job in jobs)
         conversions = len(self.running) - downloads

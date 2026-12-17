@@ -69,7 +69,7 @@ def _path_key(path: Path) -> str:
     return unicodedata.normalize('NFC', str(Path(path).absolute())).casefold()
 
 
-def available_path(directory, stem, extension, *, max_bytes=230, occupied=(), suffix='') -> Path:
+def available_path(directory, stem, extension, *, max_bytes=230, occupied=(), suffix='', preview=False) -> Path:
     directory = Path(directory).absolute()
     extension = str(extension).lower().lstrip('.')
     if not re.fullmatch(r'[a-z0-9]+', extension):
@@ -82,7 +82,7 @@ def available_path(directory, stem, extension, *, max_bytes=230, occupied=(), su
         if limit < 7:
             raise ArchiveError('The output path is too long. Choose a shorter destination.')
     taken = {_path_key(path) for path in occupied}
-    if directory.is_dir():
+    if not preview and directory.is_dir():
         taken.update(_path_key(entry) for entry in directory.iterdir())
     for number in range(1, 10_001):
         duplicate = '' if number == 1 else f' ({number})'
@@ -90,7 +90,7 @@ def available_path(directory, stem, extension, *, max_bytes=230, occupied=(), su
             break
         name = f'{safe_filename(stem, limit - len(duplicate))}{suffix}{duplicate}.{extension}'
         candidate = directory / name
-        if _path_key(candidate) not in taken and not os.path.lexists(candidate):
+        if _path_key(candidate) not in taken and (preview or not os.path.lexists(candidate)):
             return candidate
     raise ArchiveError('DownAudible could not find an unused filename in the destination folder.')
 
@@ -233,7 +233,7 @@ class ArchiveLayout:
                 and not _reserved(original_name))
 
     def destination(self, book, format, chapter_number=None, chapter_title=None, part_number=None,
-                    original_name=None, occupied=(), edited=False, *, folder_format=None, name_suffix='') -> Path:
+                    original_name=None, occupied=(), edited=False, *, folder_format=None, name_suffix='', preview=False) -> Path:
         values = self._substitutions(book, format, chapter_number, chapter_title, part_number)
         directory = self._directory(values if folder_format is None else dict(values, format=folder_format))
         keep_original = format == 'aax' and self._keep_original(original_name)
@@ -253,7 +253,7 @@ class ArchiveLayout:
                 stem += f' - Part {part_number}'
             stem = self._apply(stem).strip() or self._apply(fallback)
         return available_path(directory, stem, format, max_bytes=self.max_filename_bytes,
-                              occupied=occupied, suffix=' - Edited' if edited else name_suffix)
+                              occupied=occupied, preview=preview, suffix=' - Edited' if edited else name_suffix)
 
 
 def _name_key(value) -> str:

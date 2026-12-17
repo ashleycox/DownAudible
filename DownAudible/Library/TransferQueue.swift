@@ -81,6 +81,12 @@ struct TransferBatch: Codable, Sendable {
     let appleBooks: AppleBooksDestination
     let preferences: TransferPreferences
     let jobLimit: Int
+    struct Requirement: Codable, Sendable {
+        var options: DownloadOptions
+        var conversion: ConversionPreferences
+    }
+    var requirements: [String: Requirement]?
+    var automated: Bool?
     var repairsArchive: Bool? = nil
     var forcesRemoteAudio: Bool? = nil
     var startedAt: Date? = nil

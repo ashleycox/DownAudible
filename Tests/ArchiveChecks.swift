@@ -702,6 +702,19 @@ struct ArchiveChecks {
     }
 
     private static func checkLiveLibrary(in workspace: URL) async throws {
+        let fixture = URL(filePath: "Windows/tests/portable-catalogue.json")
+        let shared = try JSONDecoder().decode(LiveLibrary.self, from: Data(contentsOf: fixture))
+        let fixtureRoot = workspace.appending(path: "Shared")
+        try shared.write(fixtureRoot, replacing: nil)
+        check(try LiveLibrary.read(fixtureRoot) == shared)
+        var fixtureUpdate = shared
+        fixtureUpdate.revision = UUID()
+        fixtureUpdate.profiles[0].tags = [:]
+        try fixtureUpdate.write(fixtureRoot, replacing: shared.revision, baseline: shared)
+        check(try LiveLibrary.read(fixtureRoot) == fixtureUpdate)
+        let fileURL = LiveLibrary.location(fixtureRoot)
+        let contents = try FileManager.default.contentsOfDirectory(atPath: fileURL.deletingLastPathComponent().path)
+        check(contents == [fileURL.lastPathComponent])
         let root = workspace.appending(path: "Live", directoryHint: .isDirectory)
         let other = workspace.appending(path: "Moved", directoryHint: .isDirectory)
         let lease = try LiveLibrary.Lease(root, creating: true)

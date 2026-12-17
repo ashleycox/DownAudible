@@ -229,6 +229,12 @@ nonisolated struct ShelfClient: Sendable {
         return data
     }
 
+    @concurrent func contains(_ book: ShelfBook, in library: String) async throws -> Bool {
+        let session = makeSession()
+        defer { session.finishTasksAndInvalidate() }
+        return try await exists(book, in: library, session: session)
+    }
+
     private func exists(_ book: ShelfBook, in library: String, session: URLSession) async throws -> Bool {
         struct Metadata: Decodable {
             let asin: String?

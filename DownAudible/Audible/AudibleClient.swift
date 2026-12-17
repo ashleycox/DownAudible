@@ -165,12 +165,12 @@ nonisolated struct AudibleBook: Codable, Identifiable, Hashable, Sendable {
     }
 
     let asin: String
-    let title: String
-    let subtitle: String?
-    let authors: [String]
-    let narrators: [String]
-    let series: String?
-    let seriesSequence: String?
+    var title: String
+    var subtitle: String?
+    var authors: [String]
+    var narrators: [String]
+    var series: String?
+    var seriesSequence: String?
     let publisher: String?
     let description: String?
     let language: String?
@@ -716,6 +716,11 @@ nonisolated struct AudibleClient: Sendable {
         return .voucher(hash.finalize().map { String($0, radix: 16).leftPaddedHex }.joined())
     }
 
+    @concurrent func archiveService<Input: Encodable & Sendable, Output: Decodable & Sendable>(_ input: Input) async throws -> Output {
+        let query = String(decoding: try JSONEncoder().encode(input), as: UTF8.self)
+        return try await run(Request(command: .archiveService, query: query))
+    }
+
     @concurrent private func run<Result: Decodable & Sendable>(
         _ request: Request,
         respond: (@Sendable (AudibleSignInChallenge) async throws -> String)? = nil,
@@ -748,7 +753,7 @@ private nonisolated struct Request: Encodable, Sendable {
         case inspectOpenAudible, importOpenAudible
         case wishlist, catalog, wishlistAdd, wishlistRemove, exportAuthFile
         case checkTitle, listeningStats, deviceRegistration, deregisterDevice, annotations
-        case chapterRepair
+        case chapterRepair, archiveService
     }
 
     let command: Command

@@ -58,6 +58,10 @@ private struct ConversionEditor: View {
 
     var body: some View {
         Section {
+            TextField("Conversion name (optional)", text: Binding(
+                get: { preferences.name ?? "" }, set: { preferences.name = $0.isEmpty ? nil : $0 }
+            ))
+            .appHelp("Leave this blank to name the conversion using its format and chapter settings.")
             Picker("Output format", selection: $preferences.format) {
                 ForEach(ConversionFormat.allCases) { format in
                     Text(format.displayName).tag(format)

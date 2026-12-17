@@ -234,6 +234,14 @@ class JobRunner:
 
     def run(self, job, settings, stop, update):
         if job["kind"] == "Download":
+            if job.get("required_outputs"):
+                profile = settings["conversion"]
+                outputs = [dict(o, move_aax_to_trash=False) for o in conversion_outputs(profile)
+                           if output_id(o) in job["required_outputs"]]
+                if not outputs:
+                    raise ValueError("The requested conversion is no longer available.")
+                settings = dict(settings, conversion=dict(outputs[0], additional=outputs[1:],
+                                upload_id=profile.get("upload_id", output_id(profile))))
             return self.download(job, settings, stop, update)
         return self.convert_local(job, settings, stop, update)
 
@@ -444,7 +452,7 @@ class JobRunner:
                         chosen.groups.update({k: v for k, v in groups.items() if k not in ("audio", "conversion")})
                         chosen.sizes.update(receipt.sizes)
                     self.completed_download(book, chosen)
-                elif settings.get("audiobookshelf", {}).get("auto_upload"):
+                elif settings.get("audiobookshelf", {}).get("auto_upload") and not settings.get("completing"):
                     warnings.append("Choose a replacement conversion in Audiobookshelf settings.")
             return files, warnings
         except Exception:
@@ -499,6 +507,12 @@ class JobRunner:
             except AudibleError:
                 pass
             assets["chapters"] = chapters
+        if preferences.get("embed_artwork") and book.get("_artwork") and "artwork" not in assets:
+            import base64
+            artwork = folder / f"Local Cover-{uuid4().hex}.jpg"
+            with artwork.open("xb") as stream:
+                stream.write(base64.b64decode(book["_artwork"], validate=True))
+            assets["artwork"] = artwork
         if preferences.get("embed_artwork") and book.get("coverURL") and "artwork" not in assets:
             try:
                 result = call("extras", asin=book["asin"], directory=str(folder), options=dict(api, coverSizes=[]),

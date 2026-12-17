@@ -35,6 +35,10 @@ FEEDBACK_EVENTS = {
     "queueFinished": "Queue Finished",
 }
 DEFAULTS = {
+    "background": {"login": False, "hidden": False, "tray": False, "speak": False, "spoken": 30,
+                   "purchases": False, "plus": False, "convert": False, "schedule": False,
+                   "start": 0, "end": 0, "reserve": 2, "duplicates": False, "age": 30, "partials": True},
+    "edits": {}, "collections": {},
     "setup_complete": False, "show_help_tags": True, "show_sidebar": True, "show_status": True,
     "check_updates": False, "update_choice_made": False, "install_updates": False,
     "audible_accounts": [], "audible_account": None,
@@ -74,7 +78,8 @@ def output_labels(profile):
             name += f" · {item['bitrate']} kbps"
         if item.get("channels"):
             name += " · Mono" if item["channels"] == 1 else " · Stereo"
-        labels.append(name)
+        custom = item.get("name", "").strip()
+        labels.append(f"{custom} — {name}" if custom else name)
     return [f"{name} ({i + 1})" if labels.count(name) > 1 else name for i, name in enumerate(labels)]
 
 

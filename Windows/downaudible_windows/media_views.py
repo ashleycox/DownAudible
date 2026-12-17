@@ -11,7 +11,7 @@ import wx
 
 from .archive import ArchiveError, ArchiveLayout, verify_archive
 from .cue import supports_cue, write_cue_sheet
-from .library import natural_key
+from .library_browsing import natural_key
 from .library_catalog import profile_id
 from .media import (
     AUDIO_FORMATS,

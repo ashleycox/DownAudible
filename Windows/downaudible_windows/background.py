@@ -1,0 +1,196 @@
+"""Login, tray and background work for the native Windows app."""
+import ctypes
+from pathlib import Path
+import os
+import subprocess
+from threading import Thread
+from time import monotonic
+
+import wx
+import wx.adv
+
+from . import maintenance
+from .pacing import waiting
+
+
+def login(frame):
+    if os.name != "nt" or frame.demo:
+        return
+    import winreg
+    command = frame.resource_dir.parent / "DownAudible.exe"
+    with winreg.CreateKey(winreg.HKEY_CURRENT_USER, r"Software\Microsoft\Windows\CurrentVersion\Run") as key:
+        if frame.settings["background"]["login"]:
+            if not command.is_file():
+                raise ValueError("Start the packaged app to enable login.")
+            winreg.SetValueEx(key, "DownAudible", 0, winreg.REG_SZ, f'"{command}"')
+        else:
+            try:
+                winreg.DeleteValue(key, "DownAudible")
+            except FileNotFoundError:
+                pass
+
+
+class Tray(wx.adv.TaskBarIcon):
+    def __init__(self, frame):
+        super().__init__()
+        self.frame = frame
+        self.SetIcon(frame.GetIcon(), "DownAudible")
+        self.Bind(wx.adv.EVT_TASKBAR_LEFT_DCLICK, lambda event: self.open())
+
+    def open(self):
+        self.frame.Show()
+        self.frame.Iconize(False)
+        self.frame.Raise()
+        self.frame.SetFocus()
+
+    def quit(self):
+        self.frame._full_exit = True
+        if not self.frame.Close():
+            self.frame._full_exit = False
+
+    def CreatePopupMenu(self):
+        menu = wx.Menu()
+        status = self.frame._latest_status or "Ready"
+        batch = self.frame.queue.snapshot().get("current")
+        if batch and self.frame.queue.pending:
+            jobs = batch["jobs"]
+            finished = sum(job["status"] not in ("Running", "Waiting") for job in jobs)
+            status = next((job["detail"] for job in jobs if job.get("detail", "").startswith("Waiting for ")),
+                          f"Downloads and conversions. {finished} of {len(jobs)} finished.")
+        menu.Append(wx.ID_ANY, status.replace("&", "&&")[:120]).Enable(False)
+        menu.AppendSeparator()
+        for title, action in (("Open DownAudible", self.open), ("DownAudible Settings…", self.frame.show_settings),
+                              ("Quit DownAudible", self.quit)):
+            item = menu.Append(wx.ID_ANY, title)
+            menu.Bind(wx.EVT_MENU, lambda event, fn=action: wx.CallAfter(fn), item)
+        return menu
+
+
+class ChangeMonitor:
+    """Use recursive directory notifications and an occasional fallback scan."""
+    def __init__(self):
+        self.handles = []
+        self.folders = ()
+        self.next = 0
+        if os.name == "nt":
+            from ctypes import wintypes as win
+            self.api = ctypes.WinDLL("kernel32", use_last_error=True)
+            self.api.FindFirstChangeNotificationW.argtypes = (win.LPCWSTR, win.BOOL, win.DWORD)
+            self.api.FindFirstChangeNotificationW.restype = win.HANDLE
+            self.api.WaitForSingleObject.argtypes = (win.HANDLE, win.DWORD)
+            self.api.FindNextChangeNotification.argtypes = (win.HANDLE,)
+            self.api.FindCloseChangeNotification.argtypes = (win.HANDLE,)
+
+    def close(self):
+        for handle in self.handles:
+            self.api.FindCloseChangeNotification(handle)
+        self.handles.clear()
+        self.folders = ()
+
+    def changed(self, folders):
+        now = monotonic()
+        if folders != self.folders or now >= self.next:
+            self.close()
+            self.folders = folders
+            if os.name == "nt":
+                for folder in folders:
+                    handle = self.api.FindFirstChangeNotificationW(str(folder), True, 0x1B)
+                    if handle and handle != ctypes.c_void_p(-1).value:
+                        self.handles.append(handle)
+            self.next = now + (900 if len(self.handles) == len(folders) else 30)
+            return True
+        for handle in self.handles:
+            if self.api.WaitForSingleObject(handle, 0) != 258:
+                if not self.api.FindNextChangeNotification(handle):
+                    self.close()
+                return True
+        return False
+
+
+class Background:
+    def __init__(self, frame):
+        self.frame = frame
+        self.tray = None
+        self.monitor = ChangeMonitor()
+        self.due = 0
+        self.checking = False
+        self.apply()
+
+    def apply(self):
+        frame = self.frame
+        config = frame.settings["background"]
+        if frame.demo:
+            return
+        if config["hidden"] or config["tray"] or config["login"]:
+            if not self.tray:
+                self.tray = Tray(frame)
+                if not self.tray.IsIconInstalled():
+                    self.tray.Destroy()
+                    self.tray = None
+                    frame.set_status("The system tray is unavailable. DownAudible will stay visible.")
+        elif self.tray:
+            self.tray.open()
+            self.tray.Destroy()
+            self.tray = None
+        self.due = 0
+
+    def tick(self):
+        frame = self.frame
+        config = frame.settings["background"]
+        account = frame.library.active_account_id
+        if (not frame.store or frame.store.read_only or not account or frame.library.all_accounts or self.checking or frame.queue.pending
+                or frame.library._refresh_request or frame._maintenance or not frame.library.is_signed_in(account)
+                or monotonic() < self.due or not (config["purchases"] or config["convert"])):
+            return
+        reason = waiting(config, frame.settings["archive_root"])
+        if reason:
+            frame.set_status(reason)
+            return
+        self.due = monotonic() + 1800
+        try:
+            frame.store.verify()
+            request = maintenance.audit_request(frame)
+        except (ValueError, OSError) as error:
+            frame.set_status(str(error))
+            return
+        self.checking = True
+        revision = frame.store.document["revision"]
+
+        def completed(result):
+            self.checking = False
+            if (frame._closed or frame._moving or frame._maintenance or frame.queue.pending or
+                    account != frame.library.active_account_id or frame.library.all_accounts or
+                    not (config["purchases"] or config["convert"]) or revision != frame.store.document["revision"]):
+                self.due = monotonic() + 30
+                return
+            if "problem" in result:
+                frame.set_status(result["problem"])
+                return
+            try:
+                count = maintenance.complete(frame, result["rows"], automatic=True)
+                frame.set_status(f"Automatic backup queued {count} books." if count else "Automatic backup checked. No jobs needed.")
+            except (ValueError, OSError) as error:
+                frame.set_status(str(error))
+
+        def check():
+            wx.CallAfter(completed, maintenance.service.run(request))
+        Thread(target=check, daemon=True, name="Check automatic backups").start()
+
+    def close(self):
+        self.monitor.close()
+        if self.tray:
+            self.tray.Destroy()
+
+
+def speak(message):
+    if os.name == "nt":
+        def announce():
+            try:
+                executable = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"
+                subprocess.run([str(executable), "-NoProfile", "-NonInteractive", "-Command",
+                                "Add-Type -AssemblyName System.Speech; "
+                                "(New-Object System.Speech.Synthesis.SpeechSynthesizer).Speak([Console]::ReadLine())"],
+                               input=message + "\n", text=True, timeout=40, creationflags=subprocess.CREATE_NO_WINDOW)
+            except (OSError, subprocess.SubprocessError):
+                pass
+        Thread(target=announce, daemon=True).start()

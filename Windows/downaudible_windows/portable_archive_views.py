@@ -36,7 +36,7 @@ class ArchiveTools:
         with wx.DirDialog(parent or self.frame, caption, style=wx.DD_DIR_MUST_EXIST) as dialog:
             return Path(dialog.GetPath()).resolve() if dialog.ShowModal() == wx.ID_OK else None
 
-    def run(self, title, work, *, parent=None):
+    def run(self, title, work, *, parent=None, cancellable=True):
         """Run disk I/O off the GUI thread while keeping the archive commands modal."""
         cancelled, result, error = Event(), [], []
         with wx.Dialog(parent or self.frame, title=title) as dialog:
@@ -46,7 +46,12 @@ class ArchiveTools:
             cancel = wx.Button(dialog, wx.ID_CANCEL, label="Cancel")
             layout.Add(cancel, 0, wx.ALIGN_RIGHT | wx.ALL, dialog.FromDIP(12))
 
+            cancel.Show(cancellable)
             def stop(event):
+                if not cancellable:
+                    if event.CanVeto():
+                        event.Veto()
+                    return
                 cancelled.set()
                 cancel.Disable()
                 message.SetLabel("Stopping after the current file…")

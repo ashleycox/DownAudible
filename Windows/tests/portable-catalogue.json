@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "libraryID": "E11E1985-A88B-41AA-B12B-615D2A010DB3",
+  "revision": "7C62656B-DE91-4420-9E39-57331DC14FAC",
+  "profiles": [{
+    "id": "01CD3322-0124-43CC-A1C1-1C940FB351AA",
+    "name": "Example", "marketplace": "uk",
+    "books": [{"asin":"B000000011","title":"Journey","authors":["Example Author"],"narrators":[],"durationSeconds":4800,"hasPDF":true,"isDownloadable":true}],
+    "retired": [{"asin":"B000000012","title":"The Way Back","authors":[],"narrators":[],"hasPDF":false,"isDownloadable":false,"removedOn":"2026-06-11"}],
+    "groups": [{"id":"example","asin":"B000000011","kind":"converted","managed":true,"complete":true,"paths":["Author/Journey.m4b"],"sizes":[5],"outputID":"primary","settings":"{\"format\":\"m4b\"}"}],
+    "pending": ["B000000011"], "hidden": [], "ignored": [], "excluded": [],
+    "tags": {"B000000011":["Fiction"]}, "edits":{"B000000011":{"title":"A Journey"}},
+    "collections": {"For the car":["Purchased","mp3"]}
+  }]
+}

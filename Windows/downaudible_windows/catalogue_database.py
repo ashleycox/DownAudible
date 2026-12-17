@@ -1,7 +1,6 @@
 """Version 1 of the portable SQLite catalogue. Only a writer holding the library lease may commit."""
 from contextlib import closing
 import json
-import os
 from pathlib import Path
 import sqlite3
 from tempfile import NamedTemporaryFile
@@ -43,6 +42,8 @@ def load(file):
                         raise ValueError("Invalid profile identifier.")
                     profiles[key] = dict(entry, books=[], groups=[])
                 elif kind in (1, 2):
+                    if entry["asin" if kind == 1 else "id"] != key:
+                        raise ValueError("Invalid book or file group identifier.")
                     profiles[owner]["books" if kind == 1 else "groups"].append(entry)
                 else:
                     raise ValueError("Unknown catalogue record.")
@@ -61,7 +62,7 @@ def entries(document):
                 yield (kind, owner, row[key], index, row)
 
 
-def save(file, document, previous=None):
+def save(file, document, previous=None, baseline=None):
     new = previous is None
     if new:
         file.parent.mkdir(parents=True, exist_ok=True)
@@ -82,12 +83,18 @@ def save(file, document, previous=None):
             db.execute("INSERT OR REPLACE INTO catalogue VALUES(1,1,?,?)",
                        (document["libraryID"], document["revision"]))
             old = set(db.execute("SELECT kind,owner,identifier FROM entries"))
+            unchanged = {}
+            if not new and baseline and baseline["revision"] == previous:
+                unchanged = {(kind, owner, key): (position, row)
+                             for kind, owner, key, position, row in entries(baseline)}
             seen = set()
             for kind, owner, key, index, entry in entries(document):
                 identity = kind, owner, key
                 if identity in seen:
                     raise ValueError("Duplicate catalogue record.")
                 seen.add(identity)
+                if identity in old and unchanged.get(identity) == (index, entry):
+                    continue
                 db.execute("INSERT INTO entries VALUES(?,?,?,?,?) ON CONFLICT DO UPDATE SET "
                            "position=excluded.position,payload=excluded.payload WHERE "
                            "position<>excluded.position OR payload<>excluded.payload",

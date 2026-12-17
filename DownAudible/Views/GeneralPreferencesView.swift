@@ -18,6 +18,7 @@ struct GeneralPreferencesView: View {
                     .appHelp("Check for a new version now.")
             }
 
+            BackgroundPreferences(model: model)
             Section("Interface") {
                 Toggle("Show Tooltips", isOn: $showsHelpTags)
                     .appHelp("Show descriptions when you point to DownAudible controls.")

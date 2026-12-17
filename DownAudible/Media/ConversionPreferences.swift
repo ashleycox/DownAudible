@@ -1,6 +1,7 @@
 import Foundation
 
 struct ConversionPreferences: Codable, Hashable, Sendable {
+    var name: String?
     var format = ConversionFormat.m4b
     var chapterMode = ConversionChapterMode.single
     var audioMode = ConversionAudioMode.automatic
@@ -78,6 +79,9 @@ struct ConversionPreferences: Codable, Hashable, Sendable {
         }
         if item.channels != .automatic { name += " · \(item.channels.displayName)" }
         if outputs.filter({ $0.summary == item.summary }).count > 1 { name += " (\(index + 1))" }
+        if let custom = item.name?.trimmingCharacters(in: .whitespacesAndNewlines), !custom.isEmpty {
+            return "\(custom) — \(name)"
+        }
         return name
     }
 
@@ -109,6 +113,7 @@ struct ConversionPreferences: Codable, Hashable, Sendable {
     var outputRecipe: Self {
         var recipe = self
         recipe.identifier = nil
+        recipe.name = nil
         recipe.additional = nil
         recipe.uploadChoice = nil
         if format != .mp3 { recipe.mp3BitrateMode = .automatic }

@@ -21,12 +21,11 @@ nonisolated struct LibraryCatalog: Codable, Sendable {
         var isEmpty: Bool { added.isEmpty && removed.isEmpty && updated.isEmpty }
     }
 
-    let books: [AudibleBook]
+    var books: [AudibleBook]
     let refreshed: Date
     let query: Query
     let changes: Changes?
     var retired: [AudibleBook]?
-
 
     init(books: [AudibleBook], query: Query, previous: LibraryCatalog?, refreshed: Date = .now) {
         self.books = books

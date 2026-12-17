@@ -461,7 +461,39 @@ class TransfersPanel(WorkspacePanel):
         active = sum((job.get("progress") or 0) for job in jobs if job["status"] == "Running")
         self.gauge.SetValue(round((finished + active) * 100 / len(jobs)) if jobs else 0)
         self.gauge.Show(bool(jobs) and show_progress)
-        self.summary.SetLabel(f"{finished} of {len(jobs)} jobs finished" if jobs else "No transfers yet.")
+        text = f"{finished} of {len(jobs)} jobs finished" if jobs else "No transfers yet."
+        if jobs and batch.get("date") and finished < len(jobs):
+            from datetime import datetime, timezone
+            elapsed = (datetime.now(timezone.utc) - datetime.fromisoformat(batch["date"]).astimezone()).total_seconds()
+            if finished + active > 0 and elapsed > 2:
+                seconds = max(0, int(elapsed * (len(jobs) / (finished + active) - 1)))
+                text += f" · About {seconds // 60}m {seconds % 60}s left"
+            from .state import conversion_outputs, output_id
+            source = output_size = 0
+            for job in jobs:
+                options = job.get("options", {})
+                if job["status"] not in ("Running", "Waiting") or not options.get("downloadAudio"):
+                    continue
+                duration = (job.get("book") or {}).get("durationSeconds") or 0
+                if not job.get("matched_sources"):
+                    source += duration * 96
+                    if not options.get("convert") or options.get("keepOriginal"):
+                        output_size += duration * 96
+                if options.get("convert"):
+                    output_size += duration * sum(o.get("bitrate") or 96 for o in conversion_outputs(batch["settings"]["conversion"])
+                                                  if not job.get("required_outputs") or output_id(o) in job["required_outputs"])
+            if source:
+                text += f" · ~{source / 8000:.0f} MB source"
+            if output_size:
+                text += f" · ~{output_size / 8000:.0f} MB output"
+        self.summary.SetLabel(text)
+        config = self.frame.settings.get("background", {})
+        if jobs and self.show.GetSelection() == 0 and config.get("speak") and finished < len(jobs):
+            from time import monotonic
+            from .background import speak
+            if monotonic() >= getattr(self, "_next_announcement", 0):
+                self._next_announcement = monotonic() + max(15, config.get("spoken", 30))
+                speak(text.split(" · ")[0] + f". {int((finished + active) * 100 / len(jobs))} percent.")
         viewing_current = self.show.GetSelection() == 0
         self.cancel_button.Enable(viewing_current and any(job["status"] in {"Running", "Waiting"} for job in jobs))
         self.retry_button.Enable(not self.frame.queue.pending and any(job["status"] in RETRYABLE for job in jobs))

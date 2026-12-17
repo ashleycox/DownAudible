@@ -3,13 +3,13 @@ import Darwin
 import Foundation
 
 /// A complete revision can be read without a device database or credentials.
-struct LiveLibrary: Codable, Sendable {
-    struct Group: Codable, Sendable {
+struct LiveLibrary: Codable, Equatable, Sendable {
+    struct Group: Codable, Equatable, Sendable {
         let id: String
         let asin: String
         let kind: BookFileKind
-        let paths: [String]
-        let sizes: [Int]
+        var paths: [String]
+        var sizes: [Int]
         let managed: Bool
         let complete: Bool
         let recipe: String?
@@ -17,7 +17,7 @@ struct LiveLibrary: Codable, Sendable {
         var settings: String?
     }
 
-    struct View: Codable, Sendable {
+    struct View: Codable, Equatable, Sendable {
         var id: UUID?
         var search: String
         var sort: String
@@ -59,7 +59,7 @@ struct LiveLibrary: Codable, Sendable {
         }
     }
 
-    struct Profile: Codable, Sendable {
+    struct Profile: Codable, Equatable, Sendable {
         let id: UUID
         let name: String
         let marketplace: AudibleMarketplace
@@ -147,11 +147,11 @@ struct LiveLibrary: Codable, Sendable {
         return result
     }
 
-    func write(_ root: URL, replacing old: UUID?) throws {
+    func write(_ root: URL, replacing old: UUID?, baseline: LiveLibrary? = nil) throws {
         try validate(in: root)
         let url = try PortableArchive.file(Self.name, in: root)
         if old == nil, Self.exists(root) { throw Failure("This folder already contains a library.") }
-        try CatalogueDatabase.save(self, at: url, previous: old)
+        try CatalogueDatabase.save(self, at: url, previous: old, baseline: baseline)
     }
 
     final class Lease: Sendable {

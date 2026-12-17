@@ -1,6 +1,5 @@
 """Native per-book inventory and file actions."""
 
-from pathlib import Path
 
 import wx
 

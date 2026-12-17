@@ -362,6 +362,11 @@ class ShelfClient:
             raise ShelfError("Audiobookshelf did not return book search results.")
         return books
 
+    def compare(self, target, book):
+        from types import SimpleNamespace
+        entry = SimpleNamespace(asin=book["asin"], title=book["title"], author=", ".join(book.get("authors", [])))
+        return "On server" if self._already_exists(target, entry) else "Missing"
+
     def _already_exists(self, target, book):
         asin, title, author = search_key(book.asin), search_key(book.title), search_key(book.author)
         conflict = False

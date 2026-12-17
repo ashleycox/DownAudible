@@ -54,6 +54,20 @@ final class WorkspaceModel {
         var errorDescription: String? { "Untick Ignore Downloads for the titles you want to download." }
     }
 
+    var automation: AutomationPreferences {
+        didSet { save(automation, as: "Automation"); nextAutomation = .now }
+    }
+    var reviewArchive = false
+    var manageStorage = false
+    var organiseLibrary = false
+    var organiseUndo = false
+    var metadataBook: AudibleBook?
+    var maintenanceBusy = false
+    var automationSummary = "Ready"
+    var showApplet = false { didSet { defaults.set(showApplet, forKey: "ShowApplet") } }
+    @ObservationIgnored var automationTask: Task<Void, Never>?
+    @ObservationIgnored var nextAutomation = Date.now
+    @ObservationIgnored let progressSpeaker = ProgressSpeaker()
     var page: WorkspacePage? = .library
     var marketplace: AudibleMarketplace
     private(set) var signIn: AudibleSignIn?
@@ -67,7 +81,7 @@ final class WorkspaceModel {
     var books: [AudibleBook] = []
     private(set) var libraryLoadError: String?
     var transfers: [Transfer] = []
-    private(set) var transferHistory: [TransferHistoryBatch] = []
+    var transferHistory: [TransferHistoryBatch] = []
     private(set) var transferHistorySelection: UUID?
     private(set) var transferNotificationSelection: TransferNotificationSelection?
     var selectedBooks: Set<AudibleBook.ID> = []
@@ -79,11 +93,11 @@ final class WorkspaceModel {
     private(set) var libraryID = UUID()
     var metadataEdits: [UUID: [String: [String: String]]] = [:] { didSet { scheduleLibrarySave() } }
     var smartCollections: [UUID: [String: [String]]] = [:] { didSet { scheduleLibrarySave() } }
-    @ObservationIgnored private var libraryDocument: LiveLibrary?
-    @ObservationIgnored private var libraryLease: LiveLibrary.Lease?
-    @ObservationIgnored private var librarySave: Task<Void, Never>?
-    @ObservationIgnored private var profileIDs: [UUID: UUID] = [:]
-    @ObservationIgnored private var changingLibrary = false
+    @ObservationIgnored var libraryDocument: LiveLibrary?
+    @ObservationIgnored var libraryLease: LiveLibrary.Lease?
+    @ObservationIgnored var librarySave: Task<Void, Never>?
+    @ObservationIgnored var profileIDs: [UUID: UUID] = [:]
+    @ObservationIgnored var changingLibrary = false
     var hasLibraryChanges: Bool { librarySave != nil || changingLibrary }
     var canBrowse: Bool { signedIn || !books.isEmpty }
     var audioImport: AudioImport?
@@ -202,28 +216,28 @@ final class WorkspaceModel {
         didSet { defaults.set(activeAccountID?.uuidString, forKey: "ActiveAccountID") }
     }
 
-    private(set) var localMatches: LocalMatches
+    var localMatches: LocalMatches
     private(set) var exportedFiles: [String: [URL]] = [:]
     private var inventory: [String: ArchiveInventoryItem] = [:]
     private var validLocalMatches: [String: [URL]] = [:]
     private var missingLinkedAudio: [String: [URL]] = [:]
     private(set) var isTransferring = false
     private(set) var didRestoreTransfers = false
-    private var isFinishingForQuit = false
+    var isFinishingForQuit = false
     private var acceptingDownloadRunID: UUID?
 
     private static let legacyBooksImportError = "The files were saved. Books couldn’t open them."
 
-    private let defaults: UserDefaults
-    private let audible: AudibleClient
-    private let media = MediaTools()
-    private let archive: ArchiveWorker
+    let defaults: UserDefaults
+    let audible: AudibleClient
+    let media = MediaTools()
+    let archive: ArchiveWorker
     private let transferLog = TransferLog()
     private let downloadPacer = DownloadPacer()
     private var catalogStore = LibraryCatalogStore()
     @ObservationIgnored private var backgroundLibraryTask: Task<Void, Never>?
-    private var shelfQueue: ShelfUploadQueue
-    @ObservationIgnored private var shelfTask: Task<Void, Never>?
+    var shelfQueue: ShelfUploadQueue
+    @ObservationIgnored var shelfTask: Task<Void, Never>?
     private var queue = TransferQueueStore()
     private let completionSoundPlayer = QueueCompletionSoundPlayer()
     @ObservationIgnored private var queueSaveTask: Task<Void, Never>?
@@ -243,13 +257,15 @@ final class WorkspaceModel {
     @ObservationIgnored private var fallbackFileCheck: Task<Void, Never>?
     @ObservationIgnored private var activeTransfer: Task<Void, Never>?
     @ObservationIgnored private var initialLoad = false
-    @ObservationIgnored private var lastBatch: TransferBatch?
+    @ObservationIgnored var lastBatch: TransferBatch?
     @ObservationIgnored private var pendingAccount: (destination: SavedAudibleAccount, matching: SavedAudibleAccount?)?
-    @ObservationIgnored private var matchesByAccount: [UUID: LocalMatches]
+    @ObservationIgnored var matchesByAccount: [UUID: LocalMatches]
 
     init(defaultsSuite: String? = nil, audible: AudibleClient = AudibleClient(),
          shelfQueue: ShelfUploadQueue = ShelfUploadQueue()) {
         defaults = defaultsSuite.flatMap(UserDefaults.init(suiteName:)) ?? .standard
+        automation = Self.load("Automation", from: defaults) ?? AutomationPreferences()
+        showApplet = defaults.bool(forKey: "ShowApplet")
         self.audible = audible
         self.shelfQueue = shelfQueue
         archive = ArchiveWorker(media: media, defaultsSuite: defaultsSuite)
@@ -338,7 +354,7 @@ final class WorkspaceModel {
     }
 
     var activeAccount: SavedAudibleAccount? { accounts.first { $0.id == activeAccountID } }
-    var canSwitchAccounts: Bool { didRestoreTransfers && !accountBusy && !signInBusy && !isRefreshing && !isScanning }
+    var canSwitchAccounts: Bool { didRestoreTransfers && !maintenanceBusy && !accountBusy && !signInBusy && !isRefreshing && !isScanning }
     var canRemoveAccounts: Bool { canSwitchAccounts && !isTransferring }
     var activeAudibleClient: AudibleClient? { signedIn ? client(for: activeAccount) : nil }
     var hasPendingQueueWrite: Bool { queueSaveTask != nil || pendingQueueWrites > 0 || queueSaveFailed }
@@ -439,6 +455,7 @@ final class WorkspaceModel {
             show("Couldn’t open the saved session", error: error)
         }
         startBackgroundLibraryRefresh()
+        startAutomation()
     }
 
     func beginSignIn(
@@ -763,6 +780,7 @@ final class WorkspaceModel {
         let hasSession = try client(for: account).hasSession()
         clearLibrary()
         activeAccountID = account.id
+        nextAutomation = .now
         if let matches = matchesByAccount[account.id] {
             localMatches = matches
         } else if account.usesLegacySession {
@@ -775,7 +793,7 @@ final class WorkspaceModel {
         signedIn = hasSession && !readOnlyLibrary
         watchFiles()
         if signedIn || catalogSnapshots[account.id] != nil {
-            books = catalogSnapshots[account.id]?.books ?? []
+            books = (catalogSnapshots[account.id]?.books ?? []).map { edited($0, for: account.id) }
             libraryLoadError = catalogFailures[account.id]
             if signedIn && (initialSignIn || (backgroundLibraryRefresh && !isTransferring)) {
                 await refreshCatalogs([account])
@@ -833,7 +851,7 @@ final class WorkspaceModel {
         return audible.scoped(to: profileID, options: options)
     }
 
-    private func archiveID(for account: SavedAudibleAccount) -> String {
+    func archiveID(for account: SavedAudibleAccount) -> String {
         account.usesLegacySession ? account.marketplace.rawValue : account.id.uuidString
     }
 
@@ -842,7 +860,7 @@ final class WorkspaceModel {
         await refreshCatalogs([account])
     }
 
-    var canRefreshLibrary: Bool { signedIn && !isRefreshing && !isScanning && !accountBusy && !signInBusy }
+    var canRefreshLibrary: Bool { signedIn && !maintenanceBusy && !isRefreshing && !isScanning && !accountBusy && !signInBusy }
 
     var signedInCatalogAccounts: [SavedAudibleAccount] {
         #if HELP_SCREENSHOTS
@@ -868,7 +886,7 @@ final class WorkspaceModel {
     }
 
     func refreshAllAccounts() async {
-        guard !isRefreshing, !isScanning, !signInBusy, !accountBusy, !readOnlyLibrary else { return }
+        guard !maintenanceBusy, !isRefreshing, !isScanning, !signInBusy, !accountBusy, !readOnlyLibrary else { return }
         await refreshCatalogs(signedInCatalogAccounts)
     }
 
@@ -917,7 +935,8 @@ final class WorkspaceModel {
                 catalogFailures[account.id] = nil
                 changed = true
                 if activeAccountID == account.id, signedIn {
-                    books = loadedBooks
+                    books = loadedBooks.map { edited($0, for: account.id) }
+                    nextAutomation = .now
                     libraryLoadError = nil
                     selectedBooks.formIntersection(books.map(\.id))
                 }
@@ -1099,7 +1118,7 @@ final class WorkspaceModel {
         watchFiles()
     }
 
-    private func persistMatches() {
+    func persistMatches() {
         guard let id = activeAccountID else { return }
         matchesByAccount[id] = localMatches
         save(matchesByAccount, as: "AccountMatches")
@@ -1655,8 +1674,8 @@ final class WorkspaceModel {
         if transferHistory.count > TransferQueueSnapshot.historyLimit { transferHistory.removeLast() }
     }
 
-    private func run(_ batch: TransferBatch, indices: [Int]? = nil, restartIncomplete: Bool = false) {
-        guard !changingLibrary, !readOnlyLibrary, libraryAvailable else {
+    func run(_ batch: TransferBatch, indices: [Int]? = nil, restartIncomplete: Bool = false) {
+        guard !maintenanceBusy, !changingLibrary, !readOnlyLibrary, libraryAvailable else {
             notice = Notice(title: "Library Unavailable", message: "Use File > Choose Library to open a writable library.")
             return
         }
@@ -1686,9 +1705,9 @@ final class WorkspaceModel {
         lastBatch = startedBatch
         scheduledTransferIndices = selected
         acceptingDownloadRunID = batch.options.downloadAudio && batch.work.first?.isDownload == true
-            && batch.repairsArchive != true && batch.forcesRemoteAudio != true ? UUID() : nil
+            && batch.requirements == nil && batch.repairsArchive != true && batch.forcesRemoteAudio != true ? UUID() : nil
         transferHistorySelection = nil
-        page = .transfers
+        if batch.automated != true { page = .transfers }
 
         activeTransfer = Task { [self] in
             let partialFolders = await partialFolders(for: batch)
@@ -1703,8 +1722,17 @@ final class WorkspaceModel {
                 let limit = max(1, min(12, batch.jobLimit))
                 while true {
                     let canStart = !Task.isCancelled && (!batchEncounteredError || batch.preferences.continueAfterError)
+                    if canStart, batch.automated == true, next < scheduledTransferIndices.count || !deferred.isEmpty,
+                       let reason = automation.pauseReason(at: batch.layout.root) {
+                        automationSummary = reason
+                        if running == 0 {
+                            try? await Task.sleep(for: .seconds(20))
+                            continue
+                        }
+                    }
                     if !canStart { acceptingDownloadRunID = nil }
                     while canStart, running < limit {
+                        if batch.automated == true, automation.pauseReason(at: batch.layout.root) != nil { break }
                         let index: Int
                         if next < scheduledTransferIndices.count {
                             index = scheduledTransferIndices[next]
@@ -1744,6 +1772,10 @@ final class WorkspaceModel {
             await persistQueue()
             if !Task.isCancelled {
                 announceTransferResults(indices: scheduledTransferIndices)
+            }
+            if batch.automated == true {
+                let successes = scheduledTransferIndices.filter { transfers[$0].isFinished && !transfers[$0].canRetry }.count
+                automationSummary = "Automatic backup finished. \(successes) of \(scheduledTransferIndices.count) succeeded."
             }
             scheduledTransferIndices.removeAll()
             isTransferring = false
@@ -1847,11 +1879,15 @@ final class WorkspaceModel {
             switch batch.work[index] {
             case .library(let book, let matches):
                 guard let account = batch.account else { throw AudibleError.notSignedIn }
+                let requirement = batch.requirements?[book.id]
+                let options = requirement?.options ?? batch.options
+                let conversion = requirement?.conversion ?? batch.conversion
                 let restart = transfers[index].restartPending == true
                 receipt = try await archive.download(
                     book, account: archiveID(for: account), audible: client,
-                    matches: restart ? [] : matches, layout: batch.layout, options: batch.options,
-                    existingFiles: batch.preferences.existingFiles, conversion: batch.conversion,
+                    matches: restart ? [] : matches, layout: batch.layout, options: options,
+                    existingFiles: batch.preferences.existingFiles, conversion: conversion,
+                    localCover: metadataEdits[account.id]?[book.id]?["artwork"].flatMap { Data(base64Encoded: $0) },
                     requestID: id, repairAudio: batch.repairsArchive == true, restartIncomplete: restart,
                     meter: DownloadMeter(pacer: downloadPacer, settings: downloadPacing, job: id),
                     didRestart: { [weak self] in
@@ -1859,18 +1895,18 @@ final class WorkspaceModel {
                     }, feedback: feedback, progress: progress
                 )
                 transfers[index].restartPending = false
-                if batch.options.downloadAudio, !receipt.audioFiles.isEmpty,
+                if options.downloadAudio, !receipt.audioFiles.isEmpty,
                    titlePreferences.pendingIDs(for: account.id).contains(book.id) {
                     titlePreferences.clearPending([book.id], account: account.id)
                 }
-                if batch.options.downloadAudio, activeAccountID == account.id, layout == batch.layout {
+                if options.downloadAudio, activeAccountID == account.id, layout == batch.layout {
                     scheduleFileCheck()
                 }
                 if shelfSettings.autoUpload, let destination = shelfSettings.destination {
-                    let preferred = batch.conversion.outputs.firstIndex { $0.outputID == batch.conversion.uploadID }
+                    let preferred = conversion.outputs.firstIndex { $0.outputID == batch.conversion.uploadID }
                         .flatMap { receipt.groups.indices.contains($0) ? receipt.groups[$0] : nil }
                         ?? (receipt.converted.isEmpty ? receipt.addedOriginal : [])
-                    if preferred.isEmpty && !receipt.converted.isEmpty {
+                    if requirement == nil && preferred.isEmpty && !receipt.converted.isEmpty {
                         showShelfChoiceWarning()
                     }
                     let added = receipt.addedConverted.isEmpty ? receipt.addedOriginal : receipt.addedConverted
@@ -2040,7 +2076,7 @@ final class WorkspaceModel {
         }
     }
 
-    private func persistQueue() async {
+    func persistQueue() async {
         do {
             try await saveQueue()
         } catch {
@@ -2048,7 +2084,7 @@ final class WorkspaceModel {
         }
     }
 
-    private func saveQueue() async throws {
+    func saveQueue() async throws {
         queueRevision += 1
         let revision = queueRevision
         pendingQueueWrites += 1
@@ -2073,6 +2109,7 @@ final class WorkspaceModel {
         guard transfers.indices.contains(index), transfers[index].id == id,
               case .active = transfers[index].status else { return }
         transfers[index].status = .active(description, fraction)
+        progressSpeaker.announce(transfers[index].title, phase: description, fraction: fraction, every: automation.spoken)
     }
 
     func chooseLogFile() {
@@ -2215,7 +2252,7 @@ final class WorkspaceModel {
         startDownloads(for: eligible, options: options, repairsArchive: true)
     }
 
-    private func show(_ title: String, error: any Error) {
+    func show(_ title: String, error: any Error) {
         notice = Notice(title: title, message: error.localizedDescription)
     }
 
@@ -2393,7 +2430,7 @@ final class WorkspaceModel {
         }
     }
 
-    private func sendShelfUploads() {
+    func sendShelfUploads() {
         guard !readOnlyLibrary, !changingLibrary, libraryAvailable, shelfTask == nil, let destination = shelfSettings.destination,
               shelfUploads.contains(where: { $0.state == .waiting && $0.destination == destination })
         else { return }
@@ -2422,114 +2459,6 @@ final class WorkspaceModel {
 
     private static func load<Value: Decodable>(_ key: String, from defaults: UserDefaults) -> Value? {
         defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(Value.self, from: $0) }
-    }
-}
-
-extension WorkspaceModel {
-    func manageBookFiles(_ book: AudibleBook) {
-        guard let account = activeAccount else { return }
-        bookFilesRequest = BookFilesRequest(book: book, account: account)
-    }
-
-    func bookFileCopies(_ request: BookFilesRequest) async -> [BookFileCopy] {
-        #if HELP_SCREENSHOTS
-        if let helpScreenshotBookFileCopies { return helpScreenshotBookFileCopies }
-        #endif
-        return await archive.bookFileCopies(for: request.book.id, account: archiveID(for: request.account),
-                                            matched: localAudio(for: request.book))
-    }
-
-    func canManageBookFiles(_ request: BookFilesRequest) -> Bool {
-        activeAccountID == request.account.id && !isTransferring && !isFinishingForQuit && !readOnlyLibrary && !changingLibrary
-    }
-
-    func linkBookFileCopy(_ paths: [URL], request: BookFilesRequest) async throws {
-        guard canManageBookFiles(request) else { throw ArchiveVerificationError.archiveChanged }
-        try await archive.linkBookFiles(paths, for: request.book.id, account: archiveID(for: request.account),
-                                       layout: layout, matched: localAudio(for: request.book))
-        await recheckFiles()
-    }
-
-    func locateBookFileCopy(_ copy: BookFileCopy, paths: [URL], request: BookFilesRequest) async throws {
-        guard canManageBookFiles(request) else { throw ArchiveVerificationError.archiveChanged }
-        let updated = try await archive.replaceBookFiles(copy, with: paths, book: request.book.id,
-                                                         account: archiveID(for: request.account), layout: layout,
-                                                         matched: localAudio(for: request.book))
-        if copy.isMatched, activeAccountID == request.account.id {
-            localMatches.manual[request.book.id] = updated
-            localMatches.excluded.remove(request.book.id)
-            persistMatches()
-        }
-        await recheckFiles()
-    }
-
-    func unlinkBookFileCopy(_ copy: BookFileCopy, request: BookFilesRequest) async throws {
-        guard copy.isExternal, canManageBookFiles(request) else { throw ArchiveVerificationError.archiveChanged }
-        if copy.isMatched {
-            guard localAudio(for: request.book) == copy.files else { throw BookFilesError.stale }
-            removeMatch(request.book)
-        } else {
-            await archive.forgetBookFiles(copy, book: request.book.id, account: archiveID(for: request.account))
-        }
-        await recheckFiles()
-    }
-
-    func removeMissingBookFileEntries(_ copy: BookFileCopy, request: BookFilesRequest) async throws {
-        guard canManageBookFiles(request) else { throw ArchiveVerificationError.archiveChanged }
-        try await archive.removeMissingBookFileEntries(copy, book: request.book.id, account: archiveID(for: request.account),
-                                                       layout: layout, matched: localAudio(for: request.book))
-        if copy.isMatched, activeAccountID == request.account.id { removeMatch(request.book) }
-        await recheckFiles()
-    }
-
-    func trashBookFileCopy(_ copy: BookFileCopy, request: BookFilesRequest, warnedLastCopy: Bool) async throws {
-        guard canManageBookFiles(request) else { throw ArchiveVerificationError.archiveChanged }
-        do {
-            try await archive.trashBookFiles(copy, book: request.book.id, account: archiveID(for: request.account),
-                                            matched: localAudio(for: request.book), warnedLastCopy: warnedLastCopy)
-        } catch {
-            await recheckFiles()
-            throw error
-        }
-        await recheckFiles()
-    }
-
-    func bookFileEditorRequest(_ copy: BookFileCopy, request: BookFilesRequest) -> BookEditRequest? {
-        guard canOpenBookEditor, canManageBookFiles(request), copy.kind.isAudio, copy.isComplete else { return nil }
-        return BookEditRequest(origin: .library(request.book), localAudio: copy.members.map(\.audio),
-                               account: request.account, apiOptions: apiOptions, destination: layout)
-    }
-
-    func queueBookFileConversion(_ copy: BookFileCopy, request: BookFilesRequest, format: ConversionFormat,
-                                 chapters: ConversionChapterMode, useConfigured: Bool = false) throws {
-        guard canManageBookFiles(request), didRestoreTransfers, copy.kind.isAudio, copy.isComplete else {
-            throw BookFilesError.unavailable
-        }
-        guard layout.isValid else { throw ArchiveError.invalidTemplate }
-        let inputs = try copy.members.map { member -> BookEditSource in
-            guard let revision = FileRevision(member.url), revision == member.revision else { throw BookFilesError.stale }
-            return BookEditSource(audio: member.audio, revision: revision)
-        }
-        var settings = useConfigured ? conversionPreferences : conversionPreferences.outputs[0]
-        settings.format = format
-        settings.chapterMode = chapters
-        settings.moveAAXToTrash = false
-        if settings.hasIncompatibleBitrate { settings.bitrate = .automatic }
-        let work = BookFileConversion(book: request.book, inputs: inputs, isExcerpt: copy.kind == .edited)
-        let batch = TransferBatch(work: [.bookFileConversion(work)], account: request.account, apiOptions: apiOptions,
-                                  layout: layout, options: DownloadOptions(), conversion: settings,
-                                  appleBooks: appleBooksDestination, preferences: transferPreferences, jobLimit: 1)
-        run(batch)
-    }
-
-    func bookFileDevicePlan(_ book: AudibleBook, copy: BookFileCopy, destination: URL) async throws -> PortableArchivePlan {
-        guard !isTransferring else { throw ArchiveVerificationError.transfersRunning }
-        return try await archive.bookFileDevicePlan(book: book, copy: copy, destination: PortableArchive.normalizedRoot(destination))
-    }
-
-    func bookFileRepairPlan(_ copy: BookFileCopy, backup: URL) async throws -> PortableArchivePlan {
-        guard !isTransferring else { throw ArchiveVerificationError.transfersRunning }
-        return try await archive.bookFileRepairPlan(copy: copy, from: PortableArchive.normalizedRoot(backup))
     }
 }
 
@@ -2605,7 +2534,7 @@ extension WorkspaceModel {
 }
 
 extension WorkspaceModel {
-    private struct Location: Codable {
+    struct Location: Codable {
         let id: UUID
         let root: URL
         let portable: Bool
@@ -2664,14 +2593,14 @@ extension WorkspaceModel {
         try FileManager.default.removeItem(at: plan.file)
     }
 
-    private var currentLocation: Location { Location(id: libraryID, root: outputDirectory, portable: keepLibraryTogether) }
-    private var libraryAvailable: Bool {
+    var currentLocation: Location { Location(id: libraryID, root: outputDirectory, portable: keepLibraryTogether) }
+    var libraryAvailable: Bool {
         guard keepLibraryTogether else { return true }
         guard let header = try? CatalogueDatabase(LiveLibrary.location(outputDirectory)).header() else { return false }
         return header.libraryID == libraryID && header.revision == libraryDocument?.revision
     }
 
-    private func rememberLibrary() {
+    func rememberLibrary() {
         let location = currentLocation
         save(location, as: "CurrentLibrary")
         if !location.portable { save(location, as: "LocalLibrary") }
@@ -2684,7 +2613,7 @@ extension WorkspaceModel {
 
     private func scheduleLibrarySave() {
         #if !HELP_SCREENSHOTS
-        guard initialLoad, !changingLibrary, !readOnlyLibrary, didRestoreTransfers, !isFinishingForQuit else { return }
+        guard initialLoad, !changingLibrary, !maintenanceBusy, !readOnlyLibrary, didRestoreTransfers, !isFinishingForQuit else { return }
         librarySave?.cancel()
         librarySave = Task { [weak self] in
             do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
@@ -2695,7 +2624,7 @@ extension WorkspaceModel {
         #endif
     }
 
-    private func snapshot() async throws -> LiveLibrary {
+    func snapshot() async throws -> LiveLibrary {
         var result = LiveLibrary(libraryID: libraryID, revision: libraryDocument?.revision ?? UUID())
         for account in accounts {
             let id = account.id
@@ -2721,7 +2650,7 @@ extension WorkspaceModel {
         return result
     }
 
-    private func flushLibrary() async throws {
+    func flushLibrary() async throws {
         #if !HELP_SCREENSHOTS
         librarySave = nil
         guard !readOnlyLibrary else { return }
@@ -2729,15 +2658,13 @@ extension WorkspaceModel {
         let expected = libraryDocument?.revision
         var document = try await snapshot()
         guard libraryID == location.id, expected == libraryDocument?.revision else { return }
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys]
-        if let libraryDocument, try encoder.encode(libraryDocument) == encoder.encode(document) {
+        if libraryDocument == document {
             rememberLibrary()
             return
         }
         if libraryLease == nil { libraryLease = try LiveLibrary.Lease(location.storage, creating: expected == nil) }
         document.revision = UUID()
-        try document.write(location.storage, replacing: expected)
+        try document.write(location.storage, replacing: expected, baseline: libraryDocument)
         libraryDocument = document
         rememberLibrary()
         #endif
@@ -2836,7 +2763,7 @@ extension WorkspaceModel {
         } catch { show("Couldn’t open the library", error: error); return false }
     }
 
-    private func loadLibrary(_ target: Location, starting: Bool) async throws {
+    func loadLibrary(_ target: Location, starting: Bool) async throws {
         var lease: LiveLibrary.Lease?
         do { lease = try LiveLibrary.Lease(target.storage) }
         catch {

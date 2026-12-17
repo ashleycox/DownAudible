@@ -1083,6 +1083,9 @@ def timeout_for(request):
 
 async def execute(request):
     command = request["command"]
+    if command == "archiveService":
+        from archive_service import run
+        return run(json.loads(request["query"]))
     if command == "beginSignIn":
         return begin_sign_in(request)
     if command == "completeSignIn":

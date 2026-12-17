@@ -80,10 +80,18 @@ class Catalogue:
         try:
             with closing(sqlite3.connect(self.folder / "Snapshots.sqlite")) as db, db:
                 db.execute("CREATE TABLE IF NOT EXISTS snapshots(account TEXT PRIMARY KEY, payload TEXT NOT NULL)")
+                db.execute("CREATE TABLE IF NOT EXISTS snapshot_books(account TEXT,position INTEGER,payload TEXT NOT NULL,"
+                           "PRIMARY KEY(account,position)) WITHOUT ROWID")
                 if value is None:
+                    db.execute("DELETE FROM snapshot_books WHERE account=?", (account_id,))
                     db.execute("DELETE FROM snapshots WHERE account=?", (account_id,))
                 else:
-                    db.execute("INSERT OR REPLACE INTO snapshots VALUES(?, ?)", (account_id, json.dumps(value)))
+                    db.execute("INSERT OR REPLACE INTO snapshots VALUES(?, ?)",
+                               (account_id, json.dumps(dict(value, books=[]))))
+                    db.executemany("INSERT INTO snapshot_books VALUES(?,?,?) ON CONFLICT DO UPDATE SET "
+                                   "payload=excluded.payload WHERE payload<>excluded.payload",
+                                   ((account_id, i, json.dumps(book, sort_keys=True)) for i, book in enumerate(value["books"])))
+                    db.execute("DELETE FROM snapshot_books WHERE account=? AND position>=?", (account_id, len(value["books"])))
         except sqlite3.Error as exc:
             raise OSError("Could not save the offline catalogue.") from exc
         legacy = self.path(account_id)
@@ -96,7 +104,11 @@ class Catalogue:
             with closing(sqlite3.connect(file)) as db:
                 row = db.execute("SELECT payload FROM snapshots WHERE account=?", (account_id,)).fetchone()
                 if row:
-                    return json.loads(row[0])
+                    entry = json.loads(row[0])
+                    if db.execute("SELECT name FROM sqlite_master WHERE name='snapshot_books'").fetchone():
+                        entry["books"].extend(json.loads(row[0]) for row in db.execute(
+                            "SELECT payload FROM snapshot_books WHERE account=? ORDER BY position", (account_id,)))
+                    return entry
         return read_json(self.path(account_id))
 
     def get(self, account_id):
