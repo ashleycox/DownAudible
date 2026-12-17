@@ -38,6 +38,88 @@ class LibraryTests(unittest.TestCase):
         self.settings = load_settings(self.home / "Settings.json")
         self.store.relocate(self.settings, self.root, True, False)
 
+    def test_failed_save_rolls_back_copies_queues_receipts_and_undo(self):
+        from downaudible_windows import maintenance as work
+        self.settings["folder_template"] = "Sorted"
+        original = read_json(self.home / "Receipts/1.json")
+        undo = self.home / "Reorganisation.json"
+        write_json(undo, {"previous": True})
+        frame = SimpleNamespace(store=self.store, settings=self.settings, data_dir=self.home,
+                                queue=Mock(state={"old": True}), audiobookshelf=Mock(entries=[]), runner=Mock(),
+                                save_library=Mock(side_effect=OSError("database full")))
+        change, = work.plan(frame)
+        with self.assertRaisesRegex(OSError, "database full"):
+            work.apply_plan(frame, [change])
+        self.assertEqual(read_json(undo), {"previous": True})
+        self.assertTrue(self.book.is_file())
+        self.assertFalse((self.root / change["destination"]).exists())
+        self.assertEqual(original, read_json(self.home / "Receipts/1.json"))
+        self.assertEqual(work.plan(frame), [change])
+        self.assertEqual(frame.queue.state, {"old": True})
+
+    def test_reopen_rolls_back_interrupted_media_and_receipts(self):
+        from downaudible_windows import archive_transaction as tx
+        from downaudible_windows import maintenance as work
+        self.settings["folder_template"] = "Sorted"
+        frame = SimpleNamespace(store=self.store, settings=self.settings, data_dir=self.home)
+        item, = work.plan(frame)
+        pending = tx.ArchiveTransaction(self.store)
+        record = self.home / "Receipts/1.json"
+        pending.protect([record])
+        write_json(record, {})
+        work.service.prepare_changes(dict(root=str(self.root), changes=[item], journal=pending.journal))
+        self.store.close()
+        reopened = LibraryStore.open(self.home, read_json(self.home / "CurrentLibrary.json"))
+        self.addCleanup(reopened.close)
+        self.assertEqual(read_json(record)["groups"]["conversion"], [str(self.book)])
+        self.assertFalse((self.root / item["destination"]).exists())
+        self.assertFalse(pending.pending.exists())
+
+    def test_recovery_preserves_an_externally_changed_copy_without_blocking_reopen(self):
+        from downaudible_windows import archive_transaction as tx
+        from downaudible_windows import maintenance as work
+        self.settings["folder_template"] = "Sorted"
+        frame = SimpleNamespace(store=self.store, settings=self.settings, data_dir=self.home)
+        item, = work.plan(frame)
+        pending = tx.ArchiveTransaction(self.store)
+        pending.protect([])
+        work.service.prepare_changes(dict(root=str(self.root), changes=[item], journal=pending.journal))
+        target = self.root / item["destination"]
+        target.write_bytes(b"other")
+        self.store.close()
+        location = read_json(self.home / "CurrentLibrary.json")
+        with self.assertRaisesRegex(ValueError, "preserved"):
+            LibraryStore.open(self.home, location)
+        reopened = LibraryStore.open(self.home, location)
+        self.addCleanup(reopened.close)
+        self.assertTrue(list(self.home.glob("Archive conflict-*.json")))
+        self.assertEqual(target.read_bytes(), b"other")
+        self.assertEqual(self.book.read_bytes(), b"audio")
+
+    def test_cleanup_commit_failure_keeps_both_files_and_receipts(self):
+        from downaudible_windows import maintenance as work
+        second = self.book.with_name("Other.m4b")
+        second.write_bytes(self.book.read_bytes())
+        record = read_json(self.home / "Receipts/1.json")
+        write_json(self.home / "Receipts/2.json", dict(record, groups={"conversion": [str(second)]},
+                                                      managed_files=[str(second)]))
+        self.settings["background"]["duplicates"] = True
+        self.store.save(self.settings, self.catalogue)
+        frame = SimpleNamespace(store=self.store, settings=self.settings, data_dir=self.home,
+                                save_library=Mock(side_effect=OSError("database full")))
+        item, = work.service.storage(work.storage_request(frame))["items"]
+        with patch.object(work, "recycle_source") as recycle, self.assertRaisesRegex(OSError, "database full"):
+            work.cleanup(frame, [item])
+        recycle.assert_not_called()
+        self.assertTrue(second.exists())
+        self.assertTrue(self.book.exists())
+        self.assertIn("conversion", read_json(self.home / "Receipts/2.json")["groups"])
+        frame.save_library = lambda: self.store.save(self.settings, self.catalogue)
+        with patch.object(work, "recycle_source", side_effect=lambda file, before: file.unlink() or True):
+            work.cleanup(frame, [item])
+        self.assertTrue(self.book.exists())
+        self.assertFalse(second.exists())
+
     def test_reorganisation_updates_the_portable_catalogue_and_undo(self):
         from downaudible_windows import maintenance as work
         self.settings["folder_template"] = "Sorted"

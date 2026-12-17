@@ -110,11 +110,14 @@ struct LiveLibrary: Codable, Equatable, Sendable {
             throw Failure("Unsupported or invalid DownAudible library.")
         }
         for profile in profiles {
-            guard Set(profile.books.map(\.id)).count == profile.books.count else {
-                throw Failure("The library contains duplicate title identifiers.")
+            let titles = profile.books + (profile.retired ?? [])
+            guard !profile.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
+                  titles.allSatisfy({ !$0.id.isEmpty }), Set(titles.map(\.id)).count == titles.count,
+                  Set(profile.groups.map(\.id)).count == profile.groups.count else {
+                throw Failure("The library contains an invalid profile or duplicate title or file identifiers.")
             }
             for group in profile.groups {
-                guard !group.paths.isEmpty, group.sizes.count == group.paths.count, group.sizes.allSatisfy({ $0 >= 0 }) else {
+                guard !group.id.isEmpty, !group.asin.isEmpty, !group.paths.isEmpty, group.sizes.count == group.paths.count, group.sizes.allSatisfy({ $0 >= 0 }) else {
                     throw Failure("Invalid file group in the library.")
                 }
                 let extensions: Set<String> = switch group.kind {

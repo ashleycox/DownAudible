@@ -8,6 +8,7 @@ except ImportError:
     from Scripts.Audible import archive_service as service
 
 from .archive import ArchiveLayout
+from .archive_transaction import transaction
 from .book_files import receipt_rows, matched_groups
 from .jobs import voucher_reference
 from .media import ConversionOptions
@@ -124,7 +125,8 @@ def storage_request(frame):
     config = frame.settings["background"]
     return dict(action="storage", profiles=frame.store.document["profiles"], root=str(frame.store.root),
                 protected=protected(frame), cache=str(frame.data_dir / "Cache"),
-                partial=str(frame.data_dir / "Partial Downloads"), age=config["age"], duplicates=config["duplicates"])
+                partial=str(frame.data_dir / "Partial Downloads"), age=config["age"], duplicates=config["duplicates"],
+                staged=config["staged"], originalTags=config["original_tags"])
 
 
 def remap_receipts(frame, moved, sizes, removed):
@@ -136,6 +138,7 @@ def remap_receipts(frame, moved, sizes, removed):
     entries = {}
     for entry, portable, row in receipt_rows(frame.data_dir):
         entries.setdefault(entry, (portable, []))[1].append(row)
+    updates = {}
     for entry, (portable, rows) in entries.items():
         changed = False
         for row in rows:
@@ -161,7 +164,10 @@ def remap_receipts(frame, moved, sizes, removed):
             if row.get("root") == str(root):
                 row["files"] = updated(row.get("files", []))
         if changed:
-            write_json(entry, {"portable_receipts": rows} if portable else rows[0])
+            updates[entry] = {"portable_receipts": rows} if portable else rows[0]
+    frame.store.transaction.protect(updates)
+    for entry, value in updates.items():
+        write_json(entry, value)
     frame.save_library()
 
 
@@ -208,55 +214,64 @@ def apply_plan(frame, changes):
     managed.difference_update(protected(frame))
     if any(item["path"] not in managed for item in changes):
         raise ValueError("The selected files have changed. Review them again.")
-    request = dict(root=str(root), changes=changes)
-    store.verify()
-    items = service.prepare_changes(request)["items"]
-    for item in items:
-        if item["path"].lower().endswith(".aaxc"):
-            client = frame.library.client
-            key = voucher_reference(root / item["path"])
-            if client.has_session(key):
-                client.save_session(voucher_reference(root / item["destination"]), client.session(key))
-    undo = [dict(path=c["destination"], destination=c["path"], stamp=c["targetStamp"], size=c["size"]) for c in items]
-    write_json(frame.data_dir / "Reorganisation.json", dict(root=str(root), library=store.document["libraryID"], changes=undo))
-    moved = {item["path"]: item["destination"] for item in items}
-    names = {str(root / source): str(root / dest) for source, dest in moved.items()}
-    frame.queue.relocate(root, root, names, frame.runner, lambda folders: None)
-    frame.audiobookshelf.relocate(names)
-    remap_receipts(frame, moved, {}, [])
-    store.verify()
-    service.check_retirement(dict(request, changes=items))
-    for item in items:
-        path = service.checked(root, item["path"])
-        before = path.lstat()
-        if service.stamp(path) != item["stamp"] or not recycle_source(path, before):
-            raise ValueError(f"Copies saved. Check the remaining original at {path}.")
+    with transaction(frame, recycle_source, queues=True) as change:
+        request = dict(root=str(root), changes=changes, journal=change.journal)
+        items = service.prepare_changes(request)["items"]
+        for item in items:
+            if item["path"].lower().endswith(".aaxc"):
+                client = frame.library.client
+                key = voucher_reference(root / item["path"])
+                if client.has_session(key):
+                    client.save_session(voucher_reference(root / item["destination"]), client.session(key))
+        undo = [dict(path=c["destination"], destination=c["path"], stamp=c["targetStamp"], size=c["size"]) for c in items]
+        write_json(frame.data_dir / "Reorganisation.json", dict(root=str(root), library=store.document["libraryID"], changes=undo))
+        moved = {item["path"]: item["destination"] for item in items}
+        names = {str(root / source): str(root / dest) for source, dest in moved.items()}
+        frame.queue.relocate(root, root, names, frame.runner, lambda folders: None)
+        frame.audiobookshelf.relocate(names)
+        service.check_retirement(dict(request, changes=items))
+        remap_receipts(frame, moved, {}, [])
     return True
 
 
-def cleanup(frame, items):
+def update_tags(frame, owner, asin, fields, changes):
+    with transaction(frame, recycle_source) as change:
+        result = service.run(dict(action="tags", root=str(frame.store.root), encoder=str(frame.tools.ffmpeg),
+                                  metadata=fields, changes=changes, journal=change.journal))
+        if result.get("problem"):
+            raise ValueError(result["problem"])
+        frame.settings["edits"].setdefault(owner, {})[asin] = fields
+        remap_receipts(frame, {}, {item["path"]: item["size"] for item in result["items"]}, [])
+    return True
+
+
+def cleanup(frame, items, age=None):
     frame.store.verify()
     root = frame.store.root
     partial = frame.data_dir / "Partial Downloads"
+    folders = {"Partial": partial, "Staged audio": partial, "Original tags": root / "DownAudible Library/Original Tags"}
+    request = storage_request(frame)
+    if age is not None:
+        request["age"] = age
     files = []
-    for folder, kind in ((root, "Duplicate"), (partial, "Partial")):
-        selected = [item for item in items if item["kind"] == kind and item["safe"]]
+    if any(not i["safe"] or i["kind"] not in {*folders, "Duplicate"} for i in items):
+        raise ValueError("This file is protected.")
+    for kind, folder in folders.items():
+        selected = [item for item in items if item["kind"] == kind]
         if not selected:
             continue
+        if folder.resolve() != folder:
+            raise ValueError("Check the temporary folder for links.")
+        service.check_retirement(dict(request, root=str(folder), changes=selected))
         for item in selected:
             file = service.checked(folder, item["path"])
             files.append((item, file, file.lstat()))
-        service.check_retirement(dict(storage_request(frame), root=str(folder), changes=selected))
-    if len(files) != len(items):
-        raise ValueError("This file is protected.")
-    removed = []
-    try:
-        for item, file, before in files:
-            if service.stamp(file) != item["stamp"] or not recycle_source(file, before):
-                raise ValueError(f"Could not recycle {file.name}.")
-            if item["kind"] == "Duplicate":
-                removed.append(item["path"])
-    finally:
-        if removed:
-            remap_receipts(frame, {}, {}, removed)
+    duplicates = [item for item in items if item["kind"] == "Duplicate"]
+    if duplicates:
+        with transaction(frame, recycle_source) as change:
+            service.check_retirement(dict(request, changes=duplicates, journal=change.journal))
+            remap_receipts(frame, {}, {}, [item["path"] for item in duplicates])
+    for item, file, before in files:
+        if service.stamp(file) != item["stamp"] or not recycle_source(file, before):
+            raise ValueError(f"Could not recycle {file.name}.")
     return True

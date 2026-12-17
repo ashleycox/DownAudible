@@ -42,38 +42,44 @@ extension WorkspaceModel {
         defer { maintenanceBusy = false }
         return try await inspectArchive(.init(action: "storage", root: outputDirectory.path, profiles: document.profiles,
                                               protected: Array(protectedPaths), cache: cacheFolder.path,
-                                              age: automation.age, duplicates: automation.duplicates))
+                                              age: automation.age, duplicates: automation.duplicates,
+                                              staged: automation.staged, originalTags: automation.originalTags))
     }
 
     func cleanup(_ items: [ArchiveChange]) async throws {
         let document = try await beginMaintenance()
         defer { maintenanceBusy = false }
-        var files = [(ArchiveChange, URL, FileRevision)]()
-        for partial in [false, true] {
-            let selected = items.filter { $0.safe == true && $0.kind == (partial ? "Partial" : "Duplicate") }
+        let partial = outputDirectory.appending(path: ".downaudible-incomplete")
+        let recovery = outputDirectory.appending(path: "DownAudible Library/Original Tags")
+        let folders = ["Partial": partial, "Staged audio": partial, "Original tags": recovery]
+        var files = [(URL, FileRevision)]()
+        for (kind, root) in folders {
+            let selected = items.filter { $0.safe == true && $0.kind == kind }
             guard !selected.isEmpty else { continue }
-            let root = partial ? outputDirectory.appending(path: ".downaudible-incomplete") : outputDirectory
+            guard root.resolvingSymlinksInPath().standardizedFileURL.path == root.standardizedFileURL.path else {
+                throw BookFilesError.stale
+            }
             for item in selected {
                 let file = try PortableArchive.file(item.path, in: root)
                 guard let revision = FileRevision(file) else { throw BookFilesError.stale }
-                files.append((item, file, revision))
+                files.append((file, revision))
             }
-            _ = try await inspectArchive(.init(action: "verify", root: root.path, profiles: document.profiles,
-                                               protected: Array(protectedPaths), changes: selected))
+            _ = try await inspectArchive(.init(action: "verify", root: root.path, protected: Array(protectedPaths),
+                                               age: automation.age, changes: selected))
         }
-        guard files.count == items.count, libraryAvailable else { throw BookFilesError.stale }
-        var removed = Set<String>()
-        do {
-            for (item, file, revision) in files {
-                guard revision == FileRevision(file) else { throw BookFilesError.stale }
-                try FileManager.default.trashItem(at: file, resultingItemURL: nil)
-                if item.kind == "Duplicate" { removed.insert(item.path) }
+        let duplicates = items.filter { $0.safe == true && $0.kind == "Duplicate" }
+        guard files.count + duplicates.count == items.count, libraryAvailable else { throw BookFilesError.stale }
+        if !duplicates.isEmpty {
+            try await withArchiveTransaction(document) { plan in
+                _ = try await inspectArchive(.init(action: "verify", root: outputDirectory.path, profiles: document.profiles,
+                    protected: Array(protectedPaths), journal: plan.journal(in: currentLocation).path, changes: duplicates))
+                try await updateFiles(document, revision: plan.after, removed: Set(duplicates.map(\.path)))
             }
-        } catch {
-            if !removed.isEmpty { try await updateFiles(document, removed: removed) }
-            throw error
         }
-        if !removed.isEmpty { try await updateFiles(document, removed: removed) }
+        for (file, revision) in files {
+            guard revision == FileRevision(file) else { throw BookFilesError.stale }
+            try FileManager.default.trashItem(at: file, resultingItemURL: nil)
+        }
         await recheckFiles()
     }
 
@@ -153,7 +159,16 @@ extension WorkspaceModel {
                 throw BookFilesError.stale
             }
         }
-        let report = try await inspectArchive(.init(action: "stage", root: root.path, changes: changes))
+        try await withArchiveTransaction(document, queues: true) { plan in
+            try await moveFiles(changes, document: document, plan: plan)
+        }
+        await recheckFiles()
+    }
+
+    private func moveFiles(_ changes: [ArchiveChange], document: LiveLibrary, plan: ArchiveTransaction) async throws {
+        let root = outputDirectory
+        let report = try await inspectArchive(.init(action: "stage", root: root.path,
+                                                    journal: plan.journal(in: currentLocation).path, changes: changes))
         guard let copies = report.items, copies.count == changes.count else { throw BookFilesError.stale }
         var moved = [String: String]()
         var undo = [ArchiveChange]()
@@ -173,23 +188,17 @@ extension WorkspaceModel {
         }
         try FileManager.default.createDirectory(at: currentLocation.local, withIntermediateDirectories: true)
         try JSONEncoder().encode(SavedPlan(root: root, changes: undo)).write(to: undoFile, options: .atomic)
-        try await updateFiles(document, moved: moved)
         lastBatch = batch
         transfers = current
         transferHistory = history
         try await saveQueue()
         try await shelfQueue.relocate(paths)
-        let revisions = paths.keys.compactMap { url in FileRevision(url).map { (url, $0) } }
         _ = try await inspectArchive(.init(action: "verify", root: root.path, changes: copies))
-        for (file, revision) in revisions {
-            guard FileRevision(file) == revision else { throw BookFilesError.stale }
-            try FileManager.default.trashItem(at: file, resultingItemURL: nil)
-        }
-        await recheckFiles()
+        try await updateFiles(document, revision: plan.after, moved: moved)
     }
 
-    private func updateFiles(_ original: LiveLibrary, moved: [String: String] = [:], sizes: [String: Int] = [:],
-                             removed: Set<String> = []) async throws {
+    private func updateFiles(_ original: LiveLibrary, revision: UUID, moved: [String: String] = [:],
+                             sizes: [String: Int] = [:], removed: Set<String> = []) async throws {
         var document = original
         for index in document.profiles.indices {
             document.profiles[index].groups = original.profiles[index].groups.compactMap { old in
@@ -200,14 +209,10 @@ extension WorkspaceModel {
                 return group
             }
         }
-        document.revision = UUID()
-        try document.write(currentLocation.storage, replacing: original.revision)
+        document.revision = revision
+        try await installArchive(document)
+        try document.write(currentLocation.storage, replacing: original.revision, baseline: libraryDocument)
         libraryDocument = document
-        for account in accounts {
-            if let profile = document.profiles.first(where: { $0.id == (profileIDs[account.id] ?? account.id) }) {
-                try await archive.installGroups(profile.groups, account: archiveID(for: account), layout: layout)
-            }
-        }
         rememberLibrary()
     }
 
@@ -217,21 +222,28 @@ extension WorkspaceModel {
         guard let id = activeAccountID, let profile = document.profiles.first(where: { $0.id == (profileIDs[id] ?? id) }) else {
             throw BookFilesError.stale
         }
-        if update {
-            let groups = profile.groups.filter { $0.asin == book.id && $0.kind == .converted && $0.managed && $0.complete }
-            let changes = groups.flatMap { group in
-                zip(group.paths, group.sizes).map { ArchiveChange(path: $0, size: $1, chapter: group.paths.count > 1) }
-            }
-            if !changes.isEmpty {
-                let request = ArchiveRequest(action: "tags", root: outputDirectory.path, changes: changes,
+        let groups = profile.groups.filter { $0.asin == book.id && $0.kind == .converted && $0.managed && $0.complete }
+        let changes = groups.flatMap { group in
+            zip(group.paths, group.sizes).map { ArchiveChange(path: $0, size: $1, chapter: group.paths.count > 1) }
+        }
+        try await withArchiveTransaction(document) { plan in
+            var sizes = [String: Int]()
+            if update && !changes.isEmpty {
+                let request = ArchiveRequest(action: "tags", root: outputDirectory.path,
+                                             journal: plan.journal(in: currentLocation).path, changes: changes,
                                              encoder: try media.executable(named: "ffmpeg").path, metadata: fields)
                 let result = try await inspectArchive(request)
-                let sizes = Dictionary((result.items ?? []).map { ($0.path, $0.size) }, uniquingKeysWith: { _, new in new })
-                try await updateFiles(document, sizes: sizes)
+                guard let items = result.items, items.count == changes.count else { throw BookFilesError.stale }
+                for item in items { sizes[item.path] = item.size }
             }
+            var editedDocument = document
+            guard let index = document.profiles.firstIndex(where: { $0.id == profile.id }) else { throw BookFilesError.stale }
+            var edits = profile.edits ?? [:]
+            edits[book.id] = fields
+            editedDocument.profiles[index].edits = edits
+            try await updateFiles(editedDocument, revision: plan.after, sizes: sizes)
+            metadataEdits[id] = edits
+            books = (catalogSnapshots[id]?.books ?? []).map { edited($0, for: id) }
         }
-        metadataEdits[id, default: [:]][book.id] = fields
-        books = (catalogSnapshots[id]?.books ?? []).map { edited($0, for: id) }
-        try await flushLibrary()
     }
 }

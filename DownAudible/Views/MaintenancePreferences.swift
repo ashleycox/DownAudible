@@ -100,9 +100,11 @@ struct StoragePreferencesView: View {
             Section("Cleanup review") {
                 Toggle("Find identical audio files by checksum", isOn: $model.automation.duplicates)
                 Toggle("Include abandoned partial downloads", isOn: $model.automation.partials)
-                Stepper("Minimum age of partial files  \(model.automation.age) days", value: $model.automation.age, in: 1...3650)
-                    .disabled(!model.automation.partials)
-                Text("Review storage usage and select old partial downloads or duplicate conversions to move to the Trash. Linked audio and unmatched books are protected.")
+                Toggle("Include abandoned downloads and conversion sources", isOn: $model.automation.staged)
+                Toggle("Include original audio from metadata edits", isOn: $model.automation.originalTags)
+                Stepper("Minimum age of temporary and recovery files  \(model.automation.age) days", value: $model.automation.age, in: 1...3650)
+                    .disabled(!model.automation.partials && !model.automation.staged && !model.automation.originalTags)
+                Text("Review storage usage and select old temporary files, recovery copies or duplicate conversions to move to the Trash. Linked audio and unmatched books are protected.")
                 Button("Review Storage and Clean Up…") { review = true }
                     .disabled(!model.canMaintain)
             }

@@ -127,7 +127,6 @@ class Catalogue:
                 row = db.execute("SELECT payload FROM snapshots WHERE account=?", (account_id,)).fetchone()
                 if row:
                     entry = json.loads(row[0])
-                    normalized = False
                     if db.execute("SELECT name FROM sqlite_master WHERE name='snapshot_books'").fetchone():
                         normalized = not entry["books"]
                         entry["books"].extend(json.loads(row[0]) for row in db.execute(

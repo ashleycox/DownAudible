@@ -583,7 +583,9 @@ class SettingsPage(Form):
         self.heading("Cleanup review")
         self.check(config, "duplicates", "Find identical audio files by checksum")
         self.check(config, "partials", "Include abandoned partial downloads")
-        self.number(config, "age", "Minimum age of partial files (days)", 1, 3650)
+        self.check(config, "staged", "Include abandoned downloads and conversion sources")
+        self.check(config, "original_tags", "Include original audio from metadata edits")
+        self.number(config, "age", "Minimum age of temporary and recovery files (days)", 1, 3650)
         self.note("Review storage usage and select files to recycle. "
                   "Linked audio and unmatched books are protected.")
         def review_storage():

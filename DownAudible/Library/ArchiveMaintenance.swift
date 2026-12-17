@@ -51,6 +51,7 @@ struct ArchiveChange: Identifiable, Codable, Sendable {
 
 struct ArchiveReport: Decodable, Sendable {
     var problem, recovery: String?
+    var conflicts: [String]?
     var rows: [ArchiveRow]?
     var items: [ArchiveChange]?
     var totals: [String: Int]?
@@ -71,6 +72,9 @@ struct ArchiveRequest: Encodable, Sendable {
     var cache: String?
     var age: Int?
     var duplicates: Bool?
+    var staged, originalTags: Bool?
+    var journal: String?
+    var committed: Bool?
     var changes: [ArchiveChange]?
     var encoder: String?
     var metadata: [String: String]?

@@ -80,11 +80,13 @@ Keep DownAudible running for scheduled checks. It checks the active account afte
 
 ## Storage
 
-Choose **Find identical audio files by checksum** to include duplicate audio in a scan. **Include abandoned partial downloads** shows unfinished files. Set the minimum age in days before a partial download qualifies for cleanup.
+Choose **Find identical audio files by checksum** to include duplicate audio in a scan. **Include abandoned partial downloads** shows unfinished files. **Include abandoned downloads and conversion sources** shows audio left in temporary download folders. **Include original audio from metadata edits** shows the recovery copies saved when you change audio tags. Both options are off by default.
+
+Set **Minimum age of temporary and recovery files** in days. The default is 30 days. The age limit applies to temporary files and recovery copies. Duplicate conversions are checked separately.
 
 Choose **Review Storage and Clean Up…** to check file sizes and select eligible files. [Review cleanup and recovery](help-06-files.md).
 
-![Storage settings with duplicate detection, age limit and cleanup options.](images/settings-storage.png)
+![Storage settings with options for duplicates, partial downloads, conversion sources and original audio.](images/settings-storage.png)
 
 ## Jobs
 

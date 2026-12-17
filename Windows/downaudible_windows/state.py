@@ -37,7 +37,8 @@ FEEDBACK_EVENTS = {
 DEFAULTS = {
     "background": {"login": False, "hidden": False, "tray": False, "speak": False, "spoken": 30,
                    "purchases": False, "plus": False, "convert": False, "schedule": False,
-                   "start": 0, "end": 0, "reserve": 2, "duplicates": False, "age": 30, "partials": True},
+                   "start": 0, "end": 0, "reserve": 2, "duplicates": False, "age": 30, "partials": True,
+                   "staged": False, "original_tags": False},
     "edits": {}, "collections": {},
     "setup_complete": False, "show_help_tags": True, "show_sidebar": True, "show_status": True,
     "check_updates": False, "update_choice_made": False, "install_updates": False,

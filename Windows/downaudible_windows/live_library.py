@@ -4,7 +4,9 @@ import os
 from pathlib import Path
 import shutil
 from uuid import UUID, uuid4
+from threading import get_ident
 
+from . import archive_transaction
 from . import catalogue_database as database
 from .book_files import receipt_rows
 from .library_projection import (identity, preserve_receipts, rebuild_snapshots, restore, snapshot,
@@ -121,6 +123,8 @@ def recover_location(home, location):
 
 
 class LibraryStore:
+    transaction = None
+
     def __init__(self, home, data, root, portable, document, lock, read_only=False):
         self.home, self.data, self.root = home, data, root
         self.portable, self.document, self.lock = portable, document, lock
@@ -164,6 +168,7 @@ class LibraryStore:
                 validate(document, root)
                 if not read_only:
                     migrate(storage, document)
+                    archive_transaction.recover(data, root, document)
                 expected = {p["id"] for p in document["profiles"]}
                 actual = {settings.get("profile_ids", {}).get(a["id"]) for a in settings["audible_accounts"]}
                 if (expected != actual or settings.get("library_revision") != document["revision"]
@@ -202,6 +207,8 @@ class LibraryStore:
             write_json(self.home / "LocalLibrary.json", location)
 
     def verify(self):
+        if (self.data / archive_transaction.PENDING).exists() and self.transaction is None:
+            raise ValueError("Reopen this library to recover archive changes.")
         if self.read_only or database.inspect(contained_path(self.storage, NAME)) != {
                 key: self.document[key] for key in ("version", "libraryID", "revision")}:
             raise ValueError("Open a writable copy of this library before making changes.")
@@ -211,10 +218,13 @@ class LibraryStore:
             return
         if (self.data / "Library Move.json").exists():
             raise ValueError("Reopen DownAudible to recover the interrupted move.")
+        change = self.transaction
+        if (self.data / archive_transaction.PENDING).exists() and (change is None or change.owner != get_ident()):
+            raise ValueError("Finish archive maintenance before saving.")
         updated = snapshot(self.document, self.data, self.root, settings, catalogue)
-        if updated == self.document:
+        if not change and updated == self.document:
             return
-        updated["revision"] = identity()
+        updated["revision"] = change.plan["after"] if change else identity()
         commit(self.storage, updated, self.document["revision"], self.document)
         self.document = updated
         self.remember(settings)

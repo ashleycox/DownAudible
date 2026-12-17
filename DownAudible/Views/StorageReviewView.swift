@@ -52,7 +52,7 @@ struct StorageReviewView: View {
         .confirmationDialog(organising ? "Move the selected files?" : "Move the selected files to the Trash?", isPresented: $confirm) {
             Button(organising ? "Move Files" : "Move to Trash", role: .destructive) { Task { await apply() } }
         } message: {
-            Text("\(chosen.count) files, \(bytes(chosen.reduce(0) { $0 + $1.size })). \(organising ? "DownAudible verifies each copy before trashing its source." : "Unselected files stay in place.")")
+            Text("\(chosen.count) files, \(bytes(chosen.reduce(0) { $0 + $1.size })). \(organising ? "DownAudible verifies each copy before trashing its source." : "Staged downloads may restart. Tag backups contain the original audio.")")
         }
     }
 

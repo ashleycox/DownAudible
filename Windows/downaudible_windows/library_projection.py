@@ -38,8 +38,13 @@ def _validate_profile(profile):
         if not isinstance(fields, dict) or not all(isinstance(v, str) for v in fields.values()):
             raise ValueError("Invalid metadata edits.")
     for view in profile.get("views", {}).values():
-        if not isinstance(view, dict) or not isinstance(view.get("filters"), dict):
+        if (not isinstance(view, dict) or not isinstance(view.get("filters"), dict)
+                or not all(isinstance(value, str) for value in view["filters"].values())
+                or not all(isinstance(view.get(key), str) for key in ("search", "sort"))
+                or not isinstance(view.get("reverse"), bool)):
             raise ValueError("Invalid saved view.")
+        if view.get("id") is not None:
+            UUID(view["id"])
     titles = set()
     for books in (profile["books"], profile.get("retired", [])):
         if not isinstance(books, list):
@@ -71,6 +76,8 @@ def validate(document, root):
             groups = set()
             for group in profile["groups"]:
                 if (not all(isinstance(group[k], str) and group[k] for k in ("id", "asin"))
+                        or any(group.get(field) is not None and not isinstance(group[field], str)
+                               for field in ("settings", "recipe", "outputID"))
                         or group["id"] in groups or not isinstance(group["sizes"], list)):
                     raise ValueError("Invalid or duplicate file group.")
                 groups.add(group["id"])
@@ -191,7 +198,9 @@ def preserve_receipts(data, root):
     for entry, portable, row in list(receipt_rows(data)):
         if entry.name == "Library.json" or portable:
             continue
-        if row.get("root") and Path(row["root"]) == root and row.get("origin") != "linked":
+        paths = [Path(p) for files in row.get("groups", {}).values() for p in files]
+        inside = paths and all(path.is_relative_to(root) for path in paths)
+        if inside or (row.get("root") and Path(row["root"]) == root and row.get("origin") != "linked"):
             retired.mkdir(parents=True, exist_ok=True)
             entry.rename(retired / entry.name)
 

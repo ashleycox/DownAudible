@@ -194,7 +194,8 @@ def review(frame):
 def storage(frame, choices=None):
     work.maintenance_ready(frame)
     choices = choices or frame.settings["background"]
-    request = dict(work.storage_request(frame), age=choices["age"], duplicates=choices["duplicates"])
+    request = dict(work.storage_request(frame), age=choices["age"], duplicates=choices["duplicates"],
+                   staged=choices["staged"], originalTags=choices["original_tags"])
     result = frame.archive_tools.run("Review Storage", lambda cancel: work.service.storage(request))
     if not result:
         return
@@ -204,7 +205,7 @@ def storage(frame, choices=None):
         layout = wx.BoxSizer(wx.VERTICAL)
         for message in (f"{sum(totals.values())/1e9:.2f} GB used by library files. {result['free']/1e9:.2f} GB free.",
                         "   ".join(f"{key} {value/1e6:.1f} MB" for key, value in sorted(totals.items())),
-                        "Select verified duplicates or old partial downloads. Protected files stay in place."):
+                        "Select verified duplicates or old temporary and recovery files. Protected files stay in place."):
             layout.Add(wx.StaticText(dialog, label=message), 0, wx.ALL, 8)
         labels = [f"{item['kind']} · {item['size']/1e6:.1f} MB · {item['path']}" +
                   (f" · Keep {item['keep']}" if item.get("keep") else "") +
@@ -220,8 +221,8 @@ def storage(frame, choices=None):
             return
         selected = [item for i, item in enumerate(items) if listing.IsChecked(i) and item["safe"]]
     if selected and confirm(frame, f"Move {len(selected)} files ({sum(i['size'] for i in selected)/1e6:.1f} MB) "
-                            "to the Recycle Bin? Partial downloads will restart from the beginning.", "Clean Up"):
-        run_changes(frame, "Clean Up", lambda: work.cleanup(frame, selected))
+                            "to the Recycle Bin? Staged downloads may restart. Tag backups contain the original audio.", "Clean Up"):
+        run_changes(frame, "Clean Up", lambda: work.cleanup(frame, selected, choices["age"]))
 
 
 def run_changes(frame, title, action):
@@ -280,15 +281,9 @@ def edit_metadata(frame, book):
                    for g in profile["groups"] if g["asin"] == asin and g["kind"] == "converted" and g["managed"] and g["complete"]
                    for name, size in zip(g["paths"], g["sizes"])]
         if changes:
-            def tag():
-                result = work.service.run(dict(action="tags", root=str(frame.store.root), encoder=str(frame.tools.ffmpeg),
-                                               metadata=fields, changes=changes))
-                if result.get("problem"):
-                    raise ValueError(result["problem"])
-                work.remap_receipts(frame, {}, {item["path"]: item["size"] for item in result["items"]}, [])
-                return True
-            if not run_changes(frame, "Update Metadata", tag):
-                return
+            if run_changes(frame, "Update Metadata", lambda: work.update_tags(frame, owner, asin, fields, changes)):
+                frame.library.show_cached_catalogue()
+            return
     frame.settings["edits"].setdefault(owner, {})[asin] = fields
     frame.save_settings()
     frame.library.show_cached_catalogue()

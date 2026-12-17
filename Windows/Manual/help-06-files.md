@@ -59,11 +59,15 @@ Set the new naming rules in **Files** and choose **File > Reorganise Library…*
 
 Choose **File > Undo Reorganisation…** to preview reversing the latest move on this computer. Check for conflicts and make sure the files have not changed since the move.
 
+If DownAudible closes during a move, cleanup or metadata edit, reconnect the library drive and open the same library on this computer. DownAudible checks the saved catalogue before it restores or finishes the file changes. If a file has changed again, keep both copies and review the path in the message.
+
 ## Review storage and clean up
 
 Open **File > Storage and Cleanup…**. Review space by format, free space and unmatched audio. Use **File > Re-scan Files for Changes** to match files added outside the app.
 
-Select the old partial downloads and verified duplicate conversions you want to remove. Check the copy marked **Keep**. Choose **Review Cleanup…** and confirm to move the selected files to the Recycle Bin. A removed partial file must download again. Unmatched audio, linked files and protected copies stay in place. Change the scan options in [Storage settings](help-12-settings.md).
+Wait for transfers and uploads to finish. Select the temporary files, original audio from metadata edits or duplicate conversions you want to remove. Removing staged audio can make a download start again. Removing an original tag backup discards the copy from before the edit.
+
+For each duplicate, check the copy marked **Keep**. DownAudible requires a complete, managed copy for the same account, book, format and conversion settings. Choose **Review Cleanup…** and confirm to move the selected files to the Recycle Bin. A removed partial file must download again. Unmatched audio, linked files and protected copies stay in place. Change the scan options in [Storage settings](help-12-settings.md).
 
 ## Templates
 
