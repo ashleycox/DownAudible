@@ -12,7 +12,7 @@ from .archive import ArchiveError, ArchiveLayout
 from .download_presets import matching_preset, validate_conversions
 from .preset_views import PresetActions, restore_download_defaults_dialog
 from .media import AUDIO_FORMATS, valid_activation_bytes
-from .queue import RETRYABLE, accepts_activation_bytes
+from .queue import RETRYABLE, accepts_activation_bytes, same_download_folder
 from .report_list import report_list
 from .settings_views import DOWNLOAD_CHOICES, Form, PresetEditor, SettingsPage, labeled, place_dialog, save_settings_changes
 from .workspace_layout import WorkspacePanel
@@ -21,6 +21,35 @@ from .state import DEFAULT_CONVERSION, DEFAULT_DOWNLOAD, OPEN_AFTER_SAVING, nati
 
 OUTPUT_FORMATS = (("m4b", "M4B"), ("m4a", "M4A"), ("mp3", "MP3"))
 CHAPTER_MODES = (("single", "One file"), ("separate", "Separate chapter files"))
+
+
+def retry_folder_dialog(parent, current, folders):
+    dialog = wx.Dialog(parent, title="Where should DownAudible save these downloads?",
+                       style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+    margin = dialog.FromDIP(12)
+    layout = wx.BoxSizer(wx.VERTICAL)
+    for label, paths in (("Current folder", [current]), ("Saved for these downloads", folders)):
+        layout.Add(wx.StaticText(dialog, label=label), 0, wx.TOP | wx.LEFT, margin)
+        style = wx.TE_READONLY | (wx.TE_MULTILINE if len(paths) > 1 else 0)
+        field = wx.TextCtrl(dialog, value="\n".join(paths), style=style, name=label)
+        layout.Add(field, int(len(paths) > 1), wx.EXPAND | wx.LEFT | wx.RIGHT, margin)
+    detail = wx.StaticText(dialog, label="Switching folders leaves the original partial audio in place and "
+                           "resumes any partial audio in the current folder.")
+    detail.Wrap(dialog.FromDIP(460))
+    layout.Add(detail, 0, wx.EXPAND | wx.ALL, margin)
+    actions = dialog.CreateStdDialogButtonSizer(wx.YES_NO | wx.CANCEL)
+    current_button = dialog.FindWindow(wx.ID_YES)
+    current_button.SetLabel("Use Current Folder")
+    dialog.FindWindow(wx.ID_NO).SetLabel("Use Original Folder" if len(folders) == 1 else "Use Original Folders")
+    dialog.SetEscapeId(wx.ID_CANCEL)
+    dialog.SetAffirmativeId(wx.ID_YES)
+    dialog.Bind(wx.EVT_BUTTON, lambda event: dialog.EndModal(wx.ID_NO), id=wx.ID_NO)
+    layout.Add(actions, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, margin)
+    dialog.SetSizerAndFit(layout)
+    dialog.CentreOnParent()
+    current_button.SetDefault()
+    current_button.SetFocus()
+    return dialog
 
 
 def selected_rows(control):
@@ -564,23 +593,44 @@ class TransfersPanel(WorkspacePanel):
         batch = self.shown_batch()
         if batch is None:
             return
-        identifiers = {job["id"] for job in self.selected()} if selected else None
-        if selected and not identifiers:
+        jobs = self.selected() if selected else batch["jobs"]
+        identifiers = {job["id"] for job in jobs if job["status"] in RETRYABLE}
+        if not identifiers:
             return
-        if restart:
-            jobs = self.selected() if selected else batch["jobs"]
-            identifiers = {job["id"] for job in jobs if self.can_restart(job, batch)}
-            if not identifiers:
-                self.frame.set_status("No partial audio is available to restart in this batch.")
+        current = self.frame.settings["archive_root"]
+        saved = self.frame.queue.retry_folders(batch["id"], identifiers, restart=restart)
+        folders = list(dict.fromkeys(folder for folder in saved.values() if folder))
+        if restart and not folders:
+            self.frame.set_status("No partial audio is available to restart in this batch.")
+            return
+        destination = None
+        different = [folder for folder in folders if not same_download_folder(folder, current)]
+        if different:
+            with retry_folder_dialog(self, current, folders) as dialog:
+                answer = dialog.ShowModal()
+            if answer == wx.ID_YES:
+                destination = current
+            elif answer != wx.ID_NO:
                 return
-            with wx.MessageDialog(self, "Restart these downloads from the beginning? Partial audio will be removed.",
-                                  "Restart Incomplete Downloads", wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION) as dialog:
+        if restart and (not destination or len(different) < len(folders)):
+            message = ("Restart the downloads staying in their original folder? This removes their partial audio.\n\n"
+                       + "\n".join([current] if destination else folders))
+            with wx.MessageDialog(self, message, "Restart Incomplete Downloads",
+                                  wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION) as dialog:
                 if dialog.ShowModal() != wx.ID_YES:
                     return
-        self.retry_batch(batch["id"], identifiers, restart=restart)
+        if current != self.frame.settings["archive_root"]:
+            self.frame.set_status("The download folder changed. Review the batch and try again.")
+            return
+        self.retry_batch(batch["id"], identifiers, restart=restart, destination=destination, expected_folders=saved)
 
     def retry_batch(self, batch_id, identifiers, **options):
-        if self.frame.queue.retry(batch_id, identifiers, **options):
+        try:
+            started = self.frame.queue.retry(batch_id, identifiers, **options)
+        except (OSError, ValueError, RuntimeError) as error:
+            self.frame.error(str(error), "Could Not Retry Transfers")
+            return
+        if started:
             self.active_batch = None
             self.refresh()
 

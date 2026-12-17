@@ -12,6 +12,12 @@ Open **Downloads** to follow downloads and conversions. Each row shows whether t
 
 **Cancel Batch** stops the current work. **Retry Incomplete** queues the unfinished items again. In the toolbar’s **Download Actions** menu, **Restart Incomplete Downloads…** discards saved partial audio and downloads those titles from the start. **Clear Completed** removes jobs that finished without warnings. The menu stays available when the list is empty, with unavailable actions dimmed.
 
+If a download was set to save somewhere else, DownAudible asks where to put it when you retry or restart. Choose **Use Current Folder** to use the folder in **Settings > Files**, or **Use Original Folder** to keep the location you chose for that download. The choice applies only to the downloads you retry.
+
+![The folder choice shows the current destination and the folder saved for this download.](images/retry-folder.png)
+
+Switching folders leaves the original partial audio in place. DownAudible resumes any partial audio in the new folder or starts a new download there. **Restart** asks for confirmation before removing partial audio for downloads that stay in their original folder.
+
 ![Download Actions menu showing Restart Incomplete Downloads, Clear Completed, and Remove from List.](images/transfer-actions.png)
 
 ![Downloads batch with two books done, three unfinished, and the Retry Incomplete button.](images/transfers.png)
@@ -32,7 +38,7 @@ When no batch is running, click a row’s **Remove from List** button to remove 
 
 ## Add books to the current batch
 
-While downloads are running, select more titles from the same account in **Library**. Use **Add Selected to Queue…** from the **Download** toolbar menu or **Audiobooks > Download**. Use **Add Visible Results to Queue…** to add the books shown by your search and filters. Review the count before adding them. The added jobs use the current batch’s destination and options. Each title can appear once in a batch.
+While downloads are running, select more titles from the same account in **Library**. Use **Add Selected to Queue…** from the **Download** toolbar menu or **Audiobooks > Download**. Use **Add Visible Results to Queue…** to add the books shown by your search and filters. Review the count before adding them. The added jobs use the running downloads’ destination and options. If the downloads use several folders, wait for them to finish before starting another batch. Each title can appear once in a batch.
 
 ![Library Download menu showing Add Selected to Queue and Add Visible Results to Queue.](images/download-queue.png)
 

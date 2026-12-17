@@ -68,6 +68,9 @@ extension HelpCapture {
     }
 
     func captureAlerts() throws {
+        try captureAlert("retry-folder", WorkspaceModel.retryFolderAlert(
+            [URL(filePath: "/Users/Shared/Audiobooks")], current: URL(filePath: "/Volumes/Books/Audiobooks")
+        ))
         try captureAlert("reset-settings", GeneralPreferencesView.resetAlert())
         try captureAlert("download-restore-defaults", DownloadPresetControls.restoreDefaultsAlert())
         if let book = model.books.first {

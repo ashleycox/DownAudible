@@ -2123,6 +2123,36 @@ struct ArchiveChecks {
         var interrupted = saved.transfers[0]
         interrupted.status = .interrupted
         check(interrupted.canRestart)
+
+        var retryBatch = savedBatch
+        retryBatch.layout = layout.moved(to: partialRoot)
+        retryBatch.work.append(.library(book, matches: []))
+        let other = Transfer(title: book.title, status: .failed("Interrupted"))
+        var items = [interrupted, failed, other]
+        let destination = workspace.appending(path: "Redirected")
+        let target = try IncompleteDownloads.audioFolder(
+            for: book.id, account: account.id.uuidString, root: destination, restart: false
+        ).appending(path: "book.aax.partial")
+        try Data("target".utf8).write(to: target)
+        check(retryBatch.downloadGroups(items, indices: [0, 1]) == [partialRoot: [0]])
+        retryBatch.prepareRetry(&items, indices: [0, 1], redirect: [0], to: destination, restart: true)
+        check(items[0].partialFolder == nil && items[0].restartPending == false)
+        check(items[1].downloadDestination == nil && items[2].downloadDestination == nil)
+        check(retryBatch.layout(for: items[0]).moved(to: layout.root) == layout)
+        check(retryBatch.layout(for: items[2]).root == partialRoot)
+        let retrySnapshot = TransferQueueSnapshot(batch: retryBatch, transfers: items)
+        let decoded = try JSONDecoder().decode(TransferQueueSnapshot.self, from: JSONEncoder().encode(retrySnapshot))
+        check(retryBatch.downloadGroups(decoded.transfers, indices: [0, 1, 2]) == [destination: [0], partialRoot: [2]])
+        _ = try IncompleteDownloads.audioFolder(for: book.id, account: account.id.uuidString,
+            root: retryBatch.layout(for: decoded.transfers[0]).root, restart: decoded.transfers[0].restartPending == true)
+        check(try Data(contentsOf: target) == Data("target".utf8))
+        check(try Data(contentsOf: partialFile) == Data("partial".utf8))
+        let moved = workspace.appending(path: "Moved")
+        try retryBatch.relocate(from: destination, to: moved, files: [:], transfers: &items)
+        check(retryBatch.layout(for: items[0]).root == moved && retryBatch.layout.root == partialRoot)
+        retryBatch.prepareRetry(&items, indices: [0], redirect: [], to: destination, restart: true)
+        check(items[0].restartPending == true && items[0].downloadDestination == moved)
+
         try FileManager.default.removeItem(at: partialFile)
         check(!interrupted.canRestart)
         guard case .library(let savedBook, let matches) = savedBatch.work[0],

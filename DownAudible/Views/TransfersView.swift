@@ -2,15 +2,9 @@ import AppKit
 import SwiftUI
 
 struct TransfersView: View {
-    private struct RestartRequest {
-        let ids: [UUID]
-        let historyID: UUID?
-    }
-
     var model: WorkspaceModel
     @Binding var requestingBatchRestart: Bool
     @State private var selection: Set<UUID> = []
-    @State private var restartRequest: RestartRequest?
     @State private var notificationScrollTarget: UUID?
     @State private var missingNotificationJobs = false
 
@@ -71,20 +65,6 @@ struct TransfersView: View {
                 .labelStyle(.iconOnly)
                 .appHelp("Download Actions")
             }
-        }
-        .confirmationDialog(
-            "Restart from the beginning?",
-            isPresented: Binding { restartRequest != nil } set: { if !$0 { restartRequest = nil } },
-            titleVisibility: .visible,
-            presenting: restartRequest
-        ) { request in
-            Button("Restart Downloads") {
-                model.retryTransfers(request.ids, restartIncomplete: true, historyID: request.historyID)
-            }
-                .keyboardShortcut(.defaultAction)
-                .appHelp("Discard the selected partial downloads and start them again.")
-        } message: { _ in
-            Text("DownAudible will discard the temporary audio for these incomplete downloads. Files already saved in the archive stay available.")
         }
         .onChange(of: requestingBatchRestart, initial: true) {
             guard requestingBatchRestart else { return }
@@ -148,7 +128,7 @@ struct TransfersView: View {
 
     private func askToRestart(_ transfers: [Transfer], historyID: UUID?) {
         guard !transfers.isEmpty else { return }
-        restartRequest = RestartRequest(ids: transfers.map(\.id), historyID: historyID)
+        model.retryTransfers(transfers.map(\.id), restartIncomplete: true, historyID: historyID)
     }
 
     private func selectedTransfers(_ ids: Set<UUID>) -> TransferSelection {

@@ -1559,7 +1559,8 @@ final class WorkspaceModel {
         guard !additions.isEmpty, var batch = lastBatch else { return }
         let firstNewIndex = batch.work.count
         batch.work += additions.map { .library($0, matches: sourceFiles(for: $0)) }
-        transfers += additions.map { Transfer(title: $0.title) }
+        let destination = scheduledTransferIndices.first.flatMap { transfers[$0].downloadDestination }
+        transfers += additions.map { Transfer(title: $0.title, downloadDestination: destination) }
         scheduledTransferIndices.append(contentsOf: firstNewIndex..<batch.work.count)
         lastBatch = batch
         transferHistorySelection = nil
@@ -1661,6 +1662,50 @@ final class WorkspaceModel {
 
     func retryBatch() { retryTransfers(displayedTransfers.map(\.id), historyID: transferHistorySelection) }
 
+    static func retryFolderAlert(_ folders: [URL], current: URL) -> NSAlert {
+        let prompt = NSAlert()
+        prompt.messageText = "Where should DownAudible save these downloads?"
+        prompt.informativeText = """
+        Current folder
+        \(current.path)
+
+        Saved for these downloads
+        \(folders.map(\.path).joined(separator: "\n"))
+
+        Switching folders leaves the original partial audio in place and resumes any partial audio in the current folder.
+        """
+        prompt.addButton(withTitle: "Use Current Folder")
+        prompt.addButton(withTitle: folders.count == 1 ? "Use Original Folder" : "Use Original Folders")
+        prompt.addButton(withTitle: "Cancel")
+        return prompt
+    }
+
+    private func confirmRetryFolders(_ groups: [URL: [Int]], current: URL, restart: Bool) -> Set<Int>? {
+        let folders = groups.keys.sorted { $0.path < $1.path }
+        let currentPath = PortableArchive.normalizedRoot(current).path
+        let different = folders.filter { PortableArchive.normalizedRoot($0).path != currentPath }
+        var redirected = Set<Int>()
+        if !different.isEmpty {
+            let prompt = Self.retryFolderAlert(folders, current: current)
+            switch prompt.runModal() {
+            case .alertFirstButtonReturn: redirected = Set(different.flatMap { groups[$0] ?? [] })
+            case .alertSecondButtonReturn: break
+            default: return nil
+            }
+        }
+        let retained = redirected.isEmpty ? folders : folders.filter { !different.contains($0) }
+        if restart && !retained.isEmpty {
+            let prompt = NSAlert()
+            prompt.messageText = "Restart the downloads staying in their original folder?"
+            prompt.informativeText = "This removes their partial audio. Files already saved stay available.\n\n"
+                + retained.map(\.path).joined(separator: "\n")
+            prompt.addButton(withTitle: "Restart Downloads").hasDestructiveAction = true
+            prompt.addButton(withTitle: "Cancel")
+            guard prompt.runModal() == .alertFirstButtonReturn else { return nil }
+        }
+        return redirected
+    }
+
     func retryTransfers(_ ids: [UUID], restartIncomplete: Bool = false, historyID: UUID? = nil) {
         guard canRetryBatch(historyID) else { return }
         let historicalBatch = transferHistory.first { $0.id == historyID }
@@ -1676,6 +1721,15 @@ final class WorkspaceModel {
             show("Check the folder and filename templates", error: ArchiveError.invalidTemplate)
             return
         }
+        let current = outputDirectory
+        let groups = batch.downloadGroups(items, indices: selected)
+        guard let redirect = confirmRetryFolders(groups, current: current, restart: restartIncomplete),
+              canRetryBatch(historyID), !maintenanceBusy, !changingLibrary, !readOnlyLibrary, libraryAvailable,
+              current == outputDirectory else { return }
+        let latest = historyID == nil ? transfers : transferHistory.first { $0.id == historyID }?.transfers
+        guard let latest, latest.map(\.id) == items.map(\.id),
+              batch.downloadGroups(latest, indices: selected) == groups,
+              selected.allSatisfy({ latest[$0].canRetry && (!restartIncomplete || latest[$0].canRestart) }) else { return }
         for index in selected {
             if case .library(let book, _) = batch.work[index], activeAccountID == batch.account?.id {
                 let requiresDownload = restartIncomplete || batch.repairsArchive == true || batch.forcesRemoteAudio == true
@@ -1695,7 +1749,8 @@ final class WorkspaceModel {
             transfers = historicalBatch.transfers
         }
         batch.automated = false
-        run(batch, indices: selected, restartIncomplete: restartIncomplete)
+        batch.prepareRetry(&transfers, indices: selected, redirect: redirect, to: current, restart: restartIncomplete)
+        run(batch, indices: selected)
     }
 
     func clearCompletedTransfers() {

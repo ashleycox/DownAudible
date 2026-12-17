@@ -259,7 +259,7 @@ class JobRunner:
         directory = self.data_dir / "Receipts"
         legacy_paths = ()
         if replacement or settings["existing_files"] == "new" or options.get("repair") or job.get("pdf_backfill"):
-            receipt_id = replacement or job["id"]
+            receipt_id = replacement or job.get("receipt_id") or job["id"]
         else:
             names = asdict(layout)
             names["root"] = os.path.normcase(str(layout.root))

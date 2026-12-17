@@ -31,22 +31,23 @@ extension WorkspaceModel {
             for index in selected {
                 transfers[index].status = .waiting
                 transfers[index].didRetryAudible = nil
-                if restartIncomplete { transfers[index].restartPending = true }
             }
         }
         var startedBatch = batch
         startedBatch.startedAt = .now
         lastBatch = startedBatch
         scheduledTransferIndices = selected
-        acceptingDownloadRunID = batch.options.downloadAudio && batch.work.first?.isDownload == true
-            && batch.requirements == nil && batch.repairsArchive != true && batch.forcesRemoteAudio != true ? UUID() : nil
+        let canAddDownloads = batch.options.downloadAudio && batch.work.first?.isDownload == true
+            && batch.requirements == nil && batch.repairsArchive != true && batch.forcesRemoteAudio != true
+            && batch.downloadGroups(transfers, indices: selected).count == 1
+        acceptingDownloadRunID = canAddDownloads ? UUID() : nil
         transferHistorySelection = nil
         if batch.automated != true { page = .transfers }
 
         activeTransfer = Task { [self] in
-            let partialFolders = await partialFolders(for: batch)
+            let partials = await partialFolders(for: batch, transfers: transfers, indices: selected)
             for index in selected {
-                transfers[index].partialFolder = batch.work[index].bookID.flatMap { partialFolders[$0] }
+                transfers[index].partialFolder = partials[index]
             }
             await persistQueue()
             await withTaskGroup(of: Int.self) { group in
@@ -187,7 +188,9 @@ extension WorkspaceModel {
             return
         }
         let id = transfers[index].id
-        let job = Task { await process(batch, at: index) }
+        var jobBatch = batch
+        jobBatch.layout = batch.layout(for: transfers[index])
+        let job = Task { await process(jobBatch, at: index) }
         activeJobs[id] = job
         defer { activeJobs.removeValue(forKey: id) }
         await withTaskCancellationHandler {
@@ -382,15 +385,15 @@ extension WorkspaceModel {
             guard let snapshot = try await queue.load() else { return }
             transferHistory = snapshot.history
             guard let batch = snapshot.batch else { return }
-            let partialFolders = await partialFolders(for: batch)
+            let partials = await partialFolders(for: batch, transfers: snapshot.transfers, indices: Array(batch.work.indices))
             lastBatch = batch
-            transfers = zip(snapshot.transfers, batch.work).map { saved, work in
+            transfers = snapshot.transfers.enumerated().map { index, saved in
                 var transfer = saved
                 if !saved.isFinished {
                     transfer.status = .interrupted
                     transfer.paceResumeAt = nil
                 }
-                transfer.partialFolder = work.bookID.flatMap { partialFolders[$0] }
+                transfer.partialFolder = partials[index]
                 if case .done(_, let note) = saved.status, note?.hasSuffix(Self.legacyBooksImportError) == true {
                     transfer.booksImportPending = true
                 }
@@ -401,11 +404,17 @@ extension WorkspaceModel {
         }
     }
 
-    private func partialFolders(for batch: TransferBatch) async -> [String: URL] {
+    private func partialFolders(for batch: TransferBatch, transfers: [Transfer], indices: [Int]) async -> [Int: URL] {
         guard batch.options.downloadAudio, let account = batch.account else { return [:] }
-        let ids = Set(batch.work.compactMap(\.bookID))
-        guard !ids.isEmpty else { return [:] }
-        return await archive.partialFolders(for: ids, account: archiveID(for: account), root: batch.layout.root)
+        var result: [Int: URL] = [:]
+        for (root, group) in batch.downloadGroups(transfers, indices: indices) {
+            let ids = Set(group.compactMap { batch.work[$0].bookID })
+            let folders = await archive.partialFolders(for: ids, account: archiveID(for: account), root: root)
+            for index in group {
+                result[index] = batch.work[index].bookID.flatMap { folders[$0] }
+            }
+        }
+        return result
     }
 
     func scheduleQueueSave() {

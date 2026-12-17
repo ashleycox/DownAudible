@@ -233,6 +233,31 @@ class DownloadWorkflowTests(unittest.TestCase):
             self.assertEqual(download_example_paths(settings, book, companion_only),
                              [str(root / "extras" / "Example Book")])
 
+    def test_retry_folder_prompt_cancel_keep_switch_and_restart(self):
+        job = {"id": "download", "status": "Failed"}
+        panel = SimpleNamespace(frame=Mock(settings={"archive_root": "Current"}), selected=lambda: [job],
+                                shown_batch=lambda: {"id": "batch", "jobs": [job]}, retry_batch=Mock())
+        saved = {"download": "Original"}
+        panel.frame.queue.retry_folders.return_value = saved
+        with (patch("downaudible_windows.transfer_views.retry_folder_dialog") as prompt,
+              patch("downaudible_windows.transfer_views.wx.MessageDialog") as confirm):
+            dialog = prompt.return_value.__enter__.return_value
+            dialog.ShowModal.side_effect = [wx.ID_CANCEL, wx.ID_NO, wx.ID_YES, wx.ID_NO]
+            confirm.return_value.__enter__.return_value.ShowModal.return_value = wx.ID_NO
+            TransfersPanel.retry(panel, selected=True)
+            TransfersPanel.retry(panel, restart=True)
+            panel.retry_batch.assert_not_called()
+            TransfersPanel.retry(panel, restart=True)
+            panel.retry_batch.assert_called_once_with("batch", {"download"}, restart=True, destination="Current",
+                                                      expected_folders=saved)
+            TransfersPanel.retry(panel)
+            panel.retry_batch.assert_called_with("batch", {"download"}, restart=False, destination=None,
+                                                 expected_folders=saved)
+            panel.frame.queue.retry_folders.return_value = {"download": "Current/."}
+            TransfersPanel.retry(panel)
+            self.assertEqual(dialog.ShowModal.call_count, 4)
+            confirm.assert_called_once()
+
     def test_activation_retry_rejects_invalid_input_and_targets_only_selected_aax_jobs(self):
         job = {"id": "aax", "kind": "Conversion", "source": "Book.aax", "status": "Failed"}
         local = {"id": "local", "kind": "Conversion", "source": "Other.m4b", "status": "Failed"}

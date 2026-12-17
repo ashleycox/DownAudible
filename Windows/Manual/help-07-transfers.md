@@ -8,6 +8,12 @@ In **General**, choose how often to hear progress or keep the app running in the
 
 Choose **Downloads** from the sidebar or press **Ctrl+2**. Each row names the title, job type, status, progress and details. **Cancel Batch** stops pending work and asks running jobs to stop. **Retry Incomplete** queues unfinished jobs again. A warning can appear when a job saves audio but fails to save a companion file.
 
+If a download was set to save somewhere else, DownAudible asks where to put it when you retry or restart. Choose **Use Current Folder** to use the folder in **Settings > Files**, or **Use Original Folder** to keep the location you chose for that download. The choice applies only to the downloads you retry.
+
+![The folder choice shows the current destination and the folder saved for this download.](images/retry-folder.png)
+
+Switching folders leaves the original partial audio in place. DownAudible resumes any partial audio in the new folder or starts a new download there. **Restart** asks for confirmation before removing partial audio for downloads that stay in their original folder.
+
 ![Downloads with sample jobs in completed, failed, and interrupted states, plus the batch progress bar.](images/transfers.png)
 
 ## Work with selected jobs
@@ -29,7 +35,7 @@ Open **Download Actions**, or press Shift+F10 with the transfers list focused to
 
 ## Add more titles to a running batch
 
-In **Library**, select more books from the account that started the downloads. Choose **Audiobooks > Download > Add Selected to Queue…** or **Add Visible Results to Queue…** and confirm the count. The added jobs use the batch’s destination and options. Each title appears once in the batch.
+In **Library**, select more books from the account that started the downloads. Choose **Audiobooks > Download > Add Selected to Queue…** or **Add Visible Results to Queue…** and confirm the count. The added jobs use the running downloads’ destination and options. If the downloads use several folders, wait for them to finish before starting another batch. Each title appears once in the batch.
 
 ## Earlier batches and quitting
 

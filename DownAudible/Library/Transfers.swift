@@ -58,6 +58,7 @@ struct Transfer: Codable, Identifiable, Sendable {
     let title: String
     var status: Status = .waiting
     var files: [URL] = []
+    var downloadDestination: URL?
     var partialFolder: URL?
     var restartPending: Bool?
     var booksImportPending: Bool?

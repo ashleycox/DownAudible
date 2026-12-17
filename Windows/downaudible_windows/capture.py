@@ -46,7 +46,7 @@ from .refusal import RetryAfter
 from .download_presets import built_in_settings, preset_values
 from .settings_views import PAGES, PresetEditor, SettingsDialog, SetupDialog, place_dialog, reset_settings_dialog
 from .state import write_json
-from .transfer_views import DownloadDialog, restore_download_defaults_dialog
+from .transfer_views import DownloadDialog, restore_download_defaults_dialog, retry_folder_dialog
 
 LOG = logging.getLogger(__name__)
 
@@ -688,6 +688,8 @@ def run_capture(frame, directory, smoke=None):
         ("import-openaudible", import_open_audible, None, 600),
         ("library-status", library_status, None, 450),
         ("download-options", download_options, None, 400),
+        ("retry-folder", lambda: retry_folder_dialog(frame, "/media/Books/Audiobooks", ["/home/demo/Audiobooks"])
+         if wx.Platform == "__WXGTK__" else retry_folder_dialog(frame, r"D:\Audiobooks", [r"C:\Audiobooks"]), None, 350),
         ("download-preset-editor", preset_editor, None, 400),
         ("download-restore-defaults", lambda: restore_download_defaults_dialog(frame), None, 350),
         ("download-visible-results", lambda: frame.bulk_download_dialog("Download Visible Results", 3), None, 400),

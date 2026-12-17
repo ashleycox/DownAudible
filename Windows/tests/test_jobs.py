@@ -55,6 +55,23 @@ class LibraryJobTests(TestCase):
         self.assertEqual(audio.read_bytes(), b"synthetic original")
         self.client.run.assert_not_called()
 
+    def test_redirected_new_copy_uses_a_separate_receipt_with_the_same_source(self):
+        audio = self.root / "Matched Audio.m4a"
+        audio.write_bytes(b"synthetic original")
+        self.job["matched_sources"] = [str(audio)]
+        self.settings["existing_files"] = "new"
+        original, _ = self.run_job()
+        target = self.root / "New destination"
+        self.job["receipt_id"] = "redirected"
+        self.job["options"]["destination"] = str(target)
+        redirected, _ = self.run_job()
+        self.assertTrue(redirected)
+        self.assertTrue(all(path.is_relative_to(target) for path in redirected))
+        self.assertTrue(all(path.exists() for path in original))
+        self.assertTrue(set(original).isdisjoint(redirected))
+        self.client.run.assert_not_called()
+        self.assertEqual(self.run_job()[0], redirected)
+
     def test_multiple_outputs_retry_only_unfinished_group_and_send_selected_copy(self):
         audio = self.root / "Source.m4a"
         audio.write_bytes(b"original")

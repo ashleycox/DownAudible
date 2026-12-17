@@ -13,7 +13,7 @@ from downaudible_windows.audible import AudibleClient
 from downaudible_windows.jobs import JobRunner
 from downaudible_windows.pacing import DownloadDeferred
 from downaudible_windows.queue import BatchQueue
-from downaudible_windows.state import read_json, write_json
+from downaudible_windows.state import DEFAULTS, read_json, write_json
 
 SETTINGS = {"download_limit": 1, "conversion_limit": 1, "continue_after_error": True}
 DATE = "2026-11-23T00:00:00+00:00"
@@ -272,6 +272,81 @@ class BatchQueueTests(TestCase):
             self.assertTrue(self.finished.wait(5))
             self.assertNotIn("activation_reference", queue.snapshot()["current"]["jobs"][0])
             self.assertEqual(credentials["edit"], "")
+
+    def test_retry_reports_and_moves_the_download_folder(self):
+        settings = dict(SETTINGS, archive_root="/Batch Archive")
+        jobs = [
+            failed_job("saved", "Download", book={"asin": "DEMO000001"}, options={}),
+            failed_job("chosen", "Download", book={"asin": "DEMO000002"}, options={"destination": "/Chosen Archive"}),
+            failed_job("conversion", "Conversion", source="Other.aax", destination="/Converted"),
+        ]
+        write_json(self.path, {"current": {"id": "batch", "date": DATE, "jobs": jobs, "settings": settings}, "history": []})
+        folders = {}
+
+        def run(job, settings, *args):
+            folders[job["id"]] = BatchQueue.download_folder(job, settings) if job["kind"] == "Download" else None
+            raise RuntimeError("Synthetic retry failure")
+
+        queue = self.create(run)
+        self.assertEqual(queue.retry_folders("batch"), {"saved": "/Batch Archive", "chosen": "/Chosen Archive"})
+        self.assertEqual(queue.retry_folders("batch", {"chosen"}), {"chosen": "/Chosen Archive"})
+        self.assertEqual(queue.retry_folders("missing"), {})
+        with self.assertRaisesRegex(ValueError, "downloads changed"):
+            queue.retry("batch", destination="/Current Archive", expected_folders={"saved": "/Batch Archive"})
+        self.assertEqual(queue.snapshot()["current"]["jobs"], jobs)
+
+        self.assertEqual(queue.retry("batch", destination="/Current Archive"), 3)
+        self.assertTrue(self.finished.wait(5))
+        self.assertEqual(folders, {"saved": "/Current Archive", "chosen": "/Current Archive", "conversion": None})
+        saved = read_json(self.path)["current"]["jobs"]
+        self.assertEqual(saved[2]["destination"], "/Converted")
+        self.assertNotIn("destination", saved[2].get("options", {}))
+
+        self.finished.clear()
+        self.assertEqual(queue.retry("batch", {"saved"}), 1)
+        self.assertTrue(self.finished.wait(5))
+        self.assertEqual(folders["saved"], "/Current Archive")
+
+    def test_redirected_restart_preserves_both_partials_and_only_redirects_selected_downloads(self):
+        runner = JobRunner(self.folder, None, None)
+        old, new = (str(self.folder / name) for name in ("Original", "Current"))
+        settings = dict(DEFAULTS, archive_root=old, existing_files="new", download_limit=1)
+        first, second = [dict(request(asin), id=asin, status="Failed", detail="", files=[])
+                         for asin in ("first", "second")]
+        second.update(restart=True, replacement_id="original-receipt")
+        history = {"id": "older", "date": DATE, "jobs": [first, second], "settings": settings}
+        write_json(self.path, {"current": None, "history": [history]})
+        partials = []
+        for folder in (old, new):
+            stage = runner.stage_for(second, dict(settings, archive_root=folder))
+            partial = stage.prepare() / "book.aax.partial"
+            partial.write_text(folder)
+            partials.append(partial)
+
+        def run(job, settings, *args):
+            runner.stage_for(job, settings).prepare(job.get("restart", False))
+            self.started.set()
+            self.release.wait(5)
+            raise RuntimeError("Synthetic failure")
+
+        queue = self.create(run, has_partial=runner.has_partial)
+        self.assertEqual(queue.retry_folders("older", restart=True), {"second": old})
+        self.assertEqual(queue.retry("older", {"second"}, restart=True, destination=new), 1)
+        self.assertTrue(self.started.wait(5))
+        self.assertEqual(queue.submit([request("added")], settings, add=True), 1)
+        self.release.set()
+        self.assertTrue(self.finished.wait(5))
+        self.assertEqual([path.read_text() for path in partials], [old, new])
+        saved = read_json(self.path)["current"]
+        self.assertEqual(saved["settings"]["archive_root"], old)
+        self.assertEqual(saved["jobs"][0], first)
+        self.assertFalse(saved["jobs"][1]["restart"])
+        self.assertNotIn("replacement_id", saved["jobs"][1])
+        self.assertNotIn(saved["jobs"][1]["receipt_id"], ("original-receipt", "second"))
+        self.assertEqual([job["options"]["destination"] for job in saved["jobs"][1:]], [new, new])
+        self.assertEqual(self.create(run).retry_folders("older"), {
+            "first": old, "second": new, saved["jobs"][2]["id"]: new,
+        })
 
     def test_aax_retry_write_failure_discards_new_vault_entry(self):
         old_reference = "activation-previous"

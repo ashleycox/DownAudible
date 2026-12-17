@@ -61,6 +61,14 @@ def validate_saved_queue(state):
             validate_saved_job(job, job_ids)
 
 
+def same_download_folder(first, second):
+    try:
+        return Path(first).resolve() == Path(second).resolve()
+    except (OSError, RuntimeError, ValueError):
+        # The old volume may be disconnected.
+        return Path(first) == Path(second)
+
+
 def validate_saved_job(job, job_ids):
     if not isinstance(job, dict):
         raise TypeError("A saved transfer has an invalid format.")
@@ -248,13 +256,21 @@ class BatchQueue:
             current = self.state["current"]
             return bool(self.running) or bool(current and any(job["status"] == "Waiting" for job in current["jobs"]))
 
+    @classmethod
+    def _active_download(cls, batch):
+        jobs = [job for job in batch["jobs"] if job["status"] in ACTIVE and job["kind"] == "Download"]
+        if not jobs:
+            return None
+        folders = {cls.download_folder(job, batch["settings"]) for job in jobs}
+        return jobs[0] if len(folders) == 1 else None
+
     def download_addition_state(self, account):
         with self.lock:
             batch = self.state["current"]
             if not self.pending or self.closing or self.cancelled_batch or not batch or not account or batch["settings"].get("completing"):
                 return None
-            first = batch["jobs"][0]
-            if first["kind"] != "Download" or first.get("account_id") != account or first["options"].get("repair"):
+            first = self._active_download(batch)
+            if not first or first.get("account_id") != account or first["options"].get("repair"):
                 return None
             if not batch["settings"].get("continue_after_error", True) and (
                 self.events.get("downloadFailed") or self.events.get("conversionFailed")
@@ -266,8 +282,8 @@ class BatchQueue:
     def download_addition_audio(self, batch_id):
         with self.lock:
             batch = self.state["current"]
-            if batch and batch["id"] == batch_id and batch["jobs"]:
-                return batch["jobs"][0]["options"].get("downloadAudio", True)
+            if batch and batch["id"] == batch_id and (job := self._active_download(batch)):
+                return job["options"].get("downloadAudio", True)
             return None
 
     def submit(self, jobs, settings, *, add=False, expected_batch=None):
@@ -291,13 +307,12 @@ class BatchQueue:
                     raise ValueError("Wait for the current batch, or add these books to its queue.")
                 if self.cancelled_batch:
                     raise ValueError("Wait for the cancelled batch to stop before adding downloads.")
-                current_jobs = current["jobs"]
                 account = jobs[0].get("account_id")
                 state = self.download_addition_state(account)
                 if state is None or any(job.get("account_id") != account or job["kind"] != "Download" for job in jobs):
                     raise ValueError("Only an active download batch that accepts more books can take downloads from the same account.")
                 _, existing = state
-                options = current_jobs[0]["options"]
+                options = self._active_download(current)["options"]
                 additions = []
                 for job in jobs:
                     asin = job["book"]["asin"]
@@ -625,27 +640,54 @@ class BatchQueue:
             self.closing = False
             self.changed()
 
-    def retry(self, batch_id, identifiers=None, *, restart=False, prepare_activation=None):
+    def _retry_jobs(self, batch, identifiers, restart):
+        return [
+            job for job in batch["jobs"]
+            if (identifiers is None or job["id"] in identifiers)
+            and job["status"] in RETRYABLE
+            and (not restart or (
+                job["kind"] == "Download" and (self.has_partial is None or self.has_partial(job, batch["settings"]))
+            ))
+        ]
+
+    @staticmethod
+    def download_folder(job, settings):
+        return job.get("options", {}).get("destination") or settings.get("archive_root")
+
+    def _retry_batch(self, batch_id):
+        return next((batch for batch in [self.state["current"], *self.state["history"]]
+                     if batch and batch["id"] == batch_id), None)
+
+    def _download_folders(self, batch, jobs):
+        return {job["id"]: self.download_folder(job, batch["settings"]) for job in jobs if job["kind"] == "Download"}
+
+    def retry_folders(self, batch_id, identifiers=None, *, restart=False):
+        """Snapshot eligible download destinations so a prompt only authorises these jobs."""
+        with self.lock:
+            batch = self._retry_batch(batch_id)
+            if batch is None:
+                return {}
+            return self._download_folders(batch, self._retry_jobs(batch, identifiers, restart))
+
+    def retry(self, batch_id, identifiers=None, *, restart=False, prepare_activation=None,
+              destination=None, expected_folders=None):
         with self.lock:
             if self.closing:
                 raise RuntimeError("DownAudible is closing.")
             if self.pending:
                 raise ValueError("Wait for the current batch to finish.")
             current = self.state["current"]
-            batch = next((batch for batch in [current, *self.state["history"]]
-                          if batch and batch["id"] == batch_id), None)
+            batch = self._retry_batch(batch_id)
             if batch is None:
                 return 0
-            jobs = [
-                job for job in batch["jobs"]
-                if (identifiers is None or job["id"] in identifiers)
-                and job["status"] in RETRYABLE
-                and (not restart or (
-                    job["kind"] == "Download" and (self.has_partial is None or self.has_partial(job, batch["settings"]))
-                ))
-            ]
+            jobs = self._retry_jobs(batch, identifiers, restart)
             if not jobs:
                 return 0
+            folders = self._download_folders(batch, jobs)
+            if expected_folders is not None and folders != expected_folders:
+                raise ValueError("The downloads changed. Review the batch and try again.")
+            redirected = {key for key, folder in folders.items()
+                          if destination and (not folder or not same_download_folder(folder, destination))}
             activation_jobs = [job for job in jobs if accepts_activation_bytes(job)] if prepare_activation else []
             with prepare_activation() if activation_jobs else nullcontext() as reference:
                 previous = deepcopy(self.state)
@@ -656,11 +698,20 @@ class BatchQueue:
                     self.state["current"] = batch
                 batch["settings"]["automated"] = False
                 for job in jobs:
+                    if job["id"] in redirected:
+                        job.setdefault("options", {})["destination"] = str(destination)
+                        # A restart only applies to the partial audio in the folder the user confirmed.
+                        job["restart"] = False
+                        job.pop("replacement_id", None)
+                        # A per-job receipt may list completed files at the old destination.
+                        job["receipt_id"] = str(uuid4())
+                    elif restart:
+                        job.update(restart=True, replacement_id=str(uuid4()))
+                    elif job.get("restart"):
+                        job["restart"] = False
                     self._clear_pacing(job)
                     job.pop("refusal_attempts", None)
                     job.update(status="Waiting", detail=job["detail"] if "refusal_until" in job else "", progress=None)
-                    if restart:
-                        job.update(restart=True, replacement_id=str(uuid4()))
                 for job in activation_jobs:
                     if reference is None:
                         job.pop("activation_reference", None)

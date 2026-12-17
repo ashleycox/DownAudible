@@ -190,6 +190,31 @@ actor TransferQueueStore {
 }
 
 extension TransferBatch {
+    func layout(for transfer: Transfer) -> ArchiveLayout {
+        guard let destination = transfer.downloadDestination else { return layout }
+        return layout.moved(to: destination)
+    }
+
+    func downloadGroups(_ transfers: [Transfer], indices: [Int]) -> [URL: [Int]] {
+        Dictionary(grouping: indices.filter { work[$0].isDownload }) { index in
+            transfers[index].downloadDestination ?? layout.root
+        }
+    }
+
+    func prepareRetry(_ transfers: inout [Transfer], indices: [Int], redirect: Set<Int>, to destination: URL,
+                      restart: Bool) {
+        for index in indices where work[index].isDownload {
+            if redirect.contains(index) {
+                transfers[index].downloadDestination = destination
+                transfers[index].partialFolder = nil
+                // A restart requested for the old folder must never erase audio at the new destination.
+                transfers[index].restartPending = false
+            } else {
+                transfers[index].restartPending = restart
+            }
+        }
+    }
+
     mutating func relocate(from old: URL, to new: URL, files: [URL: URL], transfers: inout [Transfer]) throws {
         func mapped(_ file: URL) -> URL { files[file.standardizedFileURL] ?? file }
         func input(_ source: BookEditSource) throws -> BookEditSource {
@@ -201,8 +226,7 @@ extension TransferBatch {
             return BookEditSource(audio: StoredAudio(url: url, asin: source.audio.asin), revision: revision)
         }
         if layout.root.standardizedFileURL.path == old.path {
-            layout = ArchiveLayout(root: new, template: layout.template, filenameStyle: layout.filenameStyle,
-                                   filenameLength: layout.filenameLength, naming: layout.naming)
+            layout = layout.moved(to: new)
         }
         work = try work.map { item in
             switch item {
@@ -222,6 +246,9 @@ extension TransferBatch {
             localBookOwners = Dictionary(owners.map { (mapped($0.key), $0.value) }, uniquingKeysWith: { a, _ in a })
         }
         for index in transfers.indices {
+            if transfers[index].downloadDestination?.standardizedFileURL.path == old.path {
+                transfers[index].downloadDestination = new
+            }
             transfers[index].files = transfers[index].files.map(mapped)
             if case let .done(url, note) = transfers[index].status { transfers[index].status = .done(mapped(url), note: note) }
             if let partial = transfers[index].partialFolder, let path = PortableArchive.relativePath(of: partial, in: old) {
