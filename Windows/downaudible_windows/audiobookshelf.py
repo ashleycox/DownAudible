@@ -211,10 +211,10 @@ def playable_audio(paths):
 
 def receipt_index(receipts, account, root):
     results = {}
-    for receipt in sorted(receipts.glob("*.json"), key=_last_changed, reverse=True):
+    from .book_files import receipt_rows
+    for _, _, data in sorted(receipt_rows(receipts.parent, folder=receipts), key=lambda item: _last_changed(item[0]), reverse=True):
         try:
-            data = read_json(receipt)
-            if (not isinstance(data, dict) or data.get("account_id") != account
+            if (data.get("account_id") != account or data.get("complete_backup") is False
                     or not isinstance(data.get("asin"), str) or Path(data["root"]).resolve() != root):
                 continue
             results.setdefault(data["asin"], []).append(data)

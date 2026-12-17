@@ -191,6 +191,7 @@ nonisolated struct AudibleBook: Codable, Identifiable, Hashable, Sendable {
     var isAudiblePlus: Bool? = nil
     var isIndefinite: Bool? = nil
     var isbn: String? = nil
+    var removedOn: String? = nil
 
     var id: String { asin }
 }

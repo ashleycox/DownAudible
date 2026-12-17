@@ -4,7 +4,11 @@ from datetime import UTC, datetime
 from hashlib import sha256
 from math import isfinite
 
-from .state import read_json, write_json
+from contextlib import closing
+import json
+import sqlite3
+
+from .state import read_json
 
 ACCESS = ("Indefinite Access", "Audible Plus", "Other Titles", "Unknown")
 PROGRESS = ("Not Started", "In Progress", "Finished", "Unknown")
@@ -71,12 +75,36 @@ class Catalogue:
         name = sha256(account_id.encode("utf-8")).hexdigest()
         return self.folder / f"{name}.json"
 
+    def persist(self, account_id, value):
+        self.folder.mkdir(parents=True, exist_ok=True)
+        try:
+            with closing(sqlite3.connect(self.folder / "Snapshots.sqlite")) as db, db:
+                db.execute("CREATE TABLE IF NOT EXISTS snapshots(account TEXT PRIMARY KEY, payload TEXT NOT NULL)")
+                if value is None:
+                    db.execute("DELETE FROM snapshots WHERE account=?", (account_id,))
+                else:
+                    db.execute("INSERT OR REPLACE INTO snapshots VALUES(?, ?)", (account_id, json.dumps(value)))
+        except sqlite3.Error as exc:
+            raise OSError("Could not save the offline catalogue.") from exc
+        legacy = self.path(account_id)
+        if legacy.exists():
+            legacy.replace(legacy.with_suffix(".previous.json"))
+
+    def _load(self, account_id):
+        file = self.folder / "Snapshots.sqlite"
+        if file.is_file():
+            with closing(sqlite3.connect(file)) as db:
+                row = db.execute("SELECT payload FROM snapshots WHERE account=?", (account_id,)).fetchone()
+                if row:
+                    return json.loads(row[0])
+        return read_json(self.path(account_id))
+
     def get(self, account_id):
         if not account_id:
             return None
         if account_id not in self.entries:
             try:
-                value = read_json(self.path(account_id))
+                value = self._load(account_id)
                 if (not isinstance(value, dict) or value.get("version") != 1 or not isinstance(value.get("books"), list)
                         or not isinstance(value.get("options"), dict) or not isinstance(value.get("date"), str)
                         or not isinstance(value.get("changes"), list)
@@ -88,7 +116,9 @@ class Catalogue:
                     not isinstance(asin, str) or not isinstance(title, str) for asin, title in pending.items()
                 ):
                     value["pending"] = {}
-            except (OSError, ValueError, TypeError, RecursionError):
+                if value and self.path(account_id).is_file():
+                    self.persist(account_id, value)
+            except (OSError, ValueError, TypeError, RecursionError, sqlite3.Error):
                 value = None
             self.entries[account_id] = value
         return self.entries[account_id]
@@ -99,9 +129,12 @@ class Catalogue:
         books = list({book["asin"]: dict(book) for book in books}.values())
         changes = []
         pending = dict(old.get("pending", {})) if old else {}
+        retired = {book["asin"]: book for book in old.get("retired", [])} if old else {}
         if old and old["options"] == scope:
             previous = {book["asin"]: book for book in old["books"]}
             current = {book["asin"]: book for book in books}
+            for asin in previous.keys() - current.keys():
+                retired[asin] = dict(previous[asin], removedOn=(now or datetime.now(UTC)).isoformat())
             for items, other, label in ((current, previous, "Added"), (previous, current, "No longer listed")):
                 changes.extend({"title": book.get("title") or asin, "asin": asin, "change": label}
                                for asin, book in items.items() if asin not in other)
@@ -109,10 +142,13 @@ class Catalogue:
                             if asin in pending or asin not in previous})
         entry = {"version": 1, "date": (now or datetime.now(UTC)).isoformat(), "options": scope,
                  "books": books, "changes": changes, "pending": pending}
+        for book in books:
+            retired.pop(book["asin"], None)
+        entry["retired"] = list(retired.values())
         # Keep a usable in-memory snapshot if the local data folder cannot be written.
         self.entries[account_id] = entry
         if persist:
-            write_json(self.path(account_id), entry)
+            self.persist(account_id, entry)
         return entry
 
     def clear_pending(self, account_id, asins, *, persist=True):
@@ -124,7 +160,7 @@ class Catalogue:
             return
         updated = dict(old, pending=pending)
         if persist:
-            write_json(self.path(account_id), updated)
+            self.persist(account_id, updated)
         self.entries[account_id] = updated
 
     def remove(self, account_id, *, keep_pending=False, persist=True):
@@ -132,11 +168,11 @@ class Catalogue:
         if old and old.get("pending"):
             entry = {"version": 1, "date": "", "options": {}, "books": [], "changes": [], "pending": old["pending"]}
             if persist:
-                write_json(self.path(account_id), entry)
+                self.persist(account_id, entry)
             self.entries[account_id] = entry
             return
         if persist:
-            self.path(account_id).unlink(missing_ok=True)
+            self.persist(account_id, None)
         self.entries[account_id] = None
 
 

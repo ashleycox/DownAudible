@@ -71,6 +71,9 @@ struct LiveLibrary: Codable, Sendable {
         var pending: [String] = []
         var excluded: [String] = []
         var views: [String: View]?
+        var retired: [AudibleBook]?
+        var edits: [String: [String: String]]?
+        var collections: [String: [String]]?
     }
 
     struct Failure: LocalizedError {
@@ -82,7 +85,23 @@ struct LiveLibrary: Codable, Sendable {
     var libraryID = UUID()
     var revision = UUID()
     var profiles: [Profile] = []
-    static let name = "DownAudible Library/Library.json"
+    static let name = "DownAudible Library/Library.sqlite"
+    static let legacy = "DownAudible Library/Library.json"
+
+    static func exists(_ root: URL) -> Bool {
+        [name, legacy].contains { FileManager.default.fileExists(atPath: root.appending(path: $0).path) }
+    }
+
+    func migrate(in root: URL) throws {
+        let old = try PortableArchive.file(Self.legacy, in: root)
+        guard FileManager.default.fileExists(atPath: old.path) else { return }
+        let database = try PortableArchive.file(Self.name, in: root)
+        if !FileManager.default.fileExists(atPath: database.path) {
+            try CatalogueDatabase.save(self, at: database, previous: nil)
+        }
+        guard try CatalogueDatabase(database).header().libraryID == libraryID else { throw Failure("Different library.") }
+        try FileManager.default.moveItem(at: old, to: old.deletingLastPathComponent().appending(path: "Before SQLite-\(UUID()).json"))
+    }
 
     static func location(_ root: URL) -> URL { root.appending(path: name) }
 
@@ -118,8 +137,11 @@ struct LiveLibrary: Codable, Sendable {
 
     static func read(_ root: URL, expecting id: UUID? = nil) throws -> Self {
         let url = try PortableArchive.file(name, in: root)
-        let data = try Data(contentsOf: url)
-        let result = try JSONDecoder().decode(Self.self, from: data)
+        let result = if FileManager.default.fileExists(atPath: url.path) {
+            try CatalogueDatabase(url).load()
+        } else {
+            try JSONDecoder().decode(Self.self, from: Data(contentsOf: PortableArchive.file(legacy, in: root)))
+        }
         guard id == nil || result.libraryID == id else { throw Failure("This folder contains a different library.") }
         try result.validate(in: root)
         return result
@@ -128,22 +150,8 @@ struct LiveLibrary: Codable, Sendable {
     func write(_ root: URL, replacing old: UUID?) throws {
         try validate(in: root)
         let url = try PortableArchive.file(Self.name, in: root)
-        if let old {
-            let current = try Self.read(root, expecting: libraryID)
-            guard current.revision == old else { throw Failure("The library changed on another computer. Reopen it before saving.") }
-            let backup = try PortableArchive.file("DownAudible Library/Previous.json", in: root)
-            try Data(contentsOf: url).write(to: backup, options: .atomic)
-        } else if FileManager.default.fileExists(atPath: url.path) {
-            throw Failure("There is already a library here. Choose Open Library to use it.")
-        }
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.sortedKeys, .withoutEscapingSlashes]
-        let bytes = try encoder.encode(self)
-        _ = try JSONDecoder().decode(Self.self, from: bytes)
-        try bytes.write(to: url, options: old == nil ? .withoutOverwriting : .atomic)
-        let saved = try Self.read(root, expecting: libraryID)
-        guard saved.revision == revision, saved.profiles.map(\.groups.count) == profiles.map(\.groups.count),
-              saved.profiles.map(\.books.count) == profiles.map(\.books.count) else { throw ArchiveError.cannotSaveOutput }
+        if old == nil, Self.exists(root) { throw Failure("This folder already contains a library.") }
+        try CatalogueDatabase.save(self, at: url, previous: old)
     }
 
     final class Lease: Sendable {

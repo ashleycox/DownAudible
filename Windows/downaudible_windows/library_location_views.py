@@ -3,7 +3,7 @@ from pathlib import Path
 
 import wx
 
-from .live_library import LibraryStore, NAME, recover_location
+from .live_library import LibraryStore, exists, recover_location
 from .state import read_json
 
 
@@ -70,7 +70,7 @@ def change_destination(frame):
     settings.update(archive_root=str(store.root), keep_library_together=store.portable)
     if frame.queue.pending or frame.library._refresh_request or store.read_only:
         raise ValueError("Wait for current work to finish and open a writable library.")
-    if root != store.root and (root / NAME).exists():
+    if root != store.root and exists(root):
         if wx.MessageBox("This folder contains a library. Open it separately?", "Open Library",
                          wx.YES_NO | wx.ICON_QUESTION, frame) == wx.YES:
             wx.CallAfter(frame.choose_library, (dict(root=str(root), portable=True), False))

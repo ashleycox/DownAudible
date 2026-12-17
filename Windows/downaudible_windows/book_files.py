@@ -30,8 +30,8 @@ def known_kind(kind):
     return kind in LABELS or kind.startswith(("cover-", INCOMPLETE_PREFIX))
 
 
-def receipt_rows(data_dir):
-    for entry in (data_dir / "Receipts").glob("*.json"):
+def receipt_rows(data_dir, *, folder=None):
+    for entry in (folder if folder is not None else data_dir / "Receipts").glob("*.json"):
         try:
             value = read_json(entry)
             if not isinstance(value, dict):

@@ -25,20 +25,30 @@ nonisolated struct LibraryCatalog: Codable, Sendable {
     let refreshed: Date
     let query: Query
     let changes: Changes?
+    var retired: [AudibleBook]?
+
 
     init(books: [AudibleBook], query: Query, previous: LibraryCatalog?, refreshed: Date = .now) {
         self.books = books
         self.refreshed = refreshed
         self.query = query
+        let current = Set(books.map(\.asin))
+        retired = previous?.retired?.filter { !current.contains($0.asin) } ?? []
         guard let previous, previous.query == query else {
             changes = nil
             return
         }
         let before = Dictionary(previous.books.map { ($0.asin, $0) }, uniquingKeysWith: { first, _ in first })
         let after = Set(books.map(\.asin))
+        let removed = previous.books.filter { !after.contains($0.asin) }
+        retired?.append(contentsOf: removed.map { book in
+            var copy = book
+            copy.removedOn = refreshed.ISO8601Format()
+            return copy
+        })
         changes = Changes(
             added: books.filter { before[$0.asin] == nil },
-            removed: previous.books.filter { !after.contains($0.asin) },
+            removed: removed,
             updated: books.filter { book in
                 guard let old = before[book.asin] else { return false }
                 return old.title != book.title || old.authors != book.authors || old.narrators != book.narrators
@@ -60,7 +70,13 @@ actor LibraryCatalogStore {
 
     func load() throws -> [UUID: LibraryCatalog] {
         do {
-            return try JSONDecoder().decode([UUID: LibraryCatalog].self, from: Data(contentsOf: file))
+            let database = file.deletingPathExtension().appendingPathExtension("sqlite")
+            if FileManager.default.fileExists(atPath: database.path) {
+                return try CatalogueDatabase(database).snapshots()
+            }
+            let legacy = try JSONDecoder().decode([UUID: LibraryCatalog].self, from: Data(contentsOf: file))
+            try save(legacy)
+            return legacy
         } catch CocoaError.fileReadNoSuchFile {
             return [:]
         }
@@ -68,7 +84,17 @@ actor LibraryCatalogStore {
 
     func save(_ catalogs: [UUID: LibraryCatalog]) throws {
         try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try JSONEncoder().encode(catalogs).write(to: file, options: .atomic)
+        let database = file.deletingPathExtension().appendingPathExtension("sqlite")
+        let first = !FileManager.default.fileExists(atPath: database.path)
+        if first { try Data().write(to: database, options: .withoutOverwriting) }
+        do { try CatalogueDatabase(database, writable: true).saveSnapshots(catalogs) }
+        catch {
+            if first { try? FileManager.default.removeItem(at: database) }
+            throw error
+        }
+        if FileManager.default.fileExists(atPath: file.path) {
+            try FileManager.default.moveItem(at: file, to: file.deletingPathExtension().appendingPathExtension("previous.json"))
+        }
     }
 }
 

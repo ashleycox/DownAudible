@@ -76,7 +76,9 @@ final class WorkspaceModel {
     var activationBytes = ""
     private(set) var keepLibraryTogether = false
     private(set) var readOnlyLibrary = false
-    private var libraryID = UUID()
+    private(set) var libraryID = UUID()
+    var metadataEdits: [UUID: [String: [String: String]]] = [:] { didSet { scheduleLibrarySave() } }
+    var smartCollections: [UUID: [String: [String]]] = [:] { didSet { scheduleLibrarySave() } }
     @ObservationIgnored private var libraryDocument: LiveLibrary?
     @ObservationIgnored private var libraryLease: LiveLibrary.Lease?
     @ObservationIgnored private var librarySave: Task<Void, Never>?
@@ -979,7 +981,7 @@ final class WorkspaceModel {
               fileCheckRevision == revision, !Task.isCancelled else { return }
         inventory = current
         scheduleLibrarySave()
-        if discovery == nil && audioImport == nil && !books.isEmpty { scheduleDiscovery() }
+        if discovery == nil && audioImport == nil && !books.isEmpty && !isScanning { scheduleDiscovery() }
         validLocalMatches = valid
         missingLinkedAudio = linked.missing
         exportedFiles = current.mapValues(\.files).filter { !$0.value.isEmpty }
@@ -1041,7 +1043,7 @@ final class WorkspaceModel {
         fallbackFileCheck = Task { [weak self] in
             while !Task.isCancelled {
                 do {
-                    try await Task.sleep(for: .seconds(15))
+                    try await Task.sleep(for: .seconds(self?.outputWatcher == nil ? 30 : 900))
                 } catch {
                     return
                 }
@@ -2545,6 +2547,7 @@ extension WorkspaceModel {
     }
 
     func reviewAudio(in folder: URL, automatic: Bool = false) async {
+        guard !automatic || NSApp.isActive else { return }
         guard canRemoveAccounts, !readOnlyLibrary, libraryAvailable, let account = activeAccount, !books.isEmpty, audioImport == nil,
               downloadRequest == nil, bookEditRequest == nil, !isFinishingForQuit else { return }
         if !automatic {
@@ -2644,7 +2647,7 @@ extension WorkspaceModel {
                   saved.revision == plan.nextRevision {
             let file = LiveLibrary.location(plan.target.storage)
             try FileManager.default.moveItem(at: file, to: file.deletingLastPathComponent()
-                .appending(path: "Interrupted-\(plan.nextRevision).json"))
+                .appending(path: "Interrupted-\(plan.nextRevision).sqlite"))
         }
         defaults.set(plan.index, forKey: indexKey)
         let queueFolder = original ? URL.applicationSupportDirectory.appending(path: "DownAudible") : old.local
@@ -2664,8 +2667,8 @@ extension WorkspaceModel {
     private var currentLocation: Location { Location(id: libraryID, root: outputDirectory, portable: keepLibraryTogether) }
     private var libraryAvailable: Bool {
         guard keepLibraryTogether else { return true }
-        return (try? LiveLibrary.read(outputDirectory, expecting: libraryID).revision) == libraryDocument?.revision
-            && libraryDocument != nil
+        guard let header = try? CatalogueDatabase(LiveLibrary.location(outputDirectory)).header() else { return false }
+        return header.libraryID == libraryID && header.revision == libraryDocument?.revision
     }
 
     private func rememberLibrary() {
@@ -2699,6 +2702,9 @@ extension WorkspaceModel {
             let portableID = profileIDs[id] ?? id
             let books = catalogSnapshots[id]?.books ?? []
             var profile = LiveLibrary.Profile(id: portableID, name: account.name, marketplace: account.marketplace, books: books)
+            profile.retired = catalogSnapshots[id]?.retired
+            profile.edits = metadataEdits[id]
+            profile.collections = smartCollections[id]
             profile.groups = await archive.libraryGroups(in: outputDirectory, account: archiveID(for: account))
             for book in books {
                 let tags = libraryOrganization.tags(for: book.id, account: id)
@@ -2834,7 +2840,7 @@ extension WorkspaceModel {
         var lease: LiveLibrary.Lease?
         do { lease = try LiveLibrary.Lease(target.storage) }
         catch {
-            guard FileManager.default.fileExists(atPath: LiveLibrary.location(target.storage).path) else { throw error }
+            guard LiveLibrary.exists(target.storage) else { throw error }
             let alert = NSAlert()
             alert.messageText = "Open Library Read Only?"
             alert.informativeText = error.localizedDescription
@@ -2844,6 +2850,7 @@ extension WorkspaceModel {
         }
         let document = try LiveLibrary.read(target.storage, expecting: target.id)
         try document.validate(in: target.root)
+        if lease != nil { try document.migrate(in: target.storage) }
         changingLibrary = true
         accountBusy = true
         defer { changingLibrary = false; accountBusy = false }
@@ -2882,6 +2889,8 @@ extension WorkspaceModel {
         profileIDs = Self.load("ProfileMap.\(libraryID)", from: defaults) ?? [:]
         matchesByAccount = Self.load("Matches.\(libraryID)", from: defaults) ?? [:]
         let previousCatalogs = (try? await catalogStore.load()) ?? [:]
+        metadataEdits = [:]
+        smartCollections = [:]
         var restored: [SavedAudibleAccount] = []
         var catalogs: [UUID: LibraryCatalog] = [:]
         var organization = LibraryOrganization()
@@ -2895,6 +2904,9 @@ extension WorkspaceModel {
             restored.append(account)
             if let old = previousCatalogs[id], old.books == profile.books { catalogs[id] = old }
             else { catalogs[id] = LibraryCatalog(books: profile.books, query: .init(apiOptions), previous: nil) }
+            if let retired = profile.retired { catalogs[id]?.retired = retired }
+            metadataEdits[id] = profile.edits
+            smartCollections[id] = profile.collections
             if !unchanged {
                 try await archive.installGroups(profile.groups, account: archiveID(for: account), layout: layout)
             }
@@ -2946,7 +2958,7 @@ extension WorkspaceModel {
             notice = Notice(title: "Library Busy or Unavailable", message: "Check the library location and wait for active jobs to finish.")
             return false
         }
-        if (relocating || target.portable) && FileManager.default.fileExists(atPath: LiveLibrary.location(destination).path) {
+        if (relocating || target.portable) && LiveLibrary.exists(destination) {
             let prompt = NSAlert()
             prompt.messageText = "Open the library in this folder?"
             prompt.informativeText = "This folder already has a DownAudible library. The libraries will stay separate."
@@ -3059,7 +3071,7 @@ extension WorkspaceModel {
                 if old.portable == false { defaults.removeObject(forKey: "LocalLibrary") }
                 let current = try LiveLibrary.read(old.storage, expecting: old.id)
                 if current.revision == previous {
-                    let recovery = LiveLibrary.location(old.storage).deletingLastPathComponent().appending(path: "Retired-\(previous).json")
+                    let recovery = LiveLibrary.location(old.storage).deletingLastPathComponent().appending(path: "Retired-\(previous).sqlite")
                     try FileManager.default.moveItem(at: LiveLibrary.location(old.storage), to: recovery)
                 }
             }

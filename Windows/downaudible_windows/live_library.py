@@ -7,13 +7,20 @@ from pathlib import Path
 import shutil
 from uuid import UUID, uuid4
 
+from . import catalogue_database as database
 from .book_files import archive_receipts, receipt_rows
 from .library_catalog import Catalogue
 from .media_recycle import recycle_source
 from .portable_archive import AUDIO, EXTRAS, Copy, contained_path, digest, perform_copies
 from .state import api_options, load_settings, read_json, write_json
 
-NAME = "DownAudible Library/Library.json"
+NAME = "DownAudible Library/Library.sqlite"
+LEGACY = "DownAudible Library/Library.json"
+
+
+def exists(root):
+    return (root / NAME).exists() or (root / LEGACY).exists()
+
 KINDS = {"audio": "original", "conversion": "converted", "linked_audio": "linked",
          "edited": "edited", "pdf": "pdf", "cover": "cover", "chapters": "chapters",
          "annotations": "annotations", "incomplete_audio-audio": "incomplete"}
@@ -58,7 +65,8 @@ def validate(document, root):
 
 
 def read(root, expected=None):
-    document = read_json(contained_path(root, NAME))
+    path = contained_path(root, NAME)
+    document = database.load(path) if path.exists() else read_json(contained_path(root, LEGACY))
     if document is None:
         raise FileNotFoundError(f"Cannot find the library in {root}.")
     validate(document, root)
@@ -91,16 +99,18 @@ class Lease:
 def commit(root, document, previous=None):
     validate(document, root)
     path = contained_path(root, NAME)
-    if previous:
-        saved = read(root, document["libraryID"])
-        if saved["revision"] != previous:
-            raise ValueError("The library changed. Reopen it before saving.")
-        write_json(contained_path(root, "DownAudible Library/Previous.json"), saved)
-    elif path.exists():
+    if previous is None and exists(root):
         raise FileExistsError("This folder already contains a library.")
-    write_json(path, document)
-    if read(root, document["libraryID"]) != document:
-        raise ValueError("Could not verify the library after saving.")
+    database.save(path, document, previous)
+
+
+def migrate(root, document):
+    target = contained_path(root, NAME)
+    legacy = contained_path(root, LEGACY)
+    if not target.exists():
+        database.save(target, document)
+    if legacy.exists() and database.inspect(target)["libraryID"] == document["libraryID"]:
+        legacy.rename(legacy.with_name(f"Before SQLite-{identity()}.json"))
 
 
 def grouped_files(data, root):
@@ -143,6 +153,9 @@ def snapshot(document, data, root, settings, catalogue):
             book.update({k: v for k, v in item.items() if not k.startswith("_") and v is not None})
             books.append(book)
         profiles.append(dict(id=identifier, name=account["name"], marketplace=account["marketplace"], books=books,
+                             retired=saved.get("retired", []),
+                             edits=settings.get("edits", {}).get(owner, {}),
+                             collections=settings.get("collections", {}).get(owner, {}),
                              groups=sorted(groups[owner].values(), key=lambda group: group["id"]),
                              tags=settings["library_tags"].get(owner, {}),
                              hidden=sorted(settings["library_hidden_books"].get(owner, {})),
@@ -165,7 +178,10 @@ def restore(document, data, root, settings):
         books = profile["books"]
         entry = catalogue.record(owner, books, api_options(settings), persist=False)
         entry["pending"] = {book["asin"]: book["title"] for book in books if book["asin"] in profile["pending"]}
-        write_json(catalogue.path(owner), entry)
+        entry["retired"] = profile.get("retired", [])
+        catalogue.persist(owner, entry)
+        for key in ("edits", "collections"):
+            settings.setdefault(key, {})[owner] = deepcopy(profile.get(key, {}))
         settings["library_tags"][owner] = profile["tags"]
         for kind in ("hidden", "ignored"):
             settings[f"library_{kind}_books"][owner] = {book["asin"]: book["title"] for book in books
@@ -224,7 +240,7 @@ def recover_location(home, location):
                 try:
                     if read(secondary, location["id"])["revision"] == plan["next"]:
                         manifest = secondary / NAME
-                        manifest.rename(manifest.with_name(f"Interrupted-{UUID(plan['next'])}.json"))
+                        manifest.rename(manifest.with_name(f"Interrupted-{UUID(plan['next'])}.sqlite"))
                 finally:
                     with_other.close()
         finally:
@@ -262,8 +278,8 @@ class LibraryStore:
             data = home
             root = Path(load_settings(data / "Settings.json")["archive_root"]).resolve()
             portable = False
-            document = read(data) if (data / NAME).exists() else empty_document()
-            create = not (data / NAME).exists()
+            document = read(data) if exists(data) else empty_document()
+            create = not exists(data)
         if read_only:
             data = home / "Read Only" / uuid4().hex
         settings = load_settings(data / "Settings.json")
@@ -275,6 +291,8 @@ class LibraryStore:
             if not create:
                 document = read(storage, document["libraryID"])
                 validate(document, root)
+                if not read_only:
+                    migrate(storage, document)
                 if (settings.get("library_revision") != document["revision"]
                         or Path(settings["archive_root"]).resolve() != root):
                     restore(document, data, root, settings)
@@ -308,7 +326,8 @@ class LibraryStore:
             write_json(self.home / "LocalLibrary.json", location)
 
     def verify(self):
-        if self.read_only or read(self.storage, self.document["libraryID"])["revision"] != self.document["revision"]:
+        if self.read_only or database.inspect(contained_path(self.storage, NAME)) != {
+                key: self.document[key] for key in ("version", "libraryID", "revision")}:
             raise ValueError("Open a writable copy of this library before making changes.")
 
     def save(self, settings, catalogue):
@@ -338,7 +357,7 @@ class LibraryStore:
         changing = destination != old
         if changing and (old.is_relative_to(destination) or destination.is_relative_to(old)):
             raise ValueError("Choose destination folders that are not inside each other.")
-        if changing and (destination / NAME).exists():
+        if changing and exists(destination):
             raise ValueError("Open the library at this location using File > Choose Library.")
         document = deepcopy(self.document)
         document["revision"] = identity()
@@ -447,7 +466,7 @@ class LibraryStore:
                 (self.home / "LocalLibrary.json").unlink(missing_ok=True)
             if read(storage, saved["libraryID"])["revision"] == saved["revision"]:
                 path = storage / NAME
-                path.rename(path.with_name(f"Retired-{saved['revision']}.json"))
+                path.rename(path.with_name(f"Retired-{UUID(saved['revision'])}.sqlite"))
             previous_lock.close()
         self.verify()
         pending.unlink()

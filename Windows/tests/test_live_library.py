@@ -69,6 +69,23 @@ class LibraryTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             other.verify()
 
+    def test_migration_and_portable_upload(self):
+        from downaudible_windows.audiobookshelf import archive_upload, receipt_index
+        from downaudible_windows.live_library import LEGACY
+        self.store.close()
+        doc = read(self.root)
+        (self.root / NAME).unlink()
+        write_json(self.root / LEGACY, doc)
+        restored = LibraryStore.open(self.folder / "Restored", dict(portable=True, root=str(self.root)))
+        self.addCleanup(restored.close)
+        self.assertEqual(read(self.root), doc)
+        self.assertFalse((self.root / LEGACY).exists())
+        self.assertEqual(len(list((self.root / NAME).parent.glob("Before SQLite-*.json"))), 1)
+        owner = load_settings(restored.data / "Settings.json")["audible_account"]
+        rows = receipt_index(restored.data / "Receipts", owner, self.root)[self.asin]
+        item = archive_upload(doc["profiles"][0]["books"][0], rows, self.root, conversion_id="primary")
+        self.assertEqual(Path(item.files[0].path), self.book)
+
     def test_wrong_library_and_unsafe_path(self):
         with self.assertRaises(ValueError):
             read(self.root, identity())

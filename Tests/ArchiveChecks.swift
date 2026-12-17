@@ -720,7 +720,10 @@ struct ArchiveChecks {
         let saved = SavedLibraryView(name: "Started", search: "Travel", sort: LibrarySort(field: .duration), filters: filters)
         var document = LiveLibrary(profiles: [profile])
         document.profiles[0].views = [saved.name: LiveLibrary.View(saved)]
-        try document.write(root, replacing: nil)
+        let legacy = root.appending(path: LiveLibrary.legacy)
+        try JSONEncoder().encode(document).write(to: legacy)
+        try LiveLibrary.read(root).migrate(in: root)
+        check(!FileManager.default.fileExists(atPath: legacy.path))
         check(try LiveLibrary.read(root, expecting: document.libraryID).profiles[0].groups.count == 1)
         // Exercise the actual Windows reader and writer on the same offline catalogue.
         let roundTrip = Process()
