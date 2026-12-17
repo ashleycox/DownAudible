@@ -25,7 +25,7 @@ OPEN_AFTER_SAVING = (
     ("converted", "Converted audio in the default player"),
 )
 DEFAULT_API = {
-    "quality": "best", "format": "preferAAX", "preferWholeBookDownloads": True,
+    "quality": "best", "format": "auto", "preferWholeBookDownloads": True,
     "coverSizes": [], "chapterStyle": "tree", "podcasts": "ignore", "pageSize": 100,
     "purchaseStart": "", "purchaseEnd": "",
 }
@@ -49,7 +49,7 @@ DEFAULTS = {
     "daily_download_limit": {"scope": "off", "unit": "books", "quantity": 50},
     "continue_after_error": True, "show_progress": True, "log_level": "off", "log_file": "",
     "notifications": {}, "filter_suggestions": True, "matches": {}, "match_folders": {},
-    "background_library_refresh": False, "saved_library_views": {}, "library_tags": {},
+    "background_library_refresh": True, "saved_library_views": {}, "library_tags": {},
     "library_hidden_books": {}, "library_ignored_books": {}, "skip_library_confirmations": {},
     "audiobookshelf": {"server": "", "library_id": "", "folder_id": "", "auto_upload": False, "include_pdf": False},
 }

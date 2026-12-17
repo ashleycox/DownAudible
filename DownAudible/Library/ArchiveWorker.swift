@@ -403,7 +403,7 @@ actor ArchiveWorker {
                     : AAXCleanup(recipe: recipe, sources: originalsToTrash, converted: converted)
             } catch {
                 try Task.checkCancellation()
-                guard audible.options.format == .preferAAX, book.isDownloadable,
+                guard audible.options.format.allowsFallback, book.isDownloadable,
                       sources.contains(where: { $0.audio.url.pathExtension.lowercased() == "aax" }),
                       (error as? AudibleError) == .activation || (error as? MediaError) == .activationRequired else {
                     throw error

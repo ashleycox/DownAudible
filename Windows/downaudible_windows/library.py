@@ -579,8 +579,8 @@ class LibraryPanel(WorkspacePanel):
                 self.catalogue.record(account["id"], books[:3] if index else books, self.library_options(), persist=False)
         self.show_cached_catalogue()
         self.configure_background_refresh()
-        if not frame.demo:
-            wx.CallAfter(self.refresh)
+        if not frame.demo and frame.settings.get("background_library_refresh"):
+            wx.CallAfter(self.refresh, background=True)
 
     @property
     def accounts(self):
@@ -664,8 +664,8 @@ class LibraryPanel(WorkspacePanel):
             self.restore_sort()
             self.update_accounts()
             self.show_cached_catalogue()
-            if any(self.catalogue.get(account["id"]) is None and self.is_signed_in(account["id"]) for account in self.accounts):
-                self.refresh(all_accounts=True)
+            if self.frame.settings.get("background_library_refresh"):
+                self.refresh(all_accounts=True, background=True)
             return
         if 0 <= index < len(self.accounts):
             try:
@@ -698,7 +698,7 @@ class LibraryPanel(WorkspacePanel):
                 self._persist_accounts(accounts, account_id)
         if original and source_id != account_id:
             self.clear_catalogue(account_id)
-        self._reload_account()
+        self._reload_account(initial_sign_in=True)
 
     def widevine_enabled_for(self, account_id):
         return any(account["id"] == account_id and account.get("widevine_enabled") is True
@@ -758,7 +758,7 @@ class LibraryPanel(WorkspacePanel):
         self.all_accounts = False
         self._reload_account()
 
-    def _reload_account(self):
+    def _reload_account(self, *, initial_sign_in=False):
         if self._refresh_request is not None:
             self._refresh_request.set()
             self._refresh_request = None
@@ -775,7 +775,10 @@ class LibraryPanel(WorkspacePanel):
         self.show_cached_catalogue()
         if accounts_window := self._windows.get("accounts"):
             accounts_window.refresh()
-        self.refresh()
+        if initial_sign_in:
+            self.refresh()
+        elif self.frame.settings.get("background_library_refresh"):
+            self.refresh(background=True)
 
     def sign_out(self, account_id):
         if not self.can_remove_accounts():
@@ -836,7 +839,7 @@ class LibraryPanel(WorkspacePanel):
         return options
 
     def refresh(self, *, all_accounts=False, background=False):
-        if background and self.frame.queue.pending:
+        if background and (not self.frame.settings.get("background_library_refresh") or self.frame.queue.pending):
             return
         if self._refresh_request is not None:
             if background:
@@ -1552,7 +1555,7 @@ class LibraryPanel(WorkspacePanel):
             books = [book for book in self.books if profile_id(book, self.active_account_id) == account["id"]]
             available = [(book, paths) for book in books if (paths := self.frame.files_for_book(book))]
             options = dict(self.title_offer_options(account), quality="best")
-            options["preferWidevine"] = options["format"] == "preferAAX" and options["preferWidevine"]
+            options["preferWidevine"] = options["format"] in ("auto", "preferAAX") and options["preferWidevine"]
             if options["preferWidevine"]:
                 try:
                     options["preferWidevine"] = bool(self.client.widevine_cdm(account["id"]))

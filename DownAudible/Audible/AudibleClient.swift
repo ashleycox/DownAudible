@@ -79,11 +79,14 @@ nonisolated enum AudibleQuality: String, Codable, CaseIterable, Identifiable, Se
 }
 
 nonisolated enum AudibleDownloadFormat: String, Codable, CaseIterable, Identifiable, Sendable {
-    case preferAAX, aaxOnly, aaxcOnly
+    case auto, preferAAX, aaxOnly, aaxcOnly
+
+    var allowsFallback: Bool { self == .auto || self == .preferAAX }
 
     var id: String { rawValue }
     var displayName: String {
         switch self {
+        case .auto: "Auto"
         case .preferAAX: "AAX with fallback"
         case .aaxOnly: "AAX only"
         case .aaxcOnly: "AAXC"
@@ -119,7 +122,7 @@ nonisolated enum AudibleChapterStyle: String, Codable, CaseIterable, Identifiabl
 nonisolated struct AudibleAPIOptions: Codable, Equatable, Sendable {
     static let availableCoverSizes = [252, 315, 360, 408, 500, 558, 570, 882, 900, 1215]
     var quality: AudibleQuality = .best
-    var format: AudibleDownloadFormat = .preferAAX
+    var format: AudibleDownloadFormat = .auto
     var timeout: Int = 45
     var pageSize: Int = 100
     var purchaseStart: Date?
@@ -467,7 +470,7 @@ nonisolated struct AudibleClient: Sendable {
 
     @concurrent func checkTitle(_ asin: String, preferredAudioOnly: Bool = false) async throws -> AudibleTitleCheck {
         var checkedOptions = options
-        if preferredAudioOnly, options.format == .preferAAX, options.preferWidevine == true {
+        if preferredAudioOnly, options.format.allowsFallback, options.preferWidevine == true {
             checkedOptions.preferWidevine = try vault.load(widevineAccount) != nil
         }
         return try await run(.init(command: .checkTitle, session: session(), asin: asin,
@@ -565,7 +568,7 @@ nonisolated struct AudibleClient: Sendable {
     ) async throws -> AudibleDownload {
         var downloadOptions = options
         downloadOptions.format = format ?? options.format
-        let cdm = if downloadOptions.preferWidevine == true, downloadOptions.format == .preferAAX {
+        let cdm = if downloadOptions.preferWidevine == true, downloadOptions.format.allowsFallback {
             try vault.load(widevineAccount).flatMap { String(data: $0, encoding: .utf8) }
         } else { nil as String? }
         let mediaTool = cdm.flatMap { _ in Bundle.main.resourceURL?.appending(path: "MediaSupport/ffmpeg").path }

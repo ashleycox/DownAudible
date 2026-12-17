@@ -248,7 +248,7 @@ final class WorkspaceModel {
         downloadPacing = Self.load("DownloadPacing", from: defaults) ?? DownloadPacing()
         libraryOrganization = Self.load("LibraryOrganization", from: defaults) ?? LibraryOrganization()
         titlePreferences = Self.load("LibraryTitlePreferences", from: defaults) ?? LibraryTitlePreferences()
-        backgroundLibraryRefresh = defaults.bool(forKey: "BackgroundLibraryRefresh")
+        backgroundLibraryRefresh = (defaults.object(forKey: "BackgroundLibraryRefresh") as? Bool) ?? true
         audibleRetryDelays = Self.load("AudibleRetryDelays", from: defaults) ?? [:]
         shelfSettings = Self.load("AudiobookshelfSettings", from: defaults) ?? ShelfSettings()
         transferFeedback = Self.load("TransferFeedback", from: defaults) ?? TransferFeedbackPreferences()
@@ -458,7 +458,7 @@ final class WorkspaceModel {
             )
             store(account)
             cancelBrowserSignIn(attempt)
-            try await activate(account)
+            try await activate(account, initialSignIn: true)
             return true
         } catch {
             if let failure = error as? AudibleError,
@@ -502,7 +502,7 @@ final class WorkspaceModel {
             username: username, password: password, respond: respond
         )
         store(account)
-        try await activate(account)
+        try await activate(account, initialSignIn: true)
     }
 
     private func accountForSignIn(
@@ -725,10 +725,10 @@ final class WorkspaceModel {
         }
         let account = SavedAudibleAccount(id: id, name: Self.accountName(name, accepted), marketplace: accepted)
         store(account)
-        try await activate(account)
+        try await activate(account, initialSignIn: true)
     }
 
-    private func activate(_ account: SavedAudibleAccount) async throws {
+    private func activate(_ account: SavedAudibleAccount, initialSignIn: Bool = false) async throws {
         let hasSession = try client(for: account).hasSession()
         clearLibrary()
         activeAccountID = account.id
@@ -746,7 +746,11 @@ final class WorkspaceModel {
         if signedIn {
             books = catalogSnapshots[account.id]?.books ?? []
             libraryLoadError = catalogFailures[account.id]
-            await refreshCatalogs([account])
+            if initialSignIn || (backgroundLibraryRefresh && !isTransferring) {
+                await refreshCatalogs([account])
+            } else {
+                await recheckFiles()
+            }
         }
     }
 

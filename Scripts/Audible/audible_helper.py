@@ -761,13 +761,43 @@ async def download_audio(item, client, web, folder, progress, options, widevine=
     quality = options.get("quality", "best")
     mode = options.get("format", "preferAAX")
     bandwidth = max(0, options.get("bytesPerSecond", 0))
+    aaxc = grant = None
+    unavailable = False
+    if mode == "auto":
+        from audible_reports import aax_offer, license_metadata, offer, rank_offers
+
+        offers = []
+        if widevine is not None:
+            from widevine_download import WidevineUnavailable
+
+            try:
+                grant = await widevine.license(item.asin, quality, check_license_response)
+                offers.append(offer("widevine", "available") | license_metadata(grant))
+            except WidevineUnavailable:
+                widevine = None
+        offers.append(aax_offer(item, quality))
+        if rights.get("is_consumable_offline") is True:
+            try:
+                aaxc = await item.get_aaxc_url(quality, "content_reference,chapter_info")
+                fields = license_metadata(aaxc[2]["content_license"])
+                offers.append(offer("aaxc", "available") | fields)
+            except (NoDownloadUrl, NotFoundError, OperationError) as error:
+                if failure_code(error) not in ("aaxcUnavailable", "notFound"):
+                    raise
+                unavailable = True
+        best = rank_offers(offers)[0]["format"]
+        if best == "aaxc":
+            mode = "aaxcOnly"
+        elif best == "widevine":
+            mode = "preferAAX"
+
     if widevine is not None and mode == "preferAAX":
         from widevine_download import WidevineUnavailable
 
         try:
             return await widevine.download(
                 item.asin, web, folder, quality, bandwidth, progress,
-                check_license_response, chapters_from,
+                check_license_response, chapters_from, grant=grant,
             )
         except WidevineUnavailable:
             pass
@@ -806,7 +836,9 @@ async def download_audio(item, client, web, folder, progress, options, widevine=
             raise PartsRequired()
         raise OperationError("aaxUnavailable")
     try:
-        url, codec, voucher = await item.get_aaxc_url(quality)
+        if unavailable:
+            raise OperationError("aaxcUnavailable")
+        url, codec, voucher = aaxc or await item.get_aaxc_url(quality)
         extension = "mp3" if codec.lower() == "mpeg" else "aaxc"
         credentials = conversion_credentials(voucher)
         representation = (
@@ -1143,7 +1175,7 @@ async def execute(request):
         ) as web:
             if command == "download":
                 widevine = None
-                if options.get("format", "preferAAX") == "preferAAX" and "widevineCDM" in request:
+                if options.get("format", "preferAAX") in ("auto", "preferAAX") and "widevineCDM" in request:
                     from widevine_download import WidevineDownload
 
                     widevine = WidevineDownload(

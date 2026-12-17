@@ -358,9 +358,9 @@ class WidevineDownload(WidevineLicenseClient):
             cdm.close(session)
 
     async def download(
-        self, asin, web, folder, quality, bandwidth, progress, check_license, extract_chapters
+        self, asin, web, folder, quality, bandwidth, progress, check_license, extract_chapters, *, grant=None
     ):
-        grant = await self.license(asin, quality, check_license)
+        grant = grant or await self.license(asin, quality, check_license)
         manifest = await content_manifest(web, grant["license_response"])
         key = await self.content_key(asin, manifest)
         encrypted = folder / f"{asin}.widevine.m4a"

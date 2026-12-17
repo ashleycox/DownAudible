@@ -258,6 +258,32 @@ async def check_widevine(item, auth, quality, timeout, check_license, failure_co
         return describe_error("widevine", error, failure_code)
 
 
+def rank_offers(offers):
+    """Prefer explicit, comparable bitrates. Preserve service order on ties or uncertainty."""
+    available = [row for row in offers if row["status"] == "available"]
+    if any(row["status"] in ("denied", "error") for row in offers):
+        return sorted(offers, key=lambda row: row["status"] not in ("denied", "error"))
+    if not available:
+        return offers
+
+    def family(row):
+        codec = row.get("codec", "").casefold()
+        if codec.startswith(("lc_", "aax_")) or codec == "mp4a.40.2":
+            return "aac"
+        if codec.startswith("he_"):
+            return "he"
+        return codec
+
+    first = available[0]
+    if not first.get("bitrateKbps") or first.get("bitrateEstimated") or not family(first):
+        return offers
+    comparable = [row for row in available if family(row) == family(first)
+                  and row.get("channels") == first.get("channels")
+                  and row.get("bitrateKbps") and not row.get("bitrateEstimated")]
+    best = max(comparable, key=lambda row: row["bitrateKbps"])
+    return [best] + [row for row in offers if row is not best]
+
+
 async def audio_offers(
     item, auth, quality, widevine_enabled, timeout, check_license, failure_code,
     *, preferred_format=None,
@@ -277,10 +303,18 @@ async def audio_offers(
         return book | {"offers": [offer(fmt, "notChecked", reason) for fmt in FORMATS]}
 
     widevine = None
-    if widevine_enabled and preferred_format in (None, "preferAAX"):
+    if widevine_enabled and preferred_format in (None, "preferAAX", "auto"):
         widevine = await check_widevine(
             item, auth, quality, timeout, check_license, failure_code
         )
+    if preferred_format == "auto":
+        rows = [widevine] if widevine else []
+        if widevine and widevine["status"] in ("denied", "error"):
+            return book | {"offers": rows}
+        rows.append(check_aax(item, quality, failure_code))
+        if rights.get("is_consumable_offline") is True:
+            rows.append(await check_aaxc(item, quality, failure_code))
+        return book | {"offers": rank_offers(rows)}
     if preferred_format is not None:
         offers = []
         if widevine is not None:

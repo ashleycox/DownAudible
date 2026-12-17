@@ -90,6 +90,8 @@ def offer_reason(offer):
 
 def preferred_offer(offers, options):
     formats = QUALITY_FLOWS.get(options.get("format"))
+    if options.get("format") == "auto":
+        formats = [row["format"] for row in offers]
     if formats is None:
         formats = ("widevine", "aax", "aaxc") if options.get("preferWidevine") else ("aax", "aaxc")
     by_format = {offer["format"]: offer for offer in offers}

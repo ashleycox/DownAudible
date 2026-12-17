@@ -6,6 +6,7 @@ nonisolated struct AudibleTitleCheck: Decodable, Sendable {
 
     func preferredOffer(for options: AudibleAPIOptions) -> AudibleAudioOffer? {
         let formats: [String] = switch options.format {
+        case .auto: offers.map(\.format)
         case .aaxOnly: ["aax"]
         case .aaxcOnly: ["aaxc"]
         case .preferAAX: options.preferWidevine == true ? ["widevine", "aax", "aaxc"] : ["aax", "aaxc"]

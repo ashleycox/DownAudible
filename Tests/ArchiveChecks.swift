@@ -1112,7 +1112,7 @@ struct ArchiveChecks {
                     format=$(field options.format)
                     printf 'download %s\n' "$format" >> "$log"
                     case "$format" in
-                        preferAAX) file=Book.aax ;;
+                        auto) file=Book.aax ;;
                         aaxcOnly)
                             if [ -f "$(dirname "$0")/fail-aaxc" ]; then
                                 printf '%s\n' '{"error":"aaxcUnavailable"}'
@@ -1186,7 +1186,7 @@ struct ArchiveChecks {
         let completedEvents = await fallbackFeedback.outcomes(for: .done(receipt.url, note: nil))
         check(completedEvents == [.downloadCompleted, .conversionCompleted])
         let requests = try String(contentsOf: tools.appending(path: "requests"), encoding: .utf8)
-        check(requests.split(separator: "\n") == ["download preferAAX", "activation false", "activation true", "download aaxcOnly"])
+        check(requests.split(separator: "\n") == ["download auto", "activation false", "activation true", "download aaxcOnly"])
         check(receipt.original.count == 1 && receipt.original[0].pathExtension == "aax")
         check(try Data(contentsOf: receipt.original[0]) == Data("Book.aax".utf8))
         check(receipt.converted == [receipt.url] && receipt.url.pathExtension == "m4b")

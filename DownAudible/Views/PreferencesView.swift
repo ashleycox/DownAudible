@@ -116,8 +116,12 @@ private struct LibraryPreferencesView: View {
                     }
                 }
                 .appHelp("Hide podcasts or include podcast series or individual episodes when loading the library.")
-                Toggle("Refresh libraries automatically", isOn: $model.backgroundLibraryRefresh)
-                    .appHelp("Check signed-in accounts every 30 minutes while DownAudible is open and transfers are idle.")
+                Toggle(isOn: $model.backgroundLibraryRefresh) {
+                    Text("Refresh libraries automatically").appHelp(refreshHelp)
+                }
+                .appHelp(refreshHelp)
+                .accessibilityHint(Text(refreshHelp))
+                Text(refreshHelp).foregroundStyle(.secondary)
                 NumberPreference("Library titles per request", value: $model.apiOptions.pageSize, range: 10...1_000,
                                  help: "Set the maximum number of library titles requested from Audible at a time.")
                 Text("DownAudible requests more batches automatically until it has loaded all titles that match your library settings.")
@@ -151,6 +155,8 @@ private struct LibraryPreferencesView: View {
         }
         .formStyle(.grouped)
     }
+
+    private let refreshHelp = "Check Audible when opening a library or switching accounts, then every 30 minutes while transfers are idle."
 
     private var reversedDateRange: Bool {
         guard let start = model.apiOptions.purchaseStart, let end = model.apiOptions.purchaseEnd else { return false }
@@ -218,7 +224,7 @@ private struct DownloadPreferencesView: View {
                     }
                 }
                 .disabled(!model.downloadOptions.downloadAudio)
-                .appHelp("Choose the format DownAudible requests from Audible.")
+                .appHelp("Auto compares available sources for each book at the selected quality.")
                 Picker("Download quality", selection: $model.apiOptions.quality) {
                     ForEach(AudibleQuality.allCases) { quality in
                         Text(quality.displayName).tag(quality)

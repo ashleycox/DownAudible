@@ -175,7 +175,7 @@ class JobRunner:
         self.refusals = Refusals(data_dir / "Download Refusals.json")
 
     def widevine_download_fields(self, account, options):
-        if account and options.get("format") == "preferAAX" and self.widevine_enabled:
+        if account and options.get("format") in ("auto", "preferAAX") and self.widevine_enabled:
             if self.widevine_enabled(account) and (cdm := self.client.widevine_cdm(account)):
                 return {"widevineCDM": cdm, "ffmpeg": str(self.tools.ffmpeg)}
         return {}
@@ -489,7 +489,7 @@ class JobRunner:
                 refresh = (lambda: get_activation(refresh=True)) if has_aax else None
                 return convert(parts, activation, refresh), cleanup
         except (ActivationRequired, AudibleError) as error:
-            if (not has_aax or api.get("format") != "preferAAX" or not book.get("isDownloadable", True)
+            if (not has_aax or api.get("format") not in ("auto", "preferAAX") or not book.get("isDownloadable", True)
                     or (isinstance(error, AudibleError) and error.code != "activation")):
                 raise
         fallback = folder / "Conversion Source"

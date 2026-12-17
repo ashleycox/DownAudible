@@ -128,6 +128,18 @@ class DownloadBookTests(unittest.IsolatedAsyncioTestCase):
                 "options": options,
             })
 
+    async def test_auto_uses_higher_comparable_offer_once_and_respects_denials(self):
+        response = license_for(BOOK)
+        body = response.json()
+        body["content_license"]["content_metadata"]["content_reference"]["codec"] = "LC_192_44100"
+        result = await self.download("auto", licenses={BOOK: httpx.Response(200, json=body)})
+        self.assert_files(result, [BOOK], "aaxc")
+        self.assertEqual(self.requests, [("book", BOOK), ("license", BOOK), ("aaxc", BOOK)])
+        self.requests.clear()
+        with self.assertRaises(RatelimitError):
+            await self.download("auto", licenses={BOOK: httpx.Response(429, json={})})
+        self.assertEqual(self.requests, [("book", BOOK), ("license", BOOK)])
+
     def assert_files(self, result, asins, extension):
         self.assertEqual([part["asin"] for part in result["parts"]], list(asins))
         self.assertEqual([part["file"] for part in result["parts"]], [

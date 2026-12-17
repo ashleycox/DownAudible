@@ -314,9 +314,9 @@ class SettingsPage(Form):
             "Include purchases through the end of this date in your local time. Leave blank for no end date."
         )
         self.heading("Browse")
-        self.check(self.settings, "background_library_refresh", "Refresh signed-in accounts in the background").SetToolTip(
-            "Refresh each signed-in Audible library every 30 minutes while DownAudible is open."
-        )
+        help_text = "Check Audible when opening a library or switching accounts, then every 30 minutes while transfers are idle."
+        self.check(self.settings, "background_library_refresh", "Refresh libraries automatically").SetToolTip(help_text)
+        self.note(help_text)
         self.check(self.settings, "filter_suggestions", "Suggest values for library filters").SetToolTip(
             "Offer titles, authors, and other matching values from the current library in filter fields."
         )
@@ -337,9 +337,9 @@ class SettingsPage(Form):
         self.note("Choose the output format in Conversion settings. DownAudible remembers these choices for future downloads.")
         audio_format = self.choice(
             api, "format", "Audible source format",
-            [("preferAAX", "AAX with fallback"), ("aaxOnly", "AAX only"), ("aaxcOnly", "AAXC")],
+            [("auto", "Auto"), ("preferAAX", "AAX with fallback"), ("aaxOnly", "AAX only"), ("aaxcOnly", "AAXC")],
         )
-        audio_format.SetToolTip("Choose the format DownAudible requests from Audible.")
+        audio_format.SetToolTip("Auto compares available sources for each book at the selected quality.")
         quality = self.choice(
             api, "quality", "Download quality", [("best", "Best"), ("high", "High"), ("normal", "Normal")],
         )
