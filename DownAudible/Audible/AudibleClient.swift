@@ -904,7 +904,7 @@ private nonisolated final class AudibleProcess: Sendable {
                 continuation.onTermination = { _ in reader.readabilityHandler = nil }
             }
 
-            defer {
+            func finish() async {
                 let didLaunch = child.withLock { active in
                     let launched = active != nil
                     if active?.isRunning == true { active?.terminate() }
@@ -917,43 +917,52 @@ private nonisolated final class AudibleProcess: Sendable {
                 try? writer.close()
             }
 
-            do {
-                try child.withLock { active in
+            func exchange() async throws -> Result {
+                do {
+                    try child.withLock { active in
+                        try Task.checkCancellation()
+                        try process.run()
+                        active = process
+                    }
+                } catch {
                     try Task.checkCancellation()
-                    try process.run()
-                    active = process
+                    throw AudibleError.helperStart
                 }
-            } catch {
-                try Task.checkCancellation()
-                throw AudibleError.helperStart
-            }
-            try writeLine(request, to: writer)
-            if respond == nil { try? writer.close() }
+                try writeLine(request, to: writer)
+                if respond == nil { try? writer.close() }
 
-            let decoder = JSONDecoder()
-            var pending = Data()
-            for await chunk in chunks {
-                try Task.checkCancellation()
-                pending.append(chunk)
-                while let lineEnd = pending.firstIndex(of: 0x0A) {
-                    let line = pending[..<lineEnd]
+                let decoder = JSONDecoder()
+                var pending = Data()
+                for await chunk in chunks {
                     try Task.checkCancellation()
-                    guard let message = try? decoder.decode(WireMessage<Result>.self, from: line) else {
-                        throw AudibleError.service
+                    pending.append(chunk)
+                    while let lineEnd = pending.firstIndex(of: 0x0A) {
+                        let line = pending[..<lineEnd]
+                        try Task.checkCancellation()
+                        guard let message = try? decoder.decode(WireMessage<Result>.self, from: line) else {
+                            throw AudibleError.service
+                        }
+                        if let error = message.error { throw error }
+                        if let result = message.result { return result }
+                        if let fraction = message.progress { await progress(fraction) }
+                        if let challenge = message.signInChallenge {
+                            guard let respond else { throw AudibleError.service }
+                            let answer = try await respond(challenge)
+                            try writeLine(SignInAnswer(answer: answer), to: writer)
+                        }
+                        pending.removeSubrange(...lineEnd)
                     }
-                    if let error = message.error { throw error }
-                    if let result = message.result { return result }
-                    if let fraction = message.progress { await progress(fraction) }
-                    if let challenge = message.signInChallenge {
-                        guard let respond else { throw AudibleError.service }
-                        let answer = try await respond(challenge)
-                        try writeLine(SignInAnswer(answer: answer), to: writer)
-                    }
-                    pending.removeSubrange(...lineEnd)
                 }
+                try Task.checkCancellation()
+                throw AudibleError.service
             }
-            try Task.checkCancellation()
-            throw AudibleError.service
+
+            // Wait for the child on success, error and cancellation before closing the pipes.
+            let outcome: Swift.Result<Result, Error>
+            do { outcome = .success(try await exchange()) }
+            catch { outcome = .failure(error) }
+            await finish()
+            return try outcome.get()
         } onCancel: {
             child.withLock { active in
                 if active?.isRunning == true { active?.terminate() }
