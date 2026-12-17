@@ -9,7 +9,8 @@ except ImportError:
 
 from .archive import ArchiveLayout
 from .book_files import receipt_rows, matched_groups
-from .jobs import JobRunner, voucher_reference
+from .jobs import voucher_reference
+from .media import ConversionOptions
 from .media_recycle import recycle_source
 from .state import conversion_outputs, output_id, output_labels, write_json
 
@@ -33,7 +34,7 @@ def audit_request(frame):
         raise ValueError("Select one account in the library first.")
     settings = frame.settings
     profile = settings["conversion"]
-    outputs = [dict(id=output_id(item), label=label, recipe=JobRunner._output_recipe(item))
+    outputs = [dict(id=output_id(item), label=label, recipe=ConversionOptions.read(item).output_recipe())
                for item, label in zip(conversion_outputs(profile), output_labels(profile), strict=True)]
     if frame.store:
         profile_id = settings.get("profile_ids", {}).get(account, account)

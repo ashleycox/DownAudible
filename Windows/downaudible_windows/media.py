@@ -10,7 +10,7 @@ import subprocess
 import tempfile
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import dataclass, field, replace
+from dataclasses import asdict, dataclass, field, replace
 from io import BytesIO
 from pathlib import Path
 from threading import Event
@@ -193,6 +193,22 @@ class ConversionOptions:
     def can_copy_chapter_audio(self) -> bool:
         return (self.chapter_mode == 'separate' and self.format != 'mp3'
                 and not any((self.bitrate, self.channels, self.sample_rate)))
+
+    def output_recipe(self):
+        profile = self
+        recipe = asdict(profile)
+        if profile.format != "mp3":
+            recipe["mp3_bitrate_mode"] = "automatic"
+        if profile.variable_mp3:
+            recipe["bitrate"] = 0
+        else:
+            recipe["mp3_quality"] = 2
+        if profile.chapter_mode == "separate":
+            recipe.update(embed_chapters=False, audio_mode="encode")
+        if not profile.can_copy_chapter_audio:
+            recipe["copy_chapter_audio"] = False
+        recipe["move_aax_to_trash"] = False
+        return recipe
 
     def validate(self):
         if (self.format not in OUTPUT_FORMATS or self.chapter_mode not in {'single', 'separate'}

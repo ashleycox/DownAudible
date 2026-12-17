@@ -143,6 +143,7 @@ class AudiobookshelfTests(unittest.TestCase):
         self.assertEqual(self.client.upload(self.target, self.book, Event()), "Already in library")
         self.server.responses.pop(DEMO["asin"])
         self.server.responses[DEMO["title"]] = result("B098765432")
+        self.assertEqual(self.client.compare(self.target, DEMO), "Different edition")
         with self.assertRaisesRegex(ShelfError, "different edition"):
             self.client.upload(self.target, self.book, Event())
         self.assertTrue(all(record[0] == "GET" for record in self.server.requests))

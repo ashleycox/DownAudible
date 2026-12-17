@@ -52,8 +52,14 @@ extension ArchiveWorker {
         }
 
         func outputs(for preferences: ConversionPreferences, key: String) -> [URL] {
-            let urls = conversions?[key] ?? (preferences == ConversionPreferences() ? converted.map { [$0] } ?? [] : [])
-            return urls.allSatisfy(contains) ? urls : []
+            if let urls = conversions?[key], !urls.isEmpty, urls.allSatisfy(contains) { return urls }
+            for variant in bookVariants ?? [] where variant.kind == .converted {
+                let recipe = ConversionPreferences.portableRecipe(variant.settings ?? variant.recipe)
+                if (variant.recipe == key || recipe == preferences.outputRecipe),
+                   !variant.files.isEmpty, variant.files.allSatisfy(contains) { return variant.files }
+            }
+            if preferences == ConversionPreferences(), let converted, contains(converted) { return [converted] }
+            return []
         }
 
         mutating func addConversion(_ urls: [URL], key: String, output: ConversionPreferences? = nil) {

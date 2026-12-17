@@ -120,7 +120,7 @@ Choose one account. Open **File > Archive Completeness…** or press **Shift–C
 
 Choose **New Smart Collection…** to combine conditions. For example, select **Purchased** and the missing MP3 conversion. Enter a name and select the saved collection to see matching books whenever you review the archive. **Remove Collection** keeps all books and files.
 
-Select rows and choose **Complete Selected**, or choose **Complete Archive…** for the displayed list. DownAudible fills missing conversions using available audio first. It requests missing originals and companion PDFs according to Downloads settings. Ignored books and titles no longer listed are skipped. [Compare with Audiobookshelf](help-14-audiobookshelf.md).
+Select rows and choose **Complete Selected**, or choose **Complete Archive…** for the displayed list. DownAudible fills missing conversions using available audio first. It requests missing originals and companion PDFs according to Downloads settings. Ignored books and titles no longer listed are skipped. Choose **Compare Audiobookshelf** to check the server, then filter by **Missing on Audiobookshelf** or **Different edition**. [Review uploads and editions](help-14-audiobookshelf.md).
 
 Select **No Longer Listed** to find titles removed during a refresh using the same library filters. The date shows when DownAudible first noticed the removal. Select one book and choose **Book Files…** to work with saved files.
 

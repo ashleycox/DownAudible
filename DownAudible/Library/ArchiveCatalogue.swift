@@ -86,7 +86,7 @@ extension ArchiveWorker {
             if !group.managed { record.excludedFromTrash = (record.excludedFromTrash ?? []).union(files) }
             let kind = group.kind.isAudio && group.kind != .edited && !group.complete ? .incomplete : group.kind
             let settings = group.settings ?? group.recipe
-            let normalized = ConversionPreferences.portableRecipe(settings)
+            let normalized = kind == .converted ? ConversionPreferences.portableRecipe(settings) : nil
             let recipe = try normalized.map(Self.recipeKey) ?? group.recipe
             switch kind {
             case .original where record.originals.isEmpty:

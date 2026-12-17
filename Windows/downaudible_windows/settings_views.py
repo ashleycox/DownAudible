@@ -777,12 +777,12 @@ class SettingsPage(Form):
         if self.title == "Library":
             purchase_date_options(self.settings["api"])
         elif self.title == "Conversion":
-            from .jobs import JobRunner
             profile = self.output_profile()
             recipes = []
             for output in conversion_outputs(profile):
-                ConversionOptions.read(output).validate()
-                recipe = JobRunner._output_recipe(output)
+                options = ConversionOptions.read(output)
+                options.validate()
+                recipe = options.output_recipe()
                 if recipe in recipes:
                     raise ValueError("Change or remove the duplicate conversion.")
                 recipes.append(recipe)

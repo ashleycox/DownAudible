@@ -10,6 +10,8 @@ from .audiobookshelf import ShelfClient, ShelfError
 from .dialog_layout import place_window
 from .state import read_json
 
+SERVER_FILTERS = {"Missing on Audiobookshelf": "Missing", "Different edition": "Different edition"}
+SCOPES = ["All books", "Needs work", *SERVER_FILTERS]
 RULES = ["Purchased", "Audible Plus", "No Longer Listed", "Missing original", "Missing PDF",
          "Missing conversions", "Saved locally"]
 
@@ -58,15 +60,17 @@ class ArchiveReview(wx.Dialog):
         return button
 
     def filters(self):
-        self.scope.Set(["All books", "Needs work", *self.labels, *self.collections])
+        self.scope.Set([*SCOPES, *self.labels, *self.collections])
         self.scope.SetSelection(0)
 
     def render(self, event=None):
         index = self.scope.GetSelection()
-        custom = index - len(self.rules) - 2
+        custom = index - len(self.rules) - len(SCOPES)
         rules = (list(self.collections.values())[custom] if custom >= 0 else
-                 [self.rules[index - 2]] if index >= 2 else [])
+                 [self.rules[index - len(SCOPES)]] if index >= len(SCOPES) else [])
+        server = SERVER_FILTERS.get(self.scope.GetStringSelection())
         self.visible = [row for row in self.rows if work.matches_collection(row, rules)
+                        and (not server or row.get("server") == server)
                         and (index != 1 or row["needOriginal"] or row["needPDF"] or row["missing"])]
         self.list.DeleteAllItems()
         for i, row in enumerate(self.visible):
@@ -100,7 +104,7 @@ class ArchiveReview(wx.Dialog):
         self.render()
 
     def remove(self):
-        index = self.scope.GetSelection() - len(self.rules) - 2
+        index = self.scope.GetSelection() - len(self.rules) - len(SCOPES)
         if index >= 0 and not self.frame.store.read_only and confirm(self, "Remove this collection? All books will be kept.", "Remove Collection"):
             self.collections.pop(list(self.collections)[index])
             self.frame.save_settings()
@@ -134,8 +138,9 @@ class ArchiveReview(wx.Dialog):
         client = ShelfClient(target.server, queue.token)
         titles = self.request["profile"]["books"] + self.request["profile"].get("retired", [])
         books = {book["asin"]: book for book in titles}
+        rows = self.rows if self.scope.GetStringSelection() in SERVER_FILTERS else self.visible
         def check(cancel):
-            for row in self.visible:
+            for row in rows:
                 if cancel.is_set():
                     return False
                 book = books[row["asin"]]

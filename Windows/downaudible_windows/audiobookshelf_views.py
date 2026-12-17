@@ -272,9 +272,10 @@ class ShelfUploadsDialog(wx.Dialog):
                 choice.SetSelection(ids.index(selected_id) if selected_id in ids else 0)
                 if choice.ShowModal() != wx.ID_OK:
                     return
-                from .jobs import JobRunner
+                from .media import ConversionOptions
                 conversion_id = ids[choice.GetSelection()]
-                conversion_recipe = JobRunner._output_recipe(conversion_outputs(profile)[choice.GetSelection()])
+                selected = conversion_outputs(profile)[choice.GetSelection()]
+                conversion_recipe = ConversionOptions.read(selected).output_recipe()
         book_rows = [(book, profile_id(book, account), tuple(self.frame.match_paths(book))) for book in deepcopy(books)]
         receipts = self.frame.data_dir / "Receipts"
         archive = self.frame.selected_archive_root()

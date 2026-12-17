@@ -266,7 +266,7 @@ class JobRunner:
                 "format", "quality", "preferWholeBookDownloads", "coverSizes", "chapterStyle",
             )}
             preferences = settings["conversion"]
-            receipt_id = stable_id(account, asin, names, file_options, self._output_recipe(preferences))
+            receipt_id = stable_id(account, asin, names, file_options, ConversionOptions.read(preferences).output_recipe())
             previous_id = stable_id(account, asin, names, file_options, preferences)
             legacy_folder = layout.folder_template if "folder_template" in settings else None
             legacy_id = stable_id(
@@ -280,7 +280,7 @@ class JobRunner:
         outputs = conversion_outputs(profile)
         receipts = [receipt]
         if options.get("convert") and options.get("downloadAudio"):
-            recipes = [self._output_recipe(output) for output in outputs]
+            recipes = [ConversionOptions.read(output).output_recipe() for output in outputs]
             for i, output in enumerate(outputs):
                 ConversionOptions.read(output).validate()
                 if recipes[i] in recipes[:i]:
@@ -477,23 +477,6 @@ class JobRunner:
     def _open_in_player(path):
         if os.name == "nt":
             os.startfile(path)
-
-    @staticmethod
-    def _output_recipe(preferences):
-        profile = ConversionOptions.read(preferences)
-        recipe = asdict(profile)
-        if profile.format != "mp3":
-            recipe["mp3_bitrate_mode"] = "automatic"
-        if profile.variable_mp3:
-            recipe["bitrate"] = 0
-        else:
-            recipe["mp3_quality"] = 2
-        if profile.chapter_mode == "separate":
-            recipe.update(embed_chapters=False, audio_mode="encode")
-        if not profile.can_copy_chapter_audio:
-            recipe["copy_chapter_audio"] = False
-        recipe["move_aax_to_trash"] = False
-        return recipe
 
     def _convert_download(self, parts, archived, layout, book, account, options, settings, api, folder, stop, update,
                           *, call, get_activation, download_sources, assets):
@@ -715,7 +698,7 @@ class JobRunner:
         edited = job["kind"] == "Edit"
         if not edited and options.get("additional"):
             outputs = conversion_outputs(options)
-            recipes = [self._output_recipe(item) for item in outputs]
+            recipes = [ConversionOptions.read(item).output_recipe() for item in outputs]
             if any(recipe in recipes[:i] for i, recipe in enumerate(recipes)):
                 raise ValueError("Change or remove the duplicate conversion in Settings.")
             paths, warnings = [], []

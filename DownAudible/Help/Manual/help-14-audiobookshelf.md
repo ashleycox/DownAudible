@@ -24,7 +24,7 @@ DownAudible needs a complete set of saved M4B, M4A, or MP3 audio for each book. 
 
 ## Compare a library
 
-Open **File > Archive Completeness…** and choose **Compare Audiobookshelf**. DownAudible searches the selected server library by Audible identifier, title and author for the displayed books. Check the results before choosing **Upload Missing…**. A different edition is flagged for review and skipped. Set **Conversion to upload** in Audiobookshelf settings when you keep several formats.
+Open **File > Archive Completeness…** and choose **Compare Audiobookshelf**. DownAudible searches the selected server library by Audible identifier, title and author for the displayed books. Choose **Missing on Audiobookshelf** or **Different edition** to filter the results. Check the results before choosing **Upload Missing…**. A different edition is flagged for review and skipped. Set **Conversion to upload** in Audiobookshelf settings when you keep several formats.
 
 ## Upload new downloads automatically
 

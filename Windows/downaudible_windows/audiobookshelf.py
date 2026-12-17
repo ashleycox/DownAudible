@@ -33,6 +33,10 @@ class ShelfError(ValueError):
     pass
 
 
+class DifferentEdition(ShelfError):
+    pass
+
+
 def normalize_server(value):
     value = value.strip()
     if not value or any(ord(character) < 33 for character in value) or "\\" in value:
@@ -374,7 +378,10 @@ class ShelfClient:
     def compare(self, target, book):
         from types import SimpleNamespace
         entry = SimpleNamespace(asin=book["asin"], title=book["title"], author=", ".join(book.get("authors", [])))
-        return "On server" if self._already_exists(target, entry) else "Missing"
+        try:
+            return "On server" if self._already_exists(target, entry) else "Missing"
+        except DifferentEdition:
+            return "Different edition"
 
     def _already_exists(self, target, book):
         asin, title, author = search_key(book.asin), search_key(book.title), search_key(book.author)
@@ -396,7 +403,7 @@ class ShelfClient:
                     return True
                 conflict = True
         if conflict:
-            raise ShelfError("A different edition with this title and author is already in Audiobookshelf.")
+            raise DifferentEdition("A different edition with this title and author is already in Audiobookshelf.")
         return False
 
     def upload(self, target, book, cancel, *, include_pdf=True):
