@@ -72,7 +72,7 @@ Choose **Convert to M4B** to save a separate copy with the rebuilt chapter marke
 
 ## Move converted AAX files to the Recycle Bin
 
-For a local conversion, choose **MP3** and turn on **Move converted local AAX files to the Recycle Bin** in **Settings > Conversion**. DownAudible can recycle an AAX source after saving the converted audio. Restore it from the Recycle Bin if you need it again. If Windows cannot recycle the file, DownAudible leaves it in place and shows a warning in **Downloads**.
+For a local conversion, choose **MP3** and turn on **Move converted local AAX files to the Recycle Bin** in **Settings > Conversion**. DownAudible can recycle an AAX source after saving the converted audio. Restore it from the Recycle Bin if you need it again. If the file cannot be recycled, DownAudible leaves it in place and shows a warning in **Downloads**.
 
 For a Library conversion, clear **Keep the original after conversion** to recycle an AAX that DownAudible previously saved in your archive. Audio files you matched from another folder stay there. Cleanup requires a new, successful conversion. If recycling fails, use **Retry Incomplete** in **Downloads** to try the cleanup again using the saved MP3.
 

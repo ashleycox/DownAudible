@@ -54,9 +54,9 @@ In Setup, press **Ctrl+Shift+B** to go back, **Ctrl+Shift+P** to skip to the fin
 
 ## Navigate without a mouse
 
-Press **Tab** and **Shift+Tab** to move between controls. Use the arrow keys to change the current list row, choice or tab. In a multi-select list, use **Shift** to extend a selection or **Ctrl+Space** to change the selection of the focused item where Windows supports it. **Shift+F10** opens a focused item’s contextual menu where available. **Enter** activates the default action in a dialog. **Esc** closes many dialogs.
+Press **Tab** and **Shift+Tab** to move between controls. Use the arrow keys to change the current list row, choice or tab. In a multi-select list, use **Shift** to extend a selection or **Ctrl+Space** to change the selection of the focused item where supported. **Shift+F10** opens a focused item’s contextual menu where available. **Enter** activates the default action in a dialog. **Esc** closes many dialogs.
 
-Set your preferred screen reader and display options in Windows. DownAudible uses native controls for the main library and transfers lists.
+Set your preferred screen reader and display options in your system settings. DownAudible uses native controls for the main library and transfers lists.
 
 [Open Settings Reference](help-12-settings.md)
 

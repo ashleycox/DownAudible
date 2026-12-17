@@ -38,7 +38,7 @@ If DownAudible opens with **Could Not Restore Transfer Queue**, the message give
 
 ## Audio does not open in the player
 
-Check the saved format and Windows default app for that file extension. Use **Show Output in File Explorer** to find the file and try opening it directly. You can queue a local conversion to M4B, M4A or MP3 if your current player does not accept the original.
+Check the saved format and default app for that file extension. Use **Show Output in File Explorer** to find the file and try opening it directly. You can queue a local conversion to M4B, M4A or MP3 if your current player does not accept the original.
 
 ## The window or sidebar is missing
 

@@ -14,6 +14,7 @@ from pathlib import Path
 from threading import BoundedSemaphore, Lock
 from uuid import uuid4
 
+from .desktop import LINUX, TRASH
 from .archive import ArchiveLayout, recorded_file
 from .book_files import receipt_rows, save_output_group, saved_output_group
 from .audible import AudibleError
@@ -25,7 +26,7 @@ from .media import (
     read_voucher,
     source_revision,
 )
-from .media_recycle import recycle_source
+from .media_recycle import CAN_RECYCLE, recycle_source
 from .pacing import DownloadPacer
 from .refusal import Refusals
 from .state import api_options, conversion_outputs, output_id, read_json, write_json
@@ -413,7 +414,7 @@ class JobRunner:
                     if self.recycle_record(Path(record[0]), record[1]):
                         receipt.cleanup.remove(record)
                     else:
-                        warnings.append("The MP3 was saved, but the archived AAX could not move to the Recycle Bin.")
+                        warnings.append(f"The MP3 was saved, but the archived AAX could not move to the {TRASH}.")
                 receipt.save()
 
             if options.get("downloadAudio") and options.get("convert") and not options.get("keepOriginal"):
@@ -477,6 +478,8 @@ class JobRunner:
     def _open_in_player(path):
         if os.name == "nt":
             os.startfile(path)
+        elif LINUX:
+            subprocess.Popen(["xdg-open", str(path.absolute())])
 
     def _convert_download(self, parts, archived, layout, book, account, options, settings, api, folder, stop, update,
                           *, call, get_activation, download_sources, assets):
@@ -522,7 +525,7 @@ class JobRunner:
                                  artwork=artwork, refresh_activation=refresh)
 
         cleanup = []
-        if (os.name == "nt" and not options.get("repair") and not options.get("keepOriginal") and preferences.get("move_aax_to_trash")
+        if (CAN_RECYCLE and not options.get("repair") and not options.get("keepOriginal") and preferences.get("move_aax_to_trash")
                 and preferences.get("format") == "mp3"):
             cleanup = [[str(path), list(source_revision(path))] for path in archived if path.suffix.casefold() == ".aax"]
         if "alternative" in assets:
@@ -703,7 +706,7 @@ class JobRunner:
                 raise ValueError("Change or remove the duplicate conversion in Settings.")
             paths, warnings = [], []
             cleanup = []
-            if os.name == "nt" and not association and any(
+            if CAN_RECYCLE and not association and any(
                     item["format"] == "mp3" and item.get("move_aax_to_trash") for item in outputs):
                 cleanup = [[str(path), list(source_revision(path))] for path in sources if path.suffix.casefold() == ".aax"]
             for output in outputs:
@@ -807,7 +810,7 @@ class JobRunner:
                 return paths, [f"The audio was saved, but could not be linked to the book. {error}"]
         cleanup = []
         if (job["kind"] == "Conversion" and options.get("move_aax_to_trash") and options.get("format") == "mp3"
-                and os.name == "nt"):
+                and CAN_RECYCLE):
             cleanup = [[str(path), file_revision(source_stats[path])] for path in sources if path.suffix.casefold() == ".aax"]
         if cleanup or job.get("grouped"):
             write_json(receipt, {"files": [str(path) for path in paths], "cleanup": cleanup})
@@ -819,7 +822,7 @@ class JobRunner:
         pending = [item for item in cleanup if not self.recycle_record(Path(item[0]), item[1])]
         if cleanup:
             write_json(receipt, {"files": [str(path) for path in paths], "cleanup": pending})
-        return ["The converted audio was saved, but the original could not move to the Recycle Bin."] if pending else []
+        return [f"The converted audio was saved, but the original could not move to the {TRASH}."] if pending else []
 
     def demo_download(self, command, book, folder, **fields):
         if command == "download":

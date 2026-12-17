@@ -217,6 +217,7 @@ class ImportDialogTests(unittest.TestCase):
 @unittest.skipIf(audible_dialogs is None, "The Windows application runtime includes wxPython")
 class AccountRegistrationTests(unittest.TestCase):
     @patch("downaudible_windows.audible._dpapi", side_effect=lambda contents, **options: contents[::-1])
+    @patch("downaudible_windows.audible.LINUX", False)
     def test_reconnect_preserves_profile_and_separate_registration_starts_clean(self, _dpapi):
         from downaudible_windows.audible import AudibleClient
 

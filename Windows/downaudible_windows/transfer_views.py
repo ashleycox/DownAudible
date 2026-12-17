@@ -7,6 +7,7 @@ from pathlib import Path
 
 import wx
 
+from .desktop import FILE_MANAGER, SEPARATOR
 from .archive import ArchiveError, ArchiveLayout
 from .download_presets import matching_preset, validate_conversions
 from .preset_views import PresetActions, restore_download_defaults_dialog
@@ -120,7 +121,7 @@ class DownloadDialog(wx.Dialog, PresetActions):
                                   getter=native_folder_template)
         self.template = template
         template.Bind(wx.EVT_TEXT, self._update_preview)
-        self.form.note("Use fields such as {format}, {author}, {title}, and {asin}. Separate folders with a backslash.")
+        self.form.note(f"Use fields such as {{format}}, {{author}}, {{title}}, and {{asin}}. Separate folders with a {SEPARATOR}.")
         self.open_after_saving = self.form.choice(self.options, "open_after_saving", "Open after saving", OPEN_AFTER_SAVING)
         self.form.heading("Example paths")
         self.preview = labeled(wx.TextCtrl(self.form, style=wx.TE_MULTILINE | wx.TE_READONLY,
@@ -485,7 +486,7 @@ class TransfersPanel(WorkspacePanel):
         action("Restart Incomplete Downloads…", lambda: self.retry(restart=True),
                not active and batch and any(self.can_restart(job, batch) for job in self.rows))
         menu.AppendSeparator()
-        action("Show Output in File Explorer\tCtrl+Shift+F", self.reveal, available_outputs(selected))
+        action(f"Show Output in {FILE_MANAGER}\tCtrl+Shift+F", self.reveal, available_outputs(selected))
         action("Open in Player", self.open_audio, available_outputs(selected, player=True))
         action("Show Partial Files\tCtrl+Shift+P", self.reveal_partial,
                batch and any(self.frame.runner.has_partial(job, batch["settings"]) for job in selected))

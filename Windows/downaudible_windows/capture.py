@@ -25,6 +25,7 @@ from .audible_tools import CatalogDialog
 from .audiobookshelf import UploadBook, UploadEntry, UploadTarget
 from .audiobookshelf_views import ShelfUploadsDialog
 from .book_file_views import BookCopyConversionDialog, BookFilesDialog, BookFilesMissingDialog
+from .desktop import LINUX
 from .helpbook import build_help
 from .insights import (
     ListeningStatisticsDialog,
@@ -153,6 +154,8 @@ def _in_front(dialog, work):
 def run_capture(frame, directory, smoke=None):
     directory.mkdir(parents=True, exist_ok=True)
     work = _fixture_frame(frame)
+    if wx.Platform == "__WXGTK__":
+        frame.settings["archive_root"] = "/home/demo/Audiobooks"
 
     def fail(error):
         LOG.exception("Manual capture failed", exc_info=error)
@@ -295,7 +298,10 @@ def run_capture(frame, directory, smoke=None):
         previous = frame.settings[SKIP_CONFIRMATIONS]
         frame.settings[SKIP_CONFIRMATIONS] = {HIDDEN_BOOKS: True}
         try:
-            return SettingsDialog(frame, "General")
+            dialog = SettingsDialog(frame, "General")
+            if wx.Platform == "__WXGTK__":
+                place_dialog(dialog, frame, (1100, 610), (460, 320))
+            return dialog
         finally:
             frame.settings[SKIP_CONFIRMATIONS] = previous
 
@@ -737,6 +743,8 @@ def run_capture(frame, directory, smoke=None):
         try:
             window = create()
             if window is not frame:
+                if wx.Platform == "__WXGTK__" and isinstance(window, SettingsDialog) and name != "settings-general":
+                    place_dialog(window, frame, (1100, 830), (460, 320))
                 _in_front(window, work)
         except Exception as error:
             fail(error)
@@ -774,6 +782,7 @@ def run_capture(frame, directory, smoke=None):
                             del frame.library._windows[key]
                     if isinstance(window, ShelfUploadsDialog):
                         window.timer.Stop()
+                    window.Hide()
                     window.Destroy()
                 if complete:
                     complete()
@@ -781,7 +790,7 @@ def run_capture(frame, directory, smoke=None):
                 fail(error)
                 return
             wx.CallLater(90, next_action)
-        wx.CallLater(delay, save)
+        wx.CallLater(max(delay, 750) if wx.Platform == "__WXGTK__" else delay, save)
     next_action()
 
 
@@ -844,7 +853,9 @@ def run_smoke(frame, report):
             conversion.remove_output()
             assert not conversion.conversions.IsShown()
         results["settings_pages"] = len(PAGES)
-        build_help(frame.resource_dir / "Manual", frame.data_dir / "Help")
+        manual = frame.resource_dir / "Manual"
+        build_help(manual if manual.is_dir() else Path(__file__).parents[1] / "Manual",
+                   frame.data_dir / "Help", linux=LINUX)
         results["manual_pages"] = len(list((frame.data_dir / "Help").glob("help-*.html")))
         frame.settings["archive_root"] = str(frame.data_dir / "Smoke Archive")
         source = frame.data_dir / "Sample Audio" / "Synthetic Audiobook.m4b"

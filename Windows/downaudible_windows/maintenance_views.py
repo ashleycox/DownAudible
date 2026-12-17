@@ -5,6 +5,7 @@ from pathlib import Path
 
 import wx
 
+from .desktop import TRASH
 from . import maintenance as work
 from .audiobookshelf import ShelfClient, ShelfError
 from .dialog_layout import place_window
@@ -221,7 +222,7 @@ def storage(frame, choices=None):
             return
         selected = [item for i, item in enumerate(items) if listing.IsChecked(i) and item["safe"]]
     if selected and confirm(frame, f"Move {len(selected)} files ({sum(i['size'] for i in selected)/1e6:.1f} MB) "
-                            "to the Recycle Bin? Staged downloads may restart. Tag backups contain the original audio.", "Clean Up"):
+                            f"to the {TRASH}? Staged downloads may restart. Tag backups contain the original audio.", "Clean Up"):
         run_changes(frame, "Clean Up", lambda: work.cleanup(frame, selected, choices["age"]))
 
 

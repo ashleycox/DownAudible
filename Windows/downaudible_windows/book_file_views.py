@@ -3,6 +3,7 @@
 
 import wx
 
+from .desktop import FILE_MANAGER, TRASH
 from .audible_dialogs import button
 from .book_files import (
     AUDIO_EXTENSIONS, can_recycle, details, incomplete_kind, inventory, last_backup, link_group, ordered_paths,
@@ -303,7 +304,7 @@ class BookFilesDialog(wx.Dialog):
         layout.Add(self.files, 3, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, gap)
         actions = wx.WrapSizer(wx.HORIZONTAL, flags=wx.REMOVE_LEADING_SPACES)
         self.open_button = button(self, "Open File", lambda: self.frame.guard(self.open_file))
-        self.reveal = button(self, "Show in File Explorer", lambda: self.frame.guard(self.reveal_file))
+        self.reveal = button(self, f"Show in {FILE_MANAGER}", lambda: self.frame.guard(self.reveal_file))
         self.device = button(self, "Copy to Device or Drive…", lambda: self.frame.guard(self.copy_device))
         self.more = wx.Button(self, label="File Actions")
         self.more.Bind(wx.EVT_BUTTON, self.action_menu)
@@ -399,7 +400,7 @@ class BookFilesDialog(wx.Dialog):
         actions = (
             ("Open File", self.open_file, self.open_button.IsEnabled()),
             ("Play This Copy", lambda: self.frame.open_file(group.files[0]), audio and group.playable),
-            ("Show in File Explorer", self.reveal_file, self.reveal.IsEnabled()),
+            (f"Show in {FILE_MANAGER}", self.reveal_file, self.reveal.IsEnabled()),
             ("Copy Path", lambda: copy_path([path]), path is not None),
             ("Copy All Paths in This Copy", lambda: copy_path(group.files), group is not None),
             ("Edit This Copy…", self.edit, idle and audio),
@@ -409,7 +410,7 @@ class BookFilesDialog(wx.Dialog):
              bool(idle and group and group.missing_files)),
             ("Restore from Backup…", self.restore, bool(group and group.root and idle)),
             ("Remove File Link", self.unlink, bool(idle and group and group.linked)),
-            ("Move to Recycle Bin…", self.recycle, bool(idle and group and can_recycle(
+            (f"Move to {TRASH}…", self.recycle, bool(idle and group and can_recycle(
                 group, self.frame.data_dir, self.frame.settings))),
             ("Refresh Book Files", lambda: self.review_missing(force=True), True),
         )
@@ -524,17 +525,17 @@ class BookFilesDialog(wx.Dialog):
         group = self.selected
         if not group or self.frame.queue.pending or not can_recycle(group, self.frame.data_dir, self.frame.settings):
             return
-        message = f"Move {len(group.files)} {'file' if len(group.files) == 1 else 'files'} from this copy to the Recycle Bin?"
+        message = f"Move {len(group.files)} {'file' if len(group.files) == 1 else 'files'} from this copy to the {TRASH}?"
         if last_backup(group, self.groups):
             message += "\n\nThis is the last complete audio copy tracked for this book."
-        with wx.MessageDialog(self, message, "Move Book Files to the Recycle Bin",
+        with wx.MessageDialog(self, message, f"Move Book Files to the {TRASH}",
                               wx.YES_NO | wx.NO_DEFAULT | wx.ICON_WARNING) as dialog:
-            dialog.SetYesNoLabels("Move to Recycle Bin", "Cancel")
+            dialog.SetYesNoLabels(f"Move to {TRASH}", "Cancel")
             if dialog.ShowModal() != wx.ID_YES:
                 return
         try:
             self.tools.ensure_idle()
             recycle_group(group, self.frame.data_dir, self.frame.settings, recycle_source)
-            self.tools.changed("Book files moved to the Recycle Bin.")
+            self.tools.changed(f"Book files moved to the {TRASH}.")
         finally:
             self.reload()

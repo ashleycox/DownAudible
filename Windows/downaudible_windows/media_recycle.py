@@ -1,4 +1,4 @@
-"""Send a verified local source to the Windows Recycle Bin."""
+"""Send a verified local source to the desktop trash or Recycle Bin."""
 
 import ctypes
 import os
@@ -6,6 +6,10 @@ import stat
 from ctypes import wintypes
 from pathlib import Path
 from uuid import UUID
+
+from .desktop import LINUX
+
+CAN_RECYCLE = os.name == 'nt' or LINUX
 
 RECYCLE_FLAGS = (
     0x00080000  # FOFX_RECYCLEONDELETE
@@ -40,6 +44,16 @@ def _same_revision(left, right):
 
 
 def recycle_source(path: Path, revision: os.stat_result) -> bool:
+    if LINUX:
+        from gi.repository import Gio, GLib
+        try:
+            path = Path(path).absolute()
+            current = path.lstat()
+            if path != path.resolve(strict=True) or not stat.S_ISREG(current.st_mode) or not _same_revision(current, revision):
+                return False
+            return Gio.File.new_for_path(str(path)).trash(None)
+        except (GLib.Error, OSError, RuntimeError):
+            return False
     if os.name != 'nt':
         return False
     try:

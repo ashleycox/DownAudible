@@ -6,7 +6,9 @@ import tempfile
 from copy import deepcopy
 from pathlib import Path
 
-DEFAULT_FOLDER_TEMPLATE = r"{format}\{author}\{title}"
+from .desktop import LINUX, xdg_path
+
+DEFAULT_FOLDER_TEMPLATE = "{format}/{author}/{title}" if LINUX else r"{format}\{author}\{title}"
 
 DEFAULT_CONVERSION = {
     "format": "m4b", "chapter_mode": "single", "audio_mode": "automatic",
@@ -118,10 +120,12 @@ def default_archive() -> Path:
 
 
 def native_folder_template(template: str) -> str:
-    return template.replace("/", "\\")
+    return template.replace("\\", "/") if LINUX else template.replace("/", "\\")
 
 
 def app_data() -> Path:
+    if LINUX:
+        return xdg_path("XDG_DATA_HOME", ".local/share") / "downaudible"
     if os.name == "nt":
         return Path(os.environ.get("LOCALAPPDATA", Path.home() / "AppData" / "Local")) / "DownAudible"
     return Path.home() / "Library" / "Application Support" / "DownAudible Windows Preview"

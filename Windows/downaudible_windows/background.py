@@ -1,4 +1,4 @@
-"""Login, tray and background work for the native Windows app."""
+"""Login, tray and background work for desktop sessions."""
 import ctypes
 from copy import deepcopy
 from pathlib import Path
@@ -11,7 +11,48 @@ import wx
 import wx.adv
 
 from . import maintenance
+from .desktop import LINUX, set_autostart
 from .pacing import waiting
+
+
+class LinuxOpenWindowSignal:
+    """An abstract Unix datagram socket vanishes when the owner exits."""
+
+    def __init__(self, profile):
+        import socket
+        self.address = f"\0downaudible-{os.getuid()}-{profile}"
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        self.sock.setblocking(False)
+
+    def claim(self):
+        import errno
+        try:
+            self.sock.bind(self.address)
+            return True
+        except OSError as error:
+            if error.errno != errno.EADDRINUSE:
+                raise
+            return False
+
+    def request(self):
+        try:
+            return bool(self.sock.sendto(b"open", self.address))
+        except OSError:
+            return False
+
+    def listen(self, frame):
+        def poll(event):
+            try:
+                if self.sock.recv(16) == b"open" and not frame._closed:
+                    frame.show_main_window()
+            except BlockingIOError:
+                pass
+        timer = frame.open_window_timer = wx.Timer(frame)
+        frame.Bind(wx.EVT_TIMER, poll, timer)
+        timer.Start(500)
+
+    def close(self):
+        self.sock.close()
 
 
 class OpenWindowSignal:
@@ -47,7 +88,12 @@ class OpenWindowSignal:
 
 
 def login(frame):
-    if os.name != "nt" or frame.demo:
+    if frame.demo:
+        return
+    if LINUX:
+        set_autostart(frame.settings["background"]["login"], Path(__file__).resolve().parents[2] / "Linux/downaudible")
+        return
+    if os.name != "nt":
         return
     import winreg
     command = frame.resource_dir.parent / "DownAudible.exe"
@@ -67,7 +113,9 @@ class Tray(wx.adv.TaskBarIcon):
     def __init__(self, frame):
         super().__init__()
         self.frame = frame
-        self.SetIcon(frame.GetIcon(), "DownAudible")
+        icon = frame.app_icon
+        if icon.IsOk():
+            self.SetIcon(icon, "DownAudible")
         self.Bind(wx.adv.EVT_TASKBAR_LEFT_DCLICK, lambda event: self.open())
 
     def open(self):
@@ -158,6 +206,9 @@ class Background:
             return
         if config["hidden"] or config["tray"] or config["login"]:
             if not self.tray:
+                if LINUX and not wx.adv.TaskBarIcon.IsAvailable():
+                    frame.set_status("The system tray is unavailable. DownAudible will stay visible.")
+                    return
                 self.tray = Tray(frame)
                 if not self.tray.IsIconInstalled():
                     self.tray.Destroy()
@@ -235,7 +286,14 @@ class Background:
 
 
 def speak(message):
-    if os.name == "nt":
+    if LINUX:
+        def read_progress():
+            try:
+                subprocess.run(["espeak-ng", "--stdin"], input=message, text=True, timeout=40)
+            except (OSError, subprocess.SubprocessError):
+                pass
+        Thread(target=read_progress, daemon=True).start()
+    elif os.name == "nt":
         def announce():
             try:
                 executable = Path(os.environ["SystemRoot"]) / "System32/WindowsPowerShell/v1.0/powershell.exe"

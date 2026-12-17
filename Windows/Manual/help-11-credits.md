@@ -7,7 +7,7 @@ DownAudible is developed by Ashley Cox and is free software under the GNU Affero
 - [DownAudible source and issues](https://github.com/ashleycox/DownAudible)
 - [Ashley Cox](https://ashleycox.co.uk)
 
-## Windows interface and runtime
+## Interface and runtime
 
 The Windows app uses [Python](https://www.python.org/), [wxPython](https://wxpython.org/), [wxWidgets](https://www.wxwidgets.org/), and [Python-Markdown](https://python-markdown.github.io/) to render the offline manual. The installer uses [NSIS](https://nsis.sourceforge.io/).
 

@@ -50,7 +50,7 @@ Choose **Set Default Preset** for future downloads. **Manage Presets** lets you 
 
 Use **Download audio** and the companion file switches to choose what to save. **Convert downloads to M4B** enables automatic conversion and shows all the formats chosen in **Conversion**. **Keep the original after conversion** saves the Audible audio alongside the converted copy.
 
-**Audible source format**, **Download quality**, and **Prefer whole-book downloads** control what DownAudible requests from Audible. **Chapter file layout** applies to saved chapter JSON. **Cover sizes** controls separate artwork. **Open after saving** can open original or converted audio using the Windows app associated with its file format.
+**Audible source format**, **Download quality**, and **Prefer whole-book downloads** control what DownAudible requests from Audible. **Chapter file layout** applies to saved chapter JSON. **Cover sizes** controls separate artwork. **Open after saving** can open original or converted audio using the app associated with its file format.
 
 Under **Audible source format**, **Auto** is the default. It compares available formats for each book at your chosen download quality. When the quality figures are comparable, it prefers the higher rate. Otherwise it tries enabled Widevine stereo, AAX and AAXC in that order. **AAX with fallback** tries AAX and then AAXC. For profiles with [Widevine Stereo](help-13-widevine.md) enabled, DownAudible asks for that format first.
 
@@ -108,7 +108,7 @@ Choose **Review Storage and Clean Up…** to check file sizes and select eligibl
 
 ## Notifications
 
-**Open Notification Settings** opens Windows notification settings. **Send Test Notification** posts a sample. For each transfer event, choose a delivery mode and sound. **Queue Finished** supports a sound. To use your own sound for an event, select **Custom Sound**, then **Choose Audio…**. DownAudible accepts WAV, AIFF, M4A, MP3, AAC and FLAC and keeps a copy. Selecting a sound plays a preview.
+On Windows, **Open Notification Settings** opens system notification settings. **Send Test Notification** posts a sample. For each transfer event, choose a delivery mode and sound. **Queue Finished** supports a sound. To use your own sound for an event, select **Custom Sound**, then **Choose Audio…**. DownAudible accepts WAV, AIFF, M4A, MP3, AAC and FLAC and keeps a copy. Selecting a sound plays a preview.
 
 [Downloads and Recovery](help-07-transfers.md)
 

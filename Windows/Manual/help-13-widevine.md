@@ -29,7 +29,7 @@ Select the profile in **Tools > Audible Accounts…** and choose **Widevine Ster
 
 ![Widevine Stereo dialog showing a sample profile with Widevine off, the data shared with the provider, and Enable Widevine and Cancel buttons.](images/accounts-widevine.png)
 
-If a compatible content decryption module (CDM) is unavailable locally, DownAudible sends a signed Audible account-information request with its ADP token and signature to Michael Bucari’s provisioning server. The server uses it to issue a CDM and retains a hashed account identifier. DownAudible encrypts the CDM for your Windows account and reuses it for the same Audible account, including when you reconnect as Android or create a verified separate profile. Widevine stays off on those profiles until you enable it.
+If a compatible content decryption module (CDM) is unavailable locally, DownAudible sends a signed Audible account-information request with its ADP token and signature to Michael Bucari’s provisioning server. The server uses it to issue a CDM and retains a hashed account identifier. DownAudible saves the CDM in your account’s secure storage and reuses it for the same Audible account, including when you reconnect as Android or create a verified separate profile. Widevine stays off on those profiles until you enable it.
 
 [CDM provisioning server](https://ollj0gz40d.execute-api.us-west-2.amazonaws.com/default/AudibleCdm) · [Provider documentation](https://github.com/mkb79/audible-cli/issues/155#issuecomment-2788239962) · [Data retained by the provider](https://github.com/mkb79/audible-cli/issues/155#issuecomment-2788472372) · [pywidevine repository](https://github.com/devine-dl/pywidevine)
 

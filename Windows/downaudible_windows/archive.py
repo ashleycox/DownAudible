@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from stat import S_ISREG
 
+from .desktop import SEPARATOR
 from .archive_ascii import ascii_name
 from .media import PROTECTED_FORMATS, LocalAudio, check_cancel
 from .state import DEFAULT_FOLDER_TEMPLATE, default_archive
@@ -205,7 +206,7 @@ class ArchiveLayout:
 
     def _directory(self, values):
         if not self.is_valid:
-            raise ArchiveError('Check the folder and filename templates. Use one backslash between folder names.')
+            raise ArchiveError(f'Check the folder and filename templates. Use one {SEPARATOR} between folder names.')
         root = self.root
         directory = root
         names = []

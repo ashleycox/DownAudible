@@ -1,4 +1,4 @@
-"""DownAudible's Windows desktop entry point."""
+"""DownAudible's wxPython desktop entry point."""
 
 import argparse
 import logging
@@ -16,6 +16,7 @@ from uuid import uuid4
 import wx
 import wx.adv
 
+from .desktop import FILE_MANAGER, LINUX
 from .archive import recorded_file
 from .audio_import_views import review
 from .audible import AudibleError
@@ -55,6 +56,9 @@ from .updater import (
 from .archive_files import ArchiveFiles
 
 LOG = logging.getLogger(__name__)
+# Some wxPython builds export the notification event IDs without Python binders.
+NOTIFICATION_CLICK = wx.PyEventBinder(wx.adv.wxEVT_NOTIFICATION_MESSAGE_CLICK, 1)
+NOTIFICATION_DISMISSED = wx.PyEventBinder(wx.adv.wxEVT_NOTIFICATION_MESSAGE_DISMISSED, 1)
 CHECKED_DOWNLOAD_OUTPUTS = ("downloadAudio", "downloadPDF", "downloadCover", "downloadChapters", "downloadAnnotations")
 RELEASE = installed_release()
 VERSION = RELEASE.version
@@ -71,6 +75,8 @@ def default_resources():
 def media_tools(resources, *, demo=False):
     if sys.platform == "win32":
         return MediaTools(resources / "Media" / "ffmpeg.exe", resources / "Media" / "ffprobe.exe")
+    if LINUX:
+        return MediaTools(resources / "Media" / "ffmpeg", resources / "Media" / "ffprobe")
     local = Path("/Applications/DownAudible.app/Contents/Resources/MediaSupport")
     return MediaTools(*(local / tool if not demo and (local / tool).is_file() else Path(shutil.which(tool) or tool)
                         for tool in ("ffmpeg", "ffprobe")))
@@ -89,14 +95,16 @@ class MainFrame(ArchiveFiles, wx.Frame):
         self._full_exit = False
         if store and store.read_only:
             self.SetTitle("DownAudible — Read Only")
-        icon = resource_dir / "DownAudible.ico"
+        icons = ROOT.parent / "AppAssets" if LINUX else resource_dir
+        self.app_icon = wx.Icon()
+        icon = icons / "DownAudible.ico"
         if icon.is_file():
-            self.SetIcon(wx.Icon(str(icon), wx.BITMAP_TYPE_ICO))
-        elif (resource_dir / "DownAudible.png").is_file():
-            app_icon = wx.Icon()
-            thumbnail = wx.Image(str(resource_dir / "DownAudible.png"), wx.BITMAP_TYPE_PNG).Scale(64, 64, wx.IMAGE_QUALITY_HIGH)
-            app_icon.CopyFromBitmap(wx.Bitmap(thumbnail))
-            self.SetIcon(app_icon)
+            self.app_icon = wx.Icon(str(icon), wx.BITMAP_TYPE_ICO)
+        elif (icons / "DownAudible.png").is_file():
+            thumbnail = wx.Image(str(icons / "DownAudible.png"), wx.BITMAP_TYPE_PNG).Scale(64, 64, wx.IMAGE_QUALITY_HIGH)
+            self.app_icon.CopyFromBitmap(wx.Bitmap(thumbnail))
+        if self.app_icon.IsOk():
+            self.SetIcon(self.app_icon)
         self.test_mode = test_mode
         self.settings_path = data_dir / "Settings.json"
         self.settings = load_settings(self.settings_path)
@@ -137,7 +145,9 @@ class MainFrame(ArchiveFiles, wx.Frame):
             self.sidebar.SetLabel("Workspaces")
         self.sidebar.SetBackgroundColour(content.GetBackgroundColour())
         best = self.sidebar.GetBestSize()
-        self.sidebar.SetMinSize((max(self.FromDIP(138), best.width), best.height))
+        # Leave room for GTK's scrollbar when the list first measures its rows.
+        height = max(best.height, self.FromDIP(96)) if LINUX else best.height
+        self.sidebar.SetMinSize((max(self.FromDIP(138), best.width), height))
         self.sidebar.Bind(wx.EVT_LISTBOX, lambda event: self.show_workspace(event.GetSelection(), focus=False))
         self.content_sizer.Add(self.sidebar, 0, wx.ALL, inset)
         self.sidebar_divider = wx.StaticLine(content, style=wx.LI_VERTICAL)
@@ -180,8 +190,13 @@ class MainFrame(ArchiveFiles, wx.Frame):
         self.set_status("Ready")
         if self.queue.recovery_warning:
             wx.CallAfter(self.error, self.queue.recovery_warning, "Could Not Restore Transfer Queue")
-        self._menu_bar()
-        self.Bind(wx.EVT_MENU_OPEN, self.refresh_open_menus)
+        if LINUX:
+            # GTK initially allocates one pixel to the menu in a hidden frame.
+            # Lay out the controls once, with the menu at its measured height.
+            content.Hide()
+            self.Bind(wx.EVT_PAINT, self._first_paint)
+        else:
+            self._menu_bar()
         self.show_workspace(0)
         self.Bind(wx.EVT_CLOSE, self.on_close)
         self.fit_display()
@@ -198,9 +213,10 @@ class MainFrame(ArchiveFiles, wx.Frame):
         self.Bind(wx.EVT_ACTIVATE, self.activation_changed)
         if not demo:
             self.watcher.Start(5000)
-            self.update_timer.Start(6 * 60 * 60 * 1000)
             wx.CallAfter(self.monitor_files)
-            wx.CallAfter(self.start_update_checks)
+            if not LINUX:
+                self.update_timer.Start(6 * 60 * 60 * 1000)
+                wx.CallAfter(self.start_update_checks)
 
     def fit_display(self):
         display = wx.Display.GetFromWindow(self)
@@ -357,7 +373,20 @@ class MainFrame(ArchiveFiles, wx.Frame):
         with ShelfUploadsDialog(self, position=place_dialog) as dialog:
             dialog.ShowModal()
 
+    def _first_paint(self, event):
+        event.Skip()
+        self.Unbind(wx.EVT_PAINT, handler=self._first_paint)
+        wx.CallAfter(self._show_desktop)
+
+    def _show_desktop(self):
+        if self and not self._closed:
+            self._menu_bar()
+            self.workspace.GetParent().Show()
+            self.Layout()
+            self.show_workspace(self.sidebar.GetSelection())
+
     def _menu_bar(self):
+        self.Bind(wx.EVT_MENU_OPEN, self.refresh_open_menus)
         menubar = wx.MenuBar()
         self._menu_populators = {}
 
@@ -384,7 +413,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
         item(file, "Undo Reorganisation…", lambda: self.guard(maintenance_views.reorganise, self, True))
         item(file, "Import Audiobooks from Folder…\tCtrl+Shift+F", self.import_folder)
         item(file, "Re-scan Files for Changes\tCtrl+Shift+R", lambda: review(self))
-        item(file, "Show Matched Folder in File Explorer", lambda: self.open_file(self.matched_folder()) if self.matched_folder() else None)
+        item(file, f"Show Matched Folder in {FILE_MANAGER}", lambda: self.open_file(self.matched_folder()) if self.matched_folder() else None)
         item(file, "Stop Matching This Folder", self.stop_matching_folder)
         file.AppendSeparator()
         item(file, "Add Audio Files…\tCtrl+O", self.add_audio_files)
@@ -491,7 +520,10 @@ class MainFrame(ArchiveFiles, wx.Frame):
         item(help_menu, "Widevine Stereo", lambda: self.show_help(13))
         item(help_menu, "Audiobookshelf", lambda: self.show_help(14))
         item(help_menu, "Set Up DownAudible…", self.setup)
-        item(help_menu, "Check for Updates…", self.check_updates)
+        if LINUX:
+            item(help_menu, "View Releases…", self.check_updates)
+        else:
+            item(help_menu, "Check for Updates…", self.check_updates)
         item(help_menu, "Donate…", lambda: wx.LaunchDefaultBrowser(DONATION))
         help_menu.AppendSeparator()
         item(help_menu, "About DownAudible", self.about)
@@ -516,6 +548,8 @@ class MainFrame(ArchiveFiles, wx.Frame):
             populate(submenu)
 
     def refresh_transfer_menu(self):
+        if not self.GetMenuBar():
+            return
         busy = self.queue.pending
         batch = self.transfers.shown_batch()
         jobs = batch["jobs"] if batch else ()
@@ -537,7 +571,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
             ("Choose Destination…", converter.choose_destination, True),
             ("Convert Selected" if selected else "Convert All", converter.convert_selection, converter.convert_button.IsEnabled()),
             ("Edit Book…", converter.edit, converter.edit_button.IsEnabled()),
-            ("Show in File Explorer", converter.reveal_selection, bool(selected)),
+            (f"Show in {FILE_MANAGER}", converter.reveal_selection, bool(selected)),
             ("Open Audio in Default Player", converter.open_selection, player_ready),
             ("Export CUE Sheet…", converter.export_cue, converter.can_export_cue()),
             ("Copy Path", converter.copy_paths, bool(selected)),
@@ -1035,7 +1069,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
 
     def play_sound(self, key, custom=""):
         sound_path = self.resource_dir / "Sounds" / f"Completion-{key if key != 'wind' else 'airySweep'}.wav"
-        if not sound_path.exists() and sys.platform == "darwin":
+        if not sound_path.exists() and (LINUX or sys.platform == "darwin"):
             sound_path = ROOT.parent / "DownAudible" / "Resources" / sound_path.name
         if key == "custom" and custom:
             sound_path = Path(custom)
@@ -1043,7 +1077,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
             wx.Bell()
             return 600
         length = duration_ms(sound_path)
-        if length and wx.adv.Sound.Play(str(sound_path), wx.adv.SOUND_ASYNC):
+        if length and wx.adv.Sound.PlaySound(str(sound_path), wx.adv.SOUND_ASYNC):
             return length
         return 0
 
@@ -1059,14 +1093,14 @@ class MainFrame(ArchiveFiles, wx.Frame):
             if clicked and retained is not None and on_click and not self._closed:
                 on_click()
 
-        notice.Bind(wx.adv.EVT_NOTIFICATION_MESSAGE_CLICK, lambda event: release(event, clicked=True))
-        notice.Bind(wx.adv.EVT_NOTIFICATION_MESSAGE_DISMISSED, release)
+        notice.Bind(NOTIFICATION_CLICK, lambda event: release(event, clicked=True))
+        notice.Bind(NOTIFICATION_DISMISSED, release)
         self._notifications[token] = notice
         if notice.Show():
             self.set_status(message)
         else:
             self._notifications.pop(token, None)
-            self.set_status("Windows could not show the notification. Check Windows notification settings.")
+            self.set_status("Could not show the notification. Check your notification settings.")
 
     def open_notification_settings(self):
         if os.name == "nt":
@@ -1083,7 +1117,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
                 source = self.resource_dir / "Manual"
                 if not source.is_dir():
                     source = ROOT / "Manual"
-                self._help_root = build_help(source, self.data_dir / "Help").parent
+                self._help_root = build_help(source, self.data_dir / "Help", linux=LINUX).parent
         path = self._help_root / "README.html"
         if chapter is not None:
             matches = (list(self._help_root.glob(f"help-{chapter:02d}-*.html")) if isinstance(chapter, int)
@@ -1101,6 +1135,8 @@ class MainFrame(ArchiveFiles, wx.Frame):
     def show_file(self, path):
         if os.name == "nt":
             subprocess.Popen(["explorer.exe", f"/select,{Path(path)}"])
+        elif LINUX:
+            self.open_file(Path(path).absolute().parent)
         else:
             subprocess.Popen(["open", "-R", str(path)])
 
@@ -1147,6 +1183,10 @@ class MainFrame(ArchiveFiles, wx.Frame):
             self.check_updates(quiet=True)
 
     def check_updates(self, quiet=False):
+        if LINUX:
+            if not quiet:
+                wx.LaunchDefaultBrowser(PROJECT + "/releases")
+            return
         if self.demo:
             self.set_status("The demo session uses sample data and does not contact GitHub.")
             return
@@ -1367,7 +1407,8 @@ class MainFrame(ArchiveFiles, wx.Frame):
 
 
 def arguments():
-    parser = argparse.ArgumentParser(description="DownAudible for Windows")
+    parser = argparse.ArgumentParser(description="DownAudible")
+    parser.add_argument("--login", action="store_true", help=argparse.SUPPRESS)
     parser.add_argument("--demo", action="store_true", help="Use synthetic data in an isolated profile.")
     parser.add_argument("--data-dir", type=Path, help="Use an alternate profile directory.")
     parser.add_argument("--capture-help", type=Path, help="Capture the manual using synthetic data.")
@@ -1391,10 +1432,15 @@ def main():
     app.SetAppName("DownAudible")
     app.SetVendorName("Ashley Cox")
     profile_key = stable_id(os.path.normcase(str(data.resolve())))[:32]
-    from .background import OpenWindowSignal
-    signal = OpenWindowSignal(profile_key) if os.name == "nt" else None
-    profile_lock = wx.SingleInstanceChecker(f"DownAudible-{profile_key}", str(data))
-    if profile_lock.IsAnotherRunning():
+    from .background import LinuxOpenWindowSignal, OpenWindowSignal
+    if LINUX:
+        signal = LinuxOpenWindowSignal(profile_key)
+        already_open = not signal.claim()
+    else:
+        signal = OpenWindowSignal(profile_key) if os.name == "nt" else None
+        profile_lock = wx.SingleInstanceChecker(f"DownAudible-{profile_key}", str(data))
+        already_open = profile_lock.IsAnotherRunning()
+    if already_open:
         message = "DownAudible is already open for this profile."
         signalled = False
         if signal:
@@ -1423,7 +1469,8 @@ def main():
                 app.SetTopWindow(frame)
                 if signal:
                     signal.listen(frame)
-                if demo or not frame.settings["setup_complete"] or not frame.settings["background"]["hidden"] or not frame.background.tray:
+                if (demo or not frame.settings["setup_complete"] or not frame.settings["background"]["hidden"]
+                        or not frame.background.tray or (LINUX and not args.login)):
                     frame.Show()
                 if args.capture_help or args.smoke_test:
                     from .capture import run_capture, run_smoke

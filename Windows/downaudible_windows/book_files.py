@@ -10,6 +10,7 @@ from datetime import datetime
 from hashlib import sha256
 from pathlib import Path
 
+from .desktop import TRASH
 from .archive import ArchiveCopy, recorded_file
 from .state import read_json, write_json
 
@@ -435,13 +436,13 @@ def last_backup(group, copies):
 
 def recycle_group(group, data_dir, settings, recycle):
     if not can_recycle(group, data_dir, settings):
-        raise ValueError("This copy is no longer available to move to the Recycle Bin.")
+        raise ValueError(f"This copy is no longer available to move to the {TRASH}.")
     value = read_json(group.receipt)
     if not isinstance(value, dict) or value.get("groups", {}).get(group.kind) != list(map(str, group.files)):
         raise ValueError("The saved file record changed. Refresh the list and review the copy again.")
     revisions = [(path, path.lstat()) for path in group.files]
     if not all(recycle(path, revision) for path, revision in revisions):
-        raise ValueError("Windows could not move every file to the Recycle Bin. Refresh the list to check which files remain.")
+        raise ValueError(f"DownAudible could not move every file to the {TRASH}. Refresh the list to check which files remain.")
     names = {str(path) for path in group.files}
     del value["groups"][group.kind]
     if not value["groups"]:

@@ -8,6 +8,7 @@ from uuid import uuid4
 import wx
 from wx.lib.wordwrap import wordwrap
 
+from .desktop import LINUX, SEPARATOR, TRASH
 from .archive import ArchiveLayout
 from .audiobookshelf_views import ShelfSettings
 from .download_presets import matching_preset, preset_values, validate_conversions
@@ -214,7 +215,7 @@ class Form(wx.ScrolledWindow):
         caption = wx.StaticText(self, label=label)
         initial = max(low, min(high, int(data.get(key, low))))
         control = wx.SpinCtrl(self, min=low, max=high, initial=initial)
-        control.SetMinSize((self.FromDIP(108), -1))
+        control.SetMinSize((max(self.FromDIP(108), control.GetBestSize().width) if LINUX else self.FromDIP(108), -1))
         self.row(caption, control, expand=False, accessible_label=accessible_label)
         self.bindings.append((data, key, control.GetValue))
         return control
@@ -322,21 +323,11 @@ class SettingsPage(Form, PresetActions):
 
     def general(self):
         self.heading("Software Update")
-        checking = self.check(self.settings, "check_updates", "Check for updates automatically")
-        checking.SetToolTip("Periodically check for a new version of DownAudible.")
-        install = self.check(self.settings, "install_updates", "Install updates automatically")
-        publisher = bool(self.frame.update_publisher())
-        install.Enable(publisher and checking.IsChecked())
-        install.SetToolTip("Automatically install verified updates when DownAudible exits. A signed Windows installation is required.")
-
-        def update_checking(event):
-            install.Enable(publisher and checking.IsChecked())
-            self.update_choice_made = True
-
-        self.update_choice_made = self.settings["update_choice_made"]
-        self.bindings.append((self.settings, "update_choice_made", lambda: self.update_choice_made))
-        checking.Bind(wx.EVT_CHECKBOX, update_checking)
-        self.button("Check for Updates…", self.frame.check_updates).SetToolTip("Check for a new version now.")
+        if LINUX:
+            self.button("View Releases…", self.frame.check_updates).SetToolTip(
+                "View releases on GitHub. Update your source checkout and run Linux/downaudible --setup.")
+        else:
+            self.windows_updates()
         config = self.settings["background"]
         self.heading("Background and accessibility")
         self.check(config, "login", "Start DownAudible at login")
@@ -357,9 +348,25 @@ class SettingsPage(Form, PresetActions):
         reset = self.button("Reset Confirmations", reset_confirmations)
         reset.SetToolTip("Ask again before hiding titles or ignoring their downloads.")
         reset.Enable(bool(self.settings.get(SKIP_CONFIRMATIONS)))
-
         self.button("Restore All Settings…", self.confirm_reset).SetToolTip(
             "Restore preferences and remove custom presets. You’ll be asked to confirm.")
+
+    def windows_updates(self):
+        checking = self.check(self.settings, "check_updates", "Check for updates automatically")
+        checking.SetToolTip("Periodically check for a new version of DownAudible.")
+        install = self.check(self.settings, "install_updates", "Install updates automatically")
+        publisher = bool(self.frame.update_publisher())
+        install.Enable(publisher and checking.IsChecked())
+        install.SetToolTip("Automatically install verified updates when DownAudible exits. A signed Windows installation is required.")
+
+        def update_checking(event):
+            install.Enable(publisher and checking.IsChecked())
+            self.update_choice_made = True
+
+        self.update_choice_made = self.settings["update_choice_made"]
+        self.bindings.append((self.settings, "update_choice_made", lambda: self.update_choice_made))
+        checking.Bind(wx.EVT_CHECKBOX, update_checking)
+        self.button("Check for Updates…", self.frame.check_updates).SetToolTip("Check for a new version now.")
 
     def confirm_reset(self):
         with reset_settings_dialog(self) as dialog:
@@ -487,7 +494,7 @@ class SettingsPage(Form, PresetActions):
         )
         chapters.SetToolTip("Choose whether the chapter JSON has a flat list or nested chapter groups.")
         after = self.choice(download, "open_after_saving", "Open after saving", OPEN_AFTER_SAVING)
-        after.SetToolTip("Choose which saved audio to open in the Windows app associated with its file format.")
+        after.SetToolTip("Choose which saved audio to open in the app associated with its file format.")
         after.Bind(wx.EVT_CHOICE, lambda event: self.update_default_label())
 
         def update_controls(_event=None):
@@ -604,8 +611,8 @@ class SettingsPage(Form, PresetActions):
         self.check(profile, "embed_artwork", "Embed cover image").SetToolTip(
             "Include the cover image in the converted audio file."
         )
-        recycle = self.check(profile, "move_aax_to_trash", "Move converted local AAX files to the Recycle Bin")
-        recycle.SetToolTip("Move the AAX source to the Recycle Bin after the complete MP3 export is saved.")
+        recycle = self.check(profile, "move_aax_to_trash", f"Move converted local AAX files to the {TRASH}")
+        recycle.SetToolTip(f"Move the AAX source to the {TRASH} after the complete MP3 export is saved.")
 
         def sync_controls(event=None):
             selected = ConversionOptions.read(self.values_for(profile))
@@ -739,7 +746,7 @@ class SettingsPage(Form, PresetActions):
             "Keep the catalogue and file records in DownAudible Library. Sign-ins stay on this PC.")
         folder = self.text(self.settings, "folder_template", "Folder template",
                            value=native_folder_template(self.settings["folder_template"]), getter=native_folder_template)
-        folder.SetToolTip("Use a backslash between folder names. Tokens such as format, author, and title vary by book.")
+        folder.SetToolTip(f"Use a {SEPARATOR} between folder names. Tokens such as format, author, and title vary by book.")
         self.button("Restore Default Template", lambda: folder.SetValue(DEFAULT_FOLDER_TEMPLATE)).SetToolTip(
             "Restore DownAudible’s default folder template."
         )
@@ -873,10 +880,11 @@ class SettingsPage(Form, PresetActions):
         update_controls()
 
     def notifications(self):
-        self.heading("Windows Notifications")
-        self.button("Open Notification Settings", self.frame.open_notification_settings).SetToolTip(
-            "Choose how Windows displays DownAudible notifications."
-        )
+        self.heading("Desktop Notifications" if LINUX else "Windows Notifications")
+        if not LINUX:
+            self.button("Open Notification Settings", self.frame.open_notification_settings).SetToolTip(
+                "Choose how Windows displays DownAudible notifications."
+            )
         self.button("Send Test Notification", lambda: self.frame.notify("This is a test notification.")).SetToolTip(
             "Post a sample notification to check how it appears on this PC."
         )
@@ -896,7 +904,7 @@ class SettingsPage(Form, PresetActions):
             self.notification_sound(entry, label)
 
     def notification_sound(self, entry, label):
-        sounds = [*self.frame.sounds().items(), ("system", "Windows default"), ("custom", "Custom Sound")]
+        sounds = [*self.frame.sounds().items(), ("system", "System default" if LINUX else "Windows default"), ("custom", "Custom Sound")]
         custom_index = len(sounds) - 1
         choice = self.choice(entry, "sound", f"{label} sound", sounds)
         choice.SetToolTip("Choose a sound to hear a preview. Select Custom Sound to use an audio file.")

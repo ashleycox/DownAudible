@@ -1,4 +1,4 @@
-"""Run the shared Audible helper and store Windows account sessions with DPAPI."""
+"""Run the shared Audible helper and protect account sessions in the desktop vault."""
 
 from __future__ import annotations
 
@@ -18,6 +18,8 @@ from hashlib import sha256
 from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import url2pathname
+
+from .desktop import LINUX, SecretStore
 
 MARKETPLACES = {
     "au": "Australia", "br": "Brazil", "ca": "Canada", "fr": "France", "de": "Germany",
@@ -80,7 +82,8 @@ ERROR_MESSAGES = {
     "stagingFileAccess": "DownAudible could not access its download files. Check the destination and try again.",
     "timeout": "Audible did not respond in time. Try again.",
     "unavailable": "Audible did not provide a download for this title.",
-    "vault": "DownAudible could not access the saved Windows account session.",
+    "vault": ("Unlock your desktop keyring and check that a Secret Service is running." if LINUX else
+              "DownAudible could not access the saved Windows account session."),
     "widevineAudio": "DownAudible could not prepare the Widevine stereo audio.",
     "widevineConsent": "Enable Widevine for this account to allow CDM provisioning.",
     "widevineLicense": "Audible could not supply a Widevine licence for this title.",
@@ -167,6 +170,7 @@ class AudibleClient:
         self.resource_dir = Path(resource_dir)
         self.data_dir = Path(data_dir)
         self.demo = demo
+        self._secrets = SecretStore(self.data_dir) if LINUX and not demo else None
         self._session_lock = threading.RLock()
         self._demo_signed_out = set()
         self._demo_wishlist = {book["asin"]: book for book in demo_catalog()[:2]}
@@ -184,6 +188,11 @@ class AudibleClient:
             return '{"demo":true}'
         with self._session_lock:
             try:
+                if self._secrets:
+                    value = self._secrets.read(account_id)
+                    if value is None:
+                        raise AudibleError("notSignedIn")
+                    return value
                 encrypted = path.read_bytes()
                 return _dpapi(encrypted, protect=False).decode("utf-8")
             except FileNotFoundError:
@@ -207,6 +216,9 @@ class AudibleClient:
             return
         with self._session_lock:
             try:
+                if self._secrets:
+                    self._secrets.write(account_id, session)
+                    return
                 path.parent.mkdir(parents=True, exist_ok=True)
                 write_atomic(path, _dpapi(session.encode("utf-8"), protect=True))
             except (OSError, UnicodeError):
@@ -218,7 +230,11 @@ class AudibleClient:
             return
         with self._session_lock:
             try:
-                self._session_path(account_id).unlink(missing_ok=True)
+                path = self._session_path(account_id)
+                if self._secrets:
+                    self._secrets.write(account_id, None)
+                else:
+                    path.unlink(missing_ok=True)
             except OSError:
                 raise AudibleError("vault") from None
 
@@ -240,7 +256,7 @@ class AudibleClient:
             demo_signed_out = account_id in self._demo_signed_out
             if not self.demo:
                 try:
-                    previous = path.read_bytes()
+                    previous = self._secrets.read(account_id) if self._secrets else path.read_bytes()
                 except FileNotFoundError:
                     pass
                 except OSError:
@@ -258,6 +274,8 @@ class AudibleClient:
                             self._demo_signed_out.add(account_id)
                         else:
                             self._demo_signed_out.discard(account_id)
+                    elif self._secrets:
+                        self._secrets.write(account_id, previous)
                     elif previous is None:
                         path.unlink(missing_ok=True)
                     else:
@@ -316,6 +334,10 @@ class AudibleClient:
 
         project = Path(__file__).resolve().parents[2] / "Scripts" / "Audible"
         source = project / "audible_helper.py"
+        if LINUX and os.environ.get("UV_PROJECT_ENVIRONMENT"):
+            python = Path(os.environ["UV_PROJECT_ENVIRONMENT"]) / "bin/python"
+            if python.is_file() and source.is_file():
+                return [str(python), "-X", "utf8", str(source)]
         uv = shutil.which("uv")
         if source.is_file() and uv:
             return [uv, "run", "--project", str(project), "--locked", "--python", "3.13",

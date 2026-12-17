@@ -9,6 +9,7 @@ from threading import Event, Thread
 
 import wx
 
+from .desktop import FILE_MANAGER, LINUX
 from .archive import ArchiveError, ArchiveLayout, verify_archive
 from .cue import supports_cue, write_cue_sheet
 from .download_presets import validate_conversions
@@ -439,7 +440,7 @@ class ConverterPanel(WorkspacePanel):
         try:
             actions = [('Convert', self.convert_selection, self.convert_button.IsEnabled()),
                        ('Edit Book…', self.edit, self.edit_button.IsEnabled()),
-                       ('Show in File Explorer', self.reveal_selection, True),
+                       (f'Show in {FILE_MANAGER}', self.reveal_selection, True),
                        ('Open Audio in Default Player', self.open_selection,
                         any(item.format in PLAYER_FORMATS for item in selected)),
                        ('Export CUE Sheet…', self.export_cue, self.can_export_cue()),
@@ -893,7 +894,7 @@ class BookEditor(wx.Dialog):
                     winsound.PlaySound(str(path), winsound.SND_ASYNC | winsound.SND_FILENAME | winsound.SND_NODEFAULT)
                     self.player = True
                 else:
-                    self.player = subprocess.Popen(['afplay', str(path)])
+                    self.player = subprocess.Popen(['paplay' if LINUX else 'afplay', str(path)])
             except (OSError, RuntimeError) as error:
                 self._failed(error)
                 return

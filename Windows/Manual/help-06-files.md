@@ -84,11 +84,11 @@ Use `{?field|text}` to include text only when that field has a value. For exampl
 
 Choose **Template Preview…** to see the result for a sample title. Choose **Restore Default Template** to restore the folder template.
 
-DownAudible also accepts forward slashes in folder templates and saves them as backslashes.
+You can paste templates with either kind of slash. DownAudible uses the folder separator for your system.
 
 ## Filename rules
 
-Use **Filename template** to name files or leave it blank to use **Name files by**. **Chapter filename template** names separate chapter files. DownAudible adds the correct extension. Set **Spaces**, **Letter case**, or **Use ASCII characters** to suit your player. The **Maximum filename length in bytes** includes the extension. DownAudible substitutes safe characters and shortens generated names when Windows requires it. If your destination path is too long, choose a folder closer to the drive root.
+Use **Filename template** to name files or leave it blank to use **Name files by**. **Chapter filename template** names separate chapter files. DownAudible adds the correct extension. Set **Spaces**, **Letter case**, or **Use ASCII characters** to suit your player. The **Maximum filename length in bytes** includes the extension. DownAudible substitutes safe characters and shortens generated names when the file system requires it. If your destination path is too long, choose a folder closer to the drive root.
 
 Select **Keep Audible’s AAX filename** to keep a usable name supplied by Audible. The folder template still controls the folder. If the name cannot be used, DownAudible uses your filename rules. When a name is already taken, a new copy gets a numbered suffix. **If a file is already saved** controls whether a completed transfer can reuse its files.
 

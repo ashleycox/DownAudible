@@ -14,7 +14,7 @@ import wx
 from .audible import MARKETPLACES, AudibleError, write_atomic
 from .audible_dialogs import accessible_name, add_field, button, run_async, show_error
 from .dialog_layout import place_window
-from .media import MediaCancelled, MediaError, MediaTools
+from .media import MediaCancelled, MediaError
 from .spreadsheet import workbook_data
 
 
@@ -435,8 +435,7 @@ class QualityAuditDialog(_ReportDialog):
         self.options.setdefault("preferWidevine", account.get("widevine_enabled") is True)
         self.queue_upgrades = queue_upgrades
         self.checking = None
-        media_dir = client.resource_dir / "Media"
-        self.media = MediaTools(media_dir / "ffmpeg.exe", media_dir / "ffprobe.exe")
+        self.media = parent.tools
         self.rows = []
         self.visible = []
         self.add(wx.StaticText(self, label=f"Audible account {account.get('name') or account.get('marketplace', '')} · Best quality"))

@@ -1,1 +1,1 @@
-"""DownAudible for Windows."""
+"""DownAudible for Windows and Linux."""

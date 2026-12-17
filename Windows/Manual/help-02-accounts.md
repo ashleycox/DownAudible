@@ -28,7 +28,7 @@ Press Control+Shift+B to open the sign-in page or Control+Shift+N to start again
 
 Set **Sign-in Method** to **Enter Credentials**. Enter your Amazon email address or phone number and password, then select **Sign In**. If you turned on legacy username sign-in, enter your Audible username and password.
 
-Follow the verification prompts. If a verification image fails to load, choose **Open Verification Image in Browser** to see it. If Amazon asks you to approve the sign-in on another device, approve it first, then confirm in DownAudible. Use **Web Browser** if you need another way to verify. Windows encrypts the saved session for your Windows account. DownAudible discards the password.
+Follow the verification prompts. If a verification image fails to load, choose **Open Verification Image in Browser** to see it. If Amazon asks you to approve the sign-in on another device, approve it first, then confirm in DownAudible. Use **Web Browser** if you need another way to verify. DownAudible protects the saved session in your account’s secure storage. DownAudible discards the password.
 
 ![Enter Credentials sign-in with an example email address and a masked password.](images/sign-in-credentials.png)
 
@@ -52,7 +52,7 @@ Choose **Import Account…**, set **Import Source** to **OpenAudible**, and choo
 
 ![Import Account dialog with OpenAudible selected, a sample credentials.json file, and the Demo Account profile for the United Kingdom.](images/import-openaudible.png)
 
-DownAudible verifies the saved sign-in with Audible, then stores it encrypted for your Windows account. Repeat these steps to import another profile from the file. If Audible rejects a sign-in, reconnect that account in OpenAudible and choose its current file.
+DownAudible verifies the saved sign-in with Audible, then saves it in your account’s secure storage. Repeat these steps to import another profile from the file. If Audible rejects a sign-in, reconnect that account in OpenAudible and choose its current file.
 
 The apps share the imported device registration. **Deregister This Device…** in DownAudible also revokes that registration for OpenAudible. Use **Import Audiobooks from Folder…** to connect audio you saved in OpenAudible. [Library and File Matching](help-03-library.md)
 

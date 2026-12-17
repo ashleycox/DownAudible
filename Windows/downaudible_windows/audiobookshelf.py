@@ -101,7 +101,7 @@ def update_token(client, server, token):
         with client.session_change(VAULT_REFERENCE, record):
             yield
     except AudibleError:
-        raise ShelfError("DownAudible could not save the Audiobookshelf token in your Windows profile.") from None
+        raise ShelfError("DownAudible could not save the Audiobookshelf token in your account’s secure storage.") from None
 
 
 @dataclass(frozen=True)

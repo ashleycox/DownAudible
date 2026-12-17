@@ -36,6 +36,7 @@ def fixture_activation_vault():
 
 class BatchQueueTests(TestCase):
     def setUp(self):
+        self.enterContext(patch("downaudible_windows.audible.LINUX", False))
         self.directory = TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
         self.folder = Path(self.directory.name)

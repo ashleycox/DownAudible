@@ -5,6 +5,7 @@ from threading import Thread
 
 import wx
 
+from .desktop import VAULT
 from .audiobookshelf import (
     ShelfClient,
     ShelfError,
@@ -33,7 +34,7 @@ class ShelfSettings:
 
         form.heading("Audiobookshelf")
         form.note("Connect to a book library on your Audiobookshelf server. "
-                  "DownAudible stores the API token in your Windows profile. "
+                  f"DownAudible stores the API token in your {VAULT}. "
                   "Use HTTPS for remote servers.")
         self.server = form.row(wx.StaticText(form, label="Server URL"), wx.TextCtrl(form, value=self.connected_server))
         self.token = form.row(wx.StaticText(form, label="API token"), wx.TextCtrl(form, style=wx.TE_PASSWORD))

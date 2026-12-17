@@ -20,6 +20,7 @@ class AudibleClientTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name)
+        self.enterContext(patch("downaudible_windows.audible.LINUX", False))
         self.client = AudibleClient(self.root, self.root)
 
     def run_fixture(self, fixture, command, **kwargs):

@@ -9,7 +9,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest import TestCase, skipUnless
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from downaudible_windows.notification_sounds import (
     duration_ms,
@@ -72,6 +72,23 @@ class NotificationSoundTests(TestCase):
             stored = import_notification_sound(original, root / "profile", ffmpeg=Path(FFMPEG))
             original.unlink()
             self.assertEqual(duration_ms(stored), 100)
+
+    @skipUnless(MainFrame, "Requires wxPython")
+    def test_native_feedback_uses_filename_playback_and_notification_events(self):
+        from downaudible_windows import app
+        frame = SimpleNamespace(test_mode=False, _notifications={}, _closed=False, set_status=Mock(),
+                                resource_dir=Path("example"))
+        clicked = Mock()
+        with patch.object(app.wx.adv, "NotificationMessage") as notification:
+            MainFrame.notify(frame, "Finished", on_click=clicked)
+            bindings = {call.args[0].typeId: call.args[1] for call in notification.return_value.Bind.call_args_list}
+            bindings[app.wx.adv.wxEVT_NOTIFICATION_MESSAGE_CLICK](None)
+            bindings[app.wx.adv.wxEVT_NOTIFICATION_MESSAGE_DISMISSED](None)
+            clicked.assert_called_once()
+            self.assertEqual(frame._notifications, {})
+        with patch.object(app, "duration_ms", return_value=100), patch.object(app.wx.adv, "Sound") as sound:
+            self.assertEqual(MainFrame.play_sound(frame, "custom", "test.wav"), 100)
+            sound.PlaySound.assert_called_once_with("test.wav", app.wx.adv.SOUND_ASYNC)
 
     @skipUnless(MainFrame, "Requires wxPython")
     def test_finish_uses_current_preferences_and_opens_the_finished_batch(self):

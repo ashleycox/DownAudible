@@ -8,7 +8,7 @@ DownAudible can upload playable audiobooks to your Audiobookshelf server. You ca
 2. Enter the **Server URL** and an **API token** for a user who can access the destination library and upload files. Use HTTPS for a remote server.
 3. Choose **Connect…**, select a book **Library** and **Folder**, and choose **OK** to save.
 
-See the [Audiobookshelf API keys guide](https://audiobookshelf.org/docs/documentation/server-management/api-keys/) for help creating a key, or ask your server administrator for one. DownAudible protects the token in your Windows profile. To remove it from this PC, choose **Forget saved token** and save settings.
+See the [Audiobookshelf API keys guide](https://audiobookshelf.org/docs/documentation/server-management/api-keys/) for help creating a key, or ask your server administrator for one. DownAudible protects the token in your account’s secure storage. To remove it from this computer, choose **Forget saved token** and save settings.
 
 ![Audiobookshelf settings showing a masked API token, a chosen book library and folder, and the automatic upload and companion PDF checkboxes.](images/settings-audiobookshelf.png)
 

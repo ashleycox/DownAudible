@@ -95,7 +95,7 @@ For a connected folder, choose **Show Matched Folder in File Explorer** to open 
 
 For a particular book, open its context menu and choose **Match to Audio Files…** or **Change Matched Files…**. Select all the files that belong to the title if it spans more than one file. To unlink a selection, choose **Remove File Match**. To check saved and matched audio, choose **Library Actions > Verify and Repair Archive…**.
 
-Open a book’s context menu or **Library Actions > Selected Books**, then choose **Edit Book…** to work with its audio in the editor. For books with saved files, choose **Show Audio in File Explorer** to find the files or **Open Audio in Default Player** to open them with their Windows file associations. Choose **Copy Title** or **Copy ASIN** to copy book information.
+Open a book’s context menu or **Library Actions > Selected Books**, then choose **Edit Book…** to work with its audio in the editor. For books with saved files, choose **Show Audio in File Explorer** to find the files or **Open Audio in Default Player** to open them with the default app for each file type. Choose **Copy Title** or **Copy ASIN** to copy book information.
 
 ## Check archive completeness
 

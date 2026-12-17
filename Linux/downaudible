@@ -1,0 +1,22 @@
+#!/bin/bash
+# The UI uses the distribution's wxGTK. The Audible helper has its own locked environment.
+set -euo pipefail
+root=$(dirname "$(dirname "$(readlink -f "$0")")")
+export PATH="$PATH:$HOME/.local/bin"
+export PYTHONPATH="$root/Windows:$root"
+cache=${XDG_CACHE_HOME:-"$HOME/.cache"}
+[[ $cache == /* ]] || cache="$HOME/.cache"
+export DOWNAUDIBLE_RESOURCES="$cache/downaudible"
+export UV_PROJECT_ENVIRONMENT="$DOWNAUDIBLE_RESOURCES/audible-helper"
+media="$DOWNAUDIBLE_RESOURCES/Media"
+if [[ ${1:-} == --setup ]]; then
+    /usr/bin/python3 -P -c 'import wx, markdown, gi, unidecode; gi.require_version("Secret", "1"); from gi.repository import Secret'
+    uv sync --project "$root/Scripts/Audible" --python 3.13 --locked
+    bash "$root/Windows/packaging/prepare-media.sh" "$media" linux
+    exit
+fi
+if [[ ! -x $media/ffmpeg || ! -x $media/ffprobe || ! -x $UV_PROJECT_ENVIRONMENT/bin/python ]]; then
+    echo "Run Linux/downaudible --setup first. See Linux/BUILD.md for dependencies." >&2
+    exit 1
+fi
+exec /usr/bin/python3 -P -m downaudible_windows "$@"

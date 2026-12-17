@@ -1,9 +1,11 @@
-"""Transliterate archive names with the Windows system ICU library."""
+"""Transliterate archive names with Windows ICU or Unidecode on Linux."""
 
 import ctypes
 import os
 import unicodedata
 from functools import cache
+
+from .desktop import LINUX
 
 
 @cache
@@ -29,6 +31,9 @@ def _windows_icu():
 def _latin(value: str) -> str:
     library = _windows_icu()
     if library is None:
+        if LINUX:
+            from unidecode import unidecode
+            return unidecode(value)
         return value
     name = 'Any-Latin'
     identifier = ctypes.create_string_buffer(name.encode('utf-16-le'))

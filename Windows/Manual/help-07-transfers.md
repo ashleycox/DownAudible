@@ -21,7 +21,7 @@ Open **Download Actions**, or press Shift+F10 with the transfers list focused to
 | **Retry with Activation Bytes…** | Retries selected AAX conversions or edits with the entered activation bytes. Leave the field blank to use each job’s saved Audible account. |
 | **Restart Selected Downloads…** | Removes saved partial audio and starts the selected downloads that have partial audio again. |
 | **Show Output in File Explorer** | Reveals the available files saved by the selected jobs. |
-| **Open in Player** | Opens saved audio in the Windows application associated with the file type. |
+| **Open in Player** | Opens saved audio in the application associated with the file type. |
 | **Show Partial Files** | Opens the folders containing the selected incomplete downloads. |
 | **Copy Errors** | Copies the selected errors and warnings as text. |
 | **Clear Completed** | Removes successful rows from the batch you’re viewing. |
@@ -55,7 +55,7 @@ If Audible explicitly reports too many requests, a throttled licence, or tempora
 
 ![Downloads showing a job waiting after an Audible request limit, with the next retry time in Details.](images/transfers-refusal.png)
 
-In **Notifications**, choose the delivery and sound for each transfer event. **Send Test Notification** posts a sample notice. **Open Notification Settings** opens the Windows controls for banners and Notification Center. Select **Custom Sound**, then **Choose Audio…** to use your own sound. DownAudible groups completed and failed jobs at the end of each batch. Clicking a transfer notification opens its batch.
+In **Notifications**, choose the delivery and sound for each transfer event. **Send Test Notification** posts a sample notice. On Windows, **Open Notification Settings** opens the controls for banners and Notification Center. Select **Custom Sound**, then **Choose Audio…** to use your own sound. DownAudible groups completed and failed jobs at the end of each batch. Clicking a transfer notification opens its batch.
 
 ![Notifications settings with choices for delivery, sounds and a test notification.](images/settings-notifications.png)
 

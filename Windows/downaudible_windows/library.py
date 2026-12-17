@@ -9,6 +9,7 @@ from pathlib import Path
 
 import wx
 
+from .desktop import FILE_MANAGER
 from .audible import MARKETPLACES, AudibleClient, AudibleError, demo_books, write_atomic
 from .audible_dialogs import (
     NO_ACCOUNTS,
@@ -1146,7 +1147,7 @@ class LibraryPanel(AccountCatalogues, WorkspacePanel):
                           self.browsing and not self.all_accounts)
         if folder is None:
             return
-        self._menu_action(menu, "Show Matched Folder in File Explorer", lambda: self.frame.open_file(folder),
+        self._menu_action(menu, f"Show Matched Folder in {FILE_MANAGER}", lambda: self.frame.open_file(folder),
                           self.signed_in and folder is not None and folder.is_dir())
         self._menu_action(menu, "Stop Matching This Folder", self.frame.stop_matching_folder,
                           self.signed_in and folder is not None)
@@ -1177,7 +1178,7 @@ class LibraryPanel(AccountCatalogues, WorkspacePanel):
         if book is not None and len(cue_files) == 1:
             self._menu_action(menu, "Export CUE Sheet…", lambda: self.frame.media_views.export_cue(cue_files[0]),
                               not self.frame.media_views.cue_work.running)
-        self._menu_action(menu, "Show Audio in File Explorer", lambda: self.open_paths(files, self.frame.show_file), bool(files))
+        self._menu_action(menu, f"Show Audio in {FILE_MANAGER}", lambda: self.open_paths(files, self.frame.show_file), bool(files))
         self._menu_action(menu, "Open Audio in Default Player", lambda: self.open_paths(files, self.frame.open_file), bool(files))
         self._menu_action(menu, "Copy to Device or Drive…", lambda: self.frame.archive_tools.copy_to_device(books),
                           bool(books))

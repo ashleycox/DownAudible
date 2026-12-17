@@ -13,6 +13,7 @@ from pathlib import Path
 import wx
 import wx.adv
 
+from .desktop import VAULT
 from .audible import (
     LEGACY_MARKETPLACES,
     MARKETPLACES,
@@ -487,7 +488,7 @@ class WidevineDialog(wx.Dialog):
             ("Enabling Widevine sends a signed Audible account-information request, including its ADP "
              "token and signature, to Michael Bucari’s third-party server. The server uses it to "
              "provision a CDM and keeps a hashed account identifier. DownAudible protects the CDM with "
-             "your Windows account and reuses it for future downloads."),
+             f"your {VAULT} and reuses it for future downloads."),
         ):
             paragraph = wx.StaticText(body, label=wording)
             dialog_layout.wrap(paragraph)
