@@ -35,28 +35,32 @@ else
 fi
 
 fetch() {
-    local name=$1 url=$2 hash=$3 scratch path
+    local name=$1 url=$2 hash=$3 alternate=${4:-} scratch path source
     path="$source_cache/$name"
     if [[ -f "$path" ]] && printf '%s  %s\n' "$hash" "$path" | "${sha256[@]}" --check --status; then
         return
     fi
     scratch="$(mktemp "$source_cache/download.XXXXXX")"
-    if curl --fail --silent --show-error --location --retry 2 "$url" --output "$scratch" &&
-        printf '%s  %s\n' "$hash" "$scratch" | "${sha256[@]}" --check --status; then
-        mv -f "$scratch" "$path"
-    else
-        rm -f "$scratch"
-        printf 'Could not verify %s\n' "$name" >&2
-        exit 1
-    fi
+    for source in "$url" "$alternate"; do
+        if [[ -n "$source" ]] &&
+            curl --fail --silent --show-error --location --retry 2 "$source" --output "$scratch" &&
+            printf '%s  %s\n' "$hash" "$scratch" | "${sha256[@]}" --check --status; then
+            mv -f "$scratch" "$path"
+            return
+        fi
+    done
+    rm -f "$scratch"
+    printf 'Could not verify %s\n' "$name" >&2
+    exit 1
 }
 
 fetch ffmpeg-8.1.2.tar.xz https://ffmpeg.org/releases/ffmpeg-8.1.2.tar.xz \
     464beb5e7bf0c311e68b45ae2f04e9cc2af88851abb4082231742a74d97b524c
 fetch lame-4.0.tar.gz https://downloads.sourceforge.net/project/lame/lame/4.0/lame-4.0.tar.gz \
     3df5124d5ad3a98312ffd7ba6a9b36230e4f8a3e66d3ce0f425e336c32d216eb
-fetch zlib-1.4.tar.gz https://zlib.net/fossils/zlib-1.4.tar.gz \
-    02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584
+fetch zlib-1.4.tar.gz https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz \
+    02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584 \
+    https://zlib.net/fossils/zlib-1.4.tar.gz
 
 build="$(mktemp -d "${TMPDIR:-/tmp}/downaudible-$architecture-media.XXXXXX")"
 trap 'rm -rf "$build"' EXIT
