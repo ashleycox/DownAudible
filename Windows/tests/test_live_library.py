@@ -67,6 +67,44 @@ class LibraryTests(unittest.TestCase):
         self.assertIn("removedOn", retired)
         self.assertNotIn("_artwork", retired)
 
+    def test_broken_snapshot_database_rebuilds_without_erasing_books(self):
+        self.store.close()
+        folder = self.home / "Library Snapshots"
+        (folder / "Snapshots.sqlite").write_bytes(b"damaged")
+        store = LibraryStore.open(self.home, read_json(self.home / "CurrentLibrary.json"))
+        self.addCleanup(store.close)
+        settings = load_settings(store.data / "Settings.json")
+        entries = Catalogue(folder)
+        for key in ("local", "other"):
+            self.assertEqual(entries.get(key)["books"][0]["title"], "Journey")
+        store.save(settings, entries)
+        (folder / "Snapshots.sqlite").unlink()
+        store.save(settings, Catalogue(folder))
+        self.assertEqual([len(p["books"]) for p in read(self.root)["profiles"]], [1, 1])
+
+    def test_another_writer_removed_a_file_group(self):
+        self.store.close()
+        doc = read(self.root)
+        doc["profiles"][0]["groups"] = []
+        commit(self.root, dict(doc, revision=identity()), doc["revision"])
+        store = LibraryStore.open(self.home, read_json(self.home / "CurrentLibrary.json"))
+        self.addCleanup(store.close)
+        store.save(load_settings(store.data / "Settings.json"), Catalogue(store.data / "Library Snapshots"))
+        self.assertEqual(read(self.root)["profiles"][0]["groups"], [])
+        self.assertEqual(self.book.read_bytes(), b"audio")
+        self.assertTrue(list((self.home / "Superseded Receipts").glob("*/1.json")))
+
+    def test_commit_rejects_damaged_profile_before_any_writes(self):
+        before = read(self.root)
+        for field in ("tags", "pending", "ignored", "hidden", "excluded", "name", "marketplace"):
+            with self.subTest(field=field):
+                damaged = read(self.root)
+                del damaged["profiles"][0][field]
+                with self.assertRaises(ValueError):
+                    commit(self.root, dict(damaged, revision=identity()), before["revision"])
+                self.assertEqual(read(self.root), before)
+                self.assertTrue((self.home / "Receipts/1.json").exists())
+
     def test_round_trip_and_lock(self):
         doc = read(self.root)
         self.assertEqual(len(doc["profiles"]), 2)

@@ -110,6 +110,17 @@ struct ConversionPreferences: Codable, Hashable, Sendable {
         return bitrate.rawValue > format.maximumBitrate(at: sampleRate.rawValue, channels: channelCount)
     }
 
+    /// Windows stores the normalized output settings in the recipe field.
+    static func portableRecipe(_ text: String?) -> Self? {
+        guard let text, let fields = try? JSONSerialization.jsonObject(with: Data(text.utf8)) as? [String: Any],
+              fields["format"] != nil else { return nil }
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        guard var result = try? decoder.decode(Self.self, from: Data(text.utf8)) else { return nil }
+        if let copy = fields["copy_chapter_audio"] as? Bool { result.copyChapterAudio = copy }
+        return result.outputRecipe
+    }
+
     var outputRecipe: Self {
         var recipe = self
         recipe.identifier = nil

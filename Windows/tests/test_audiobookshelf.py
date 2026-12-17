@@ -153,6 +153,16 @@ class AudiobookshelfTests(unittest.TestCase):
             self.client.upload(self.target, self.book, Event())
         self.assertTrue(all(record[0] == "GET" for record in self.server.requests))
 
+    def test_upload_selects_a_mac_recipe_even_with_different_output_ids(self):
+        other = self.root / "Wrong.mp3"
+        other.write_bytes(b"wrong")
+        records = [dict(groups={"conversion": [str(other)]}, settings='{"format":"mp3"}', output_id="local"),
+                   dict(groups={"conversion": [str(self.audio)]}, settings='{"format":"m4b","chapterMode":"single"}',
+                        output_id="mac-id", recipe="digest")]
+        book = archive_upload(DEMO, records, self.root, conversion_id="local",
+                              conversion_recipe={"format": "m4b", "chapter_mode": "single"})
+        self.assertEqual([item.path for item in book.files], [str(self.audio)])
+
     def test_backfill_picks_complete_converted_audio_and_existing_companions(self):
         directory = self.root / "Receipts"
         originals = self.root / "Original.mp3"

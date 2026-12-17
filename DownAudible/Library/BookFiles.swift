@@ -31,6 +31,9 @@ struct BookFileVariant: Codable, Sendable {
     let added: Date?
     var isExternal: Bool? = nil
     var expectedSizes: [URL: Int]? = nil
+    var recipe: String?
+    var outputID: String?
+    var settings: String?
 }
 
 struct BookFileMember: Sendable {

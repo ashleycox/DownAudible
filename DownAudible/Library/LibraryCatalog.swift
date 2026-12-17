@@ -62,6 +62,8 @@ nonisolated struct LibraryCatalog: Codable, Sendable {
 
 actor LibraryCatalogStore {
     private let file: URL
+    private var persisted: [UUID: LibraryCatalog] = [:]
+    private var revision: FileRevision?
 
     init(file: URL = URL.applicationSupportDirectory.appending(path: "DownAudible/LibraryCatalog.json")) {
         self.file = file
@@ -71,7 +73,11 @@ actor LibraryCatalogStore {
         do {
             let database = file.deletingPathExtension().appendingPathExtension("sqlite")
             if FileManager.default.fileExists(atPath: database.path) {
-                return try CatalogueDatabase(database).snapshots()
+                let db = try CatalogueDatabase(database)
+                let saved = try db.snapshots()
+                persisted = db.hasNormalizedSnapshots ? saved : [:]
+                revision = FileRevision(database)
+                return saved
             }
             let legacy = try JSONDecoder().decode([UUID: LibraryCatalog].self, from: Data(contentsOf: file))
             try save(legacy)
@@ -86,8 +92,12 @@ actor LibraryCatalogStore {
         let database = file.deletingPathExtension().appendingPathExtension("sqlite")
         let first = !FileManager.default.fileExists(atPath: database.path)
         if first { try Data().write(to: database, options: .withoutOverwriting) }
-        do { try CatalogueDatabase(database, writable: true).saveSnapshots(catalogs) }
-        catch {
+        do {
+            let previous = revision != nil && revision == FileRevision(database) ? persisted : [:]
+            try CatalogueDatabase(database, writable: true).saveSnapshots(catalogs, previous: previous)
+            persisted = catalogs
+            revision = FileRevision(database)
+        } catch {
             if first { try? FileManager.default.removeItem(at: database) }
             throw error
         }

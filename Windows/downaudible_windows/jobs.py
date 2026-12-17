@@ -15,7 +15,7 @@ from threading import BoundedSemaphore, Lock
 from uuid import uuid4
 
 from .archive import ArchiveLayout, recorded_file
-from .book_files import save_output_group, saved_output_group
+from .book_files import receipt_rows, save_output_group, saved_output_group
 from .audible import AudibleError
 from .media import (
     AUDIO_FORMATS,
@@ -673,10 +673,10 @@ class JobRunner:
         return path
 
     def archived_originals(self, account, asin, root):
-        records = (self.data_dir / "Receipts").glob("*.json")
-        for record in records:
+        for _, _, saved in receipt_rows(self.data_dir):
             try:
-                saved = read_json(record) or {}
+                if saved.get("complete_backup") is False:
+                    continue
                 if (saved.get("account_id"), saved.get("asin"), saved.get("root")) != (account, asin, str(root)):
                     continue
                 paths = [Path(path) for path in saved.get("groups", {}).get("audio", [])]

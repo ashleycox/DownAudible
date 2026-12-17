@@ -785,6 +785,27 @@ struct ArchiveChecks {
         let prior = try await worker.discover(in: other, account: account.uuidString, books: [book], existing: [],
                                               excluded: [], dismissed: [:], automatic: false)
         check(prior.isEmpty)
+        let windowsRecipe = #"{"format":"m4b","chapter_mode":"single","audio_mode":"automatic","bitrate":0,"channels":0,"sample_rate":0,"mp3_bitrate_mode":"automatic","mp3_quality":2,"embed_artwork":true,"preserve_metadata":true,"embed_chapters":true,"copy_chapter_audio":false}"#
+        let windowsGroup = LiveLibrary.Group(id: "windows", asin: book.id, kind: .converted, paths: ["Journey.m4b"],
+                                      sizes: [5], managed: true, complete: true, recipe: windowsRecipe)
+        var variants = [windowsGroup]
+        for (kind, suffix) in [(BookFileKind.original, "aax"), (.pdf, "pdf"), (.annotations, "json")] {
+            for index in 1...2 {
+                let path = "Journey-\(index).\(suffix)"
+                variants.append(.init(id: path, asin: book.id, kind: kind, paths: [path], sizes: [5],
+                                      managed: index == 1, complete: true, recipe: nil))
+            }
+        }
+        try await worker.installGroups(variants, account: account.uuidString, layout: layout)
+        let exported = await worker.libraryGroups(in: other, account: account.uuidString)
+        check(exported.count == variants.count)
+        for item in variants {
+            check(exported.contains { $0.kind == item.kind && $0.paths == item.paths && $0.managed == item.managed })
+        }
+        let selection = await worker.shelfBook(book, account: account.uuidString, layout: layout,
+                                                output: ConversionPreferences(), includePDF: false)
+        check(selection?.audio == [copies[0].target])
+        try await worker.installGroups([group], account: account.uuidString, layout: layout)
         try FileManager.default.moveItem(at: copies[0].target, to: other.appending(path: "Unknown.m4b"))
         let moved = try await worker.discover(in: other, account: account.uuidString, books: [book], existing: [],
                                               excluded: [], dismissed: [:], automatic: false)

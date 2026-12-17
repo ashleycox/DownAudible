@@ -71,6 +71,8 @@ final class CatalogueDatabase {
         }
     }
 
+    private(set) var hasNormalizedSnapshots = false
+
     func snapshots() throws -> [UUID: LibraryCatalog] {
         var results: [UUID: LibraryCatalog] = [:]
         try rows("SELECT account,payload FROM snapshots") { row in
@@ -79,6 +81,7 @@ final class CatalogueDatabase {
         }
         var hasTitles = false
         try rows("SELECT name FROM sqlite_master WHERE type='table' AND name='snapshot_books'") { _ in hasTitles = true }
+        hasNormalizedSnapshots = hasTitles && results.values.allSatisfy { $0.books.isEmpty }
         if hasTitles {
             let decoder = JSONDecoder()
             try rows("SELECT account,payload FROM snapshot_books ORDER BY account,position") { row in
@@ -89,7 +92,7 @@ final class CatalogueDatabase {
         return results
     }
 
-    func saveSnapshots(_ catalogs: [UUID: LibraryCatalog]) throws {
+    func saveSnapshots(_ catalogs: [UUID: LibraryCatalog], previous: [UUID: LibraryCatalog] = [:]) throws {
         try run("BEGIN IMMEDIATE")
         defer { try? run("ROLLBACK") }
         try run("CREATE TABLE IF NOT EXISTS snapshots(account TEXT PRIMARY KEY,payload TEXT NOT NULL)")
@@ -103,7 +106,9 @@ final class CatalogueDatabase {
         for (id, catalog) in catalogs {
             var info = catalog
             info.books = []
+            let before = previous[id]?.books ?? []
             for (position, book) in catalog.books.enumerated() {
+                if before.indices.contains(position), before[position] == book { continue }
                 try execute(insert, [id.uuidString, String(position), String(decoding: try encoder.encode(book), as: UTF8.self)])
             }
             try run("DELETE FROM snapshot_books WHERE account=? AND position>=?", [id.uuidString, String(catalog.books.count)])

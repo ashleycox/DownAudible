@@ -1,5 +1,7 @@
 import tempfile
 import unittest
+from unittest.mock import patch
+import json
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -19,6 +21,20 @@ class CatalogueTests(unittest.TestCase):
         self.path = Path(self.directory.name)
         self.catalogue = Catalogue(self.path)
         self.now = datetime(2025, 5, 1, tzinfo=UTC)
+
+    def test_only_changed_snapshot_rows_are_encoded(self):
+        books = [{"asin": "A", "authors": ["One"]}, {"asin": "B"}]
+        self.catalogue.record("owner", books, {})
+        fresh = Catalogue(self.path)
+        updated = fresh.get("owner")
+        updated["books"][0]["authors"].append("Two")
+        with patch("json.dumps", wraps=json.dumps) as encode:
+            fresh.persist("owner", updated)
+        self.assertEqual([c.args[0]["asin"] for c in encode.call_args_list if "asin" in c.args[0]], ["A"])
+        self.assertEqual(Catalogue(self.path).get("owner"), updated)
+        (self.path / "Snapshots.sqlite").unlink()
+        fresh.persist("owner", updated)
+        self.assertEqual(Catalogue(self.path).get("owner"), updated)
 
     def test_offline_catalogues_keep_accounts_with_the_same_asin_separate(self):
         for account, title in (("profile-a", "First copy"), ("profile-b", "Second copy")):

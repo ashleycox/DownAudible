@@ -5,6 +5,7 @@ from hashlib import sha256
 from math import isfinite
 
 from contextlib import closing
+from copy import deepcopy
 import json
 import sqlite3
 
@@ -70,6 +71,18 @@ class Catalogue:
     def __init__(self, folder):
         self.folder = folder
         self.entries = {}
+        self._persisted = {}
+        self._revision = None
+
+    def _refresh_baseline(self, *, committed=False):
+        try:
+            stat = (self.folder / "Snapshots.sqlite").stat()
+            revision = stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns
+        except OSError:
+            revision = None
+        if not revision or (not committed and revision != self._revision):
+            self._persisted.clear()
+        self._revision = revision
 
     def path(self, account_id):
         name = sha256(account_id.encode("utf-8")).hexdigest()
@@ -77,6 +90,8 @@ class Catalogue:
 
     def persist(self, account_id, value):
         self.folder.mkdir(parents=True, exist_ok=True)
+        self._refresh_baseline()
+        previous = self._persisted.get(account_id, ())
         try:
             with closing(sqlite3.connect(self.folder / "Snapshots.sqlite")) as db, db:
                 db.execute("CREATE TABLE IF NOT EXISTS snapshots(account TEXT PRIMARY KEY, payload TEXT NOT NULL)")
@@ -90,24 +105,35 @@ class Catalogue:
                                (account_id, json.dumps(dict(value, books=[]))))
                     db.executemany("INSERT INTO snapshot_books VALUES(?,?,?) ON CONFLICT DO UPDATE SET "
                                    "payload=excluded.payload WHERE payload<>excluded.payload",
-                                   ((account_id, i, json.dumps(book, sort_keys=True)) for i, book in enumerate(value["books"])))
+                                   ((account_id, i, json.dumps(book, sort_keys=True)) for i, book in enumerate(value["books"])
+                                    if i >= len(previous) or previous[i] != book))
                     db.execute("DELETE FROM snapshot_books WHERE account=? AND position>=?", (account_id, len(value["books"])))
         except sqlite3.Error as exc:
             raise OSError("Could not save the offline catalogue.") from exc
+        self._refresh_baseline(committed=True)
+        if value is None:
+            self._persisted.pop(account_id, None)
+        else:
+            self._persisted[account_id] = deepcopy(value["books"])
         legacy = self.path(account_id)
         if legacy.exists():
             legacy.replace(legacy.with_suffix(".previous.json"))
 
     def _load(self, account_id):
         file = self.folder / "Snapshots.sqlite"
+        self._refresh_baseline()
         if file.is_file():
             with closing(sqlite3.connect(file)) as db:
                 row = db.execute("SELECT payload FROM snapshots WHERE account=?", (account_id,)).fetchone()
                 if row:
                     entry = json.loads(row[0])
+                    normalized = False
                     if db.execute("SELECT name FROM sqlite_master WHERE name='snapshot_books'").fetchone():
+                        normalized = not entry["books"]
                         entry["books"].extend(json.loads(row[0]) for row in db.execute(
                             "SELECT payload FROM snapshot_books WHERE account=? ORDER BY position", (account_id,)))
+                        if normalized:
+                            self._persisted[account_id] = deepcopy(entry["books"])
                     return entry
         return read_json(self.path(account_id))
 
@@ -130,7 +156,7 @@ class Catalogue:
                     value["pending"] = {}
                 if value and self.path(account_id).is_file():
                     self.persist(account_id, value)
-            except (OSError, ValueError, TypeError, RecursionError, sqlite3.Error):
+            except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError, sqlite3.Error):
                 value = None
             self.entries[account_id] = value
         return self.entries[account_id]

@@ -223,7 +223,7 @@ def receipt_index(receipts, account, root):
     return results
 
 
-def archive_upload(book, records, root, *, matches=(), include_pdf=False, conversion_id=None):
+def archive_upload(book, records, root, *, matches=(), include_pdf=False, conversion_id=None, conversion_recipe=None):
     """Find one complete rendition and its recorded companion files."""
     converted, originals, cover, pdf = (), (), (), ()
     for data in records:
@@ -236,7 +236,16 @@ def archive_upload(book, records, root, *, matches=(), include_pdf=False, conver
                     return ()
                 return files
 
-            preferred = saved("conversion") if conversion_id in (None, data.get("output_id", "primary")) else ()
+            selected = conversion_id in (None, data.get("output_id", "primary"))
+            if conversion_recipe is not None:
+                try:
+                    from archive_service import recipe
+                except ImportError:
+                    from Scripts.Audible.archive_service import recipe
+                recorded = recipe(data.get("settings") or data.get("recipe"))
+                if recorded is not None:
+                    selected = recorded == recipe(conversion_recipe)
+            preferred = saved("conversion") if selected else ()
             original = saved("audio")
             if not converted and playable_audio(preferred):
                 converted = preferred
@@ -250,7 +259,7 @@ def archive_upload(book, records, root, *, matches=(), include_pdf=False, conver
                 pdf = tuple(path for path in saved("pdf") if path.suffix.casefold() == ".pdf")
         except (AttributeError, KeyError, OSError, RuntimeError, TypeError, ValueError):
             continue
-    audio = converted if conversion_id else converted or originals or matches
+    audio = converted if conversion_id or conversion_recipe is not None else converted or originals or matches
     return UploadBook.prepare(book, audio, cover, pdf)
 
 
