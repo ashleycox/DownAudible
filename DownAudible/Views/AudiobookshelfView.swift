@@ -29,13 +29,13 @@ struct AudiobookshelfPreferencesView: View {
                 } else {
                     Picker("Book library", selection: Binding(
                         get: { model.shelfSettings.libraryID },
-                        set: model.useShelfLibrary
+                        set: { model.useShelfLibrary($0) }
                     )) {
                         ForEach(model.shelfLibraries) { library in Text(library.name).tag(library.id) }
                     }
                     Picker("Server folder", selection: Binding(
                         get: { model.shelfSettings.folderID },
-                        set: model.useShelfFolder
+                        set: { model.useShelfFolder($0) }
                     )) {
                         ForEach(folders) { folder in Text(folder.fullPath).tag(folder.id) }
                     }
