@@ -69,12 +69,19 @@ for architecture in "$@"; do
             if [[ "$architecture" == arm64 ]]; then
                 python_arch=aarch64
             fi
+            python_request="cpython-$python_version-macos-$python_arch-none"
+            # Older uv rewrites the Intel sysconfig file on every cross-architecture
+            # install. Reuse the matching managed interpreter directly when present.
+            installed_python="$(uv python dir)/$python_request/bin/python3.13"
+            if [[ -x "$installed_python" ]]; then
+                python_request="$installed_python"
+            fi
             mkdir -p "$cache"
             build="$(mktemp -d "$cache/.build.XXXXXX")"
             trap 'rm -rf "$build"' EXIT
             UV_PROJECT_ENVIRONMENT="$build/venv" MACOSX_DEPLOYMENT_TARGET=15.0 \
                 uv run --project "$helper" --locked --python-preference only-managed \
-                --python "cpython-$python_version-macos-$python_arch-none" pyinstaller \
+                --python "$python_request" pyinstaller \
                 --noconfirm --distpath "$build/out" --workpath "$build/work" \
                 "$helper/audible-helper.spec"
             rm -rf "$cache/out"
