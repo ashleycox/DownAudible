@@ -190,6 +190,18 @@ actor TransferQueueStore {
 }
 
 extension TransferBatch {
+    func resolvedWork(at index: Int, in catalogs: [UUID: LibraryCatalog]) -> TransferWork {
+        let queued = work[index]
+        guard case .library(var book, let matches) = queued, book.downloadUnavailableReason == .unpublished,
+              let account, let current = catalogs[account.id]?.books.first(where: { $0.id == book.id }) else {
+            return queued
+        }
+        // A saved preorder can be released between attempts. Keep the queued metadata and file matches.
+        book.isDownloadable = current.isDownloadable
+        book.downloadUnavailableReason = current.downloadUnavailableReason
+        return .library(book, matches: matches)
+    }
+
     func layout(for transfer: Transfer) -> ArchiveLayout {
         guard let destination = transfer.downloadDestination else { return layout }
         return layout.moved(to: destination)

@@ -491,12 +491,37 @@ def date_bounds(options):
     )
 
 
+def has_offline_playback(item):
+    """An account can receive a preorder before its catalogue publication time."""
+    rights = item.customer_rights or {}
+    if rights.get("is_consumable_offline") is not True:
+        return False
+    playback = (item.is_playable, rights.get("is_consumable"))
+    if any(flag is not None and flag is not True for flag in playback):
+        return False
+    # The CLI uses the parent book's publication time for these parts. Require
+    # playback on that book as well as the part's own offline permission.
+    if (
+        item.content_delivery_type == "AudioPart"
+        and item._parent is not None
+        and item._parent.publication_datetime is not None
+    ):
+        return has_offline_playback(item._parent)
+    return any(flag is True for flag in playback)
+
+
 def published_or_unknown(item):
     try:
-        return item.is_published()
+        return has_offline_playback(item) or item.is_published()
     except ValueError:
         # Treat an invalid publication timestamp like an absent one.
         return True
+
+
+class AccountLibraryItem(LibraryItem):
+    # The CLI also checks publication inside its AAX and AAXC URL providers.
+    def is_published(self):
+        return has_offline_playback(self) or super().is_published()
 
 
 def acquired_within(item, start, end):
@@ -577,10 +602,10 @@ async def library_item(client, asin, image_sizes=None):
     )
     response = await client.get(
         f"library/{asin}",
-        response_groups="contributors, customer_rights, media, product_attrs, relationships, pdf_url",
+        response_groups="contributors, customer_rights, is_playable, media, product_attrs, relationships, pdf_url",
         **params,
     )
-    return LibraryItem(response, client)
+    return AccountLibraryItem(response, client)
 
 
 def catalog_entries(items):
@@ -896,7 +921,10 @@ async def download_audio(item, client, web, folder, progress, options, widevine=
 
 async def resolve_parts(item):
     library = await item.get_child_items() or []
-    parts = [part for part in library if part.content_delivery_type == "AudioPart"]
+    parts = [
+        AccountLibraryItem(part._data, part._client, parent=item)
+        for part in library if part.content_delivery_type == "AudioPart"
+    ]
     if not parts:
         raise OperationError("partsUnavailable")
     return parts

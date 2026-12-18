@@ -2045,6 +2045,37 @@ struct ArchiveChecks {
         }
     }
 
+    private static func checkQueuedPreorder(in saved: TransferBatch) throws {
+        guard let account = saved.account, case .library(let original, let matches) = saved.work[0] else {
+            fatalError("Missing queued library book")
+        }
+        var preorder = original
+        preorder.isDownloadable = false
+        preorder.downloadUnavailableReason = .unpublished
+        var batch = saved
+        batch.work[0] = .library(preorder, matches: matches)
+
+        func catalog(_ book: AudibleBook) -> LibraryCatalog {
+            LibraryCatalog(books: [book], query: .init(batch.apiOptions), previous: nil)
+        }
+        func resolved(_ catalogs: [UUID: LibraryCatalog]) -> AudibleBook {
+            guard case .library(let book, let files) = batch.resolvedWork(at: 0, in: catalogs) else {
+                fatalError("Queued preorder changed transfer type")
+            }
+            check(files == matches)
+            return book
+        }
+
+        let released = try matchingBook("New catalogue title", asin: original.asin)
+        let other = try matchingBook(original.title, asin: "B000000002")
+        check(resolved([UUID(): catalog(released), account.id: catalog(other)]) == preorder)
+        check(resolved([account.id: catalog(released)]) == original)
+        var restricted = preorder
+        restricted.downloadUnavailableReason = .offlineRestricted
+        check(resolved([account.id: catalog(restricted)]) == restricted)
+        check(resolved([:]) == preorder)
+    }
+
     private static func checkTransferQueue(
         in workspace: URL, book: AudibleBook, file: LocalAudioFile, layout: ArchiveLayout
     ) async throws {
@@ -2112,6 +2143,7 @@ struct ArchiveChecks {
             fatalError("Transfer queue did not reopen")
         }
         check(savedBatch.account == account && savedBatch.activation == nil)
+        try checkQueuedPreorder(in: savedBatch)
         check(!savedBatch.apiOptions.prefersWholeBookDownloads)
         check(savedBatch.layout == layout && savedBatch.options.downloadCover && savedBatch.options.makesConversion)
         check(savedBatch.conversion == conversion && savedBatch.jobLimit == 2)

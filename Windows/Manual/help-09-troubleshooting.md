@@ -8,6 +8,8 @@ Check that the selected marketplace matches your Audible account. For browser si
 
 Open **View > Library Status…** and select **Unavailable** to inspect affected titles. Refresh the library after changing accounts or modifying your Audible library. The selected account and Audible’s current availability determine which audio files can be requested.
 
+If Audible tells you a pre-order is ready, choose **Refresh Library**. DownAudible can download the book before its listed release date when Audible confirms that your account can play it and listen offline. Select the book in **Library** and choose **Download Selected**.
+
 ![Library Status shows one title in the Unavailable group and lists Demo Book 6 as Offline restricted.](images/library-status.png)
 
 ## Check a title

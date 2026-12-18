@@ -225,7 +225,7 @@ extension WorkspaceModel {
         let client = client(for: batch.account, with: batch.apiOptions)
         do {
             let receipt: ExportReceipt
-            switch batch.work[index] {
+            switch batch.resolvedWork(at: index, in: catalogSnapshots) {
             case .library(let book, let matches):
                 guard let account = batch.account else { throw AudibleError.notSignedIn }
                 let requirement = batch.requirements?[book.id]

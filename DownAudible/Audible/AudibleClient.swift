@@ -186,8 +186,8 @@ nonisolated struct AudibleBook: Codable, Identifiable, Hashable, Sendable {
     let coverURL: URL?
     let coverImages: [String: URL]?
     let hasPDF: Bool
-    let isDownloadable: Bool
-    let downloadUnavailableReason: DownloadUnavailableReason?
+    var isDownloadable: Bool
+    var downloadUnavailableReason: DownloadUnavailableReason?
     var isAudiblePlus: Bool? = nil
     var isIndefinite: Bool? = nil
     var isbn: String? = nil

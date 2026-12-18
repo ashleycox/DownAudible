@@ -10,7 +10,9 @@ Check that the selected marketplace is the one where you bought the books. If yo
 
 ## A book is unavailable
 
-Audible may withhold a download for a preorder, expired loan, or catalogue title that has left your subscription. Refresh the library to check again. If you have a local file, match it to the book or open it in **Convert Files**.
+If Audible tells you a pre-order is ready, choose **Refresh Library**. DownAudible can download the book before its listed release date when Audible confirms that your account can play it and listen offline. If an earlier attempt failed, choose **Retry Incomplete** in **Downloads** after refreshing.
+
+Audible may also withhold a download for an expired loan or a title that has left your subscription. If you have a local file, match it to the book or open it in **Convert Files**.
 
 ![Unavailable group in Library Status showing a demo book Audible cannot supply.](images/library-unavailable.png)
 
