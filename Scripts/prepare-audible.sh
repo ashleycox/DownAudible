@@ -25,7 +25,13 @@ fi
 source_root="$(cd -- "$(dirname -- "$0")/.." && pwd)"
 helper="$source_root/Scripts/Audible"
 cache_root="${PROJECT_TEMP_DIR:-$source_root/.build}/downaudible-audible"
-source_hash="$(cat "$0" "$helper/"*.py "$helper/audible-helper.spec" "$helper/pyproject.toml" "$helper/uv.lock" | shasum -a 256 | cut -d ' ' -f 1)"
+# Both slices must package the same Python distribution and native libraries.
+python_version="$(uv python list --only-downloads --color never | awk -F- '/^cpython-3\.13\.[0-9]+-macos-/ { print $2; exit }')"
+if [[ -z "$python_version" ]]; then
+    echo "error: uv could not find a managed Python 3.13 build for macOS." >&2
+    exit 1
+fi
+source_hash="$python_version $(cat "$0" "$helper/"*.py "$helper/audible-helper.spec" "$helper/pyproject.toml" "$helper/uv.lock" | shasum -a 256 | cut -d ' ' -f 1)"
 bundle_hash="$source_hash $*"
 
 mkdir -p "$cache_root"
@@ -66,8 +72,9 @@ for architecture in "$@"; do
             mkdir -p "$cache"
             build="$(mktemp -d "$cache/.build.XXXXXX")"
             trap 'rm -rf "$build"' EXIT
-            UV_PROJECT_ENVIRONMENT="$cache/venv" MACOSX_DEPLOYMENT_TARGET=15.0 \
-                uv run --project "$helper" --locked --python "cpython-3.13-macos-$python_arch-none" pyinstaller \
+            UV_PROJECT_ENVIRONMENT="$build/venv" MACOSX_DEPLOYMENT_TARGET=15.0 \
+                uv run --project "$helper" --locked --python-preference only-managed \
+                --python "cpython-$python_version-macos-$python_arch-none" pyinstaller \
                 --noconfirm --distpath "$build/out" --workpath "$build/work" \
                 "$helper/audible-helper.spec"
             rm -rf "$cache/out"
@@ -105,6 +112,12 @@ else
 
     while IFS= read -r -d '' intel_file; do
         relative="${intel_file#"$intel/_internal/"}"
+        # PyCryptodome's Intel wheel adds optional accelerators. Verify the portable
+        # implementations shipped in the shared bundle for both processors.
+        case "$relative" in
+            Crypto/Cipher/_raw_aesni.abi3.so) relative=Crypto/Cipher/_raw_aes.abi3.so ;;
+            Crypto/Hash/_ghash_clmul.abi3.so) relative=Crypto/Hash/_ghash_portable.abi3.so ;;
+        esac
         if "$lipo" -archs "$intel_file" >/dev/null 2>&1 &&
            { ! "$lipo" "$shared/$relative" -verify_arch arm64 ||
              ! "$lipo" "$shared/$relative" -verify_arch x86_64; }; then
