@@ -96,8 +96,8 @@ prepare_architecture() (
         tail -n 80 "$build_dir/build.log"
         exit 1
     }
-    xcrun lipo -verify_arch "$architecture" ffmpeg
-    xcrun lipo -verify_arch "$architecture" ffprobe
+    xcrun lipo ffmpeg -verify_arch "$architecture"
+    xcrun lipo ffprobe -verify_arch "$architecture"
     cp "$build_dir/lame-$lame_version/COPYING" LAME-COPYING
     mv -f ffmpeg ffprobe COPYING.LGPLv2.1 LAME-COPYING "$cache/"
 )

@@ -88,7 +88,7 @@ else
 
     merge_binary() {
         local arm_file="$1" intel_file="$2" output="$3"
-        if ! "$lipo" -verify_arch arm64 "$arm_file" || ! "$lipo" -verify_arch x86_64 "$intel_file"; then
+        if ! "$lipo" "$arm_file" -verify_arch arm64 || ! "$lipo" "$intel_file" -verify_arch x86_64; then
             echo "error: Missing a native Audible helper slice for ${output##*/}." >&2
             exit 1
         fi
@@ -106,8 +106,8 @@ else
     while IFS= read -r -d '' intel_file; do
         relative="${intel_file#"$intel/_internal/"}"
         if "$lipo" -archs "$intel_file" >/dev/null 2>&1 &&
-           { ! "$lipo" -verify_arch arm64 "$shared/$relative" ||
-             ! "$lipo" -verify_arch x86_64 "$shared/$relative"; }; then
+           { ! "$lipo" "$shared/$relative" -verify_arch arm64 ||
+             ! "$lipo" "$shared/$relative" -verify_arch x86_64; }; then
             echo "error: No universal counterpart for Audible library $relative." >&2
             exit 1
         fi
