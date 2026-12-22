@@ -4,6 +4,7 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
+from downaudible_windows import catalogue_database as database
 from downaudible_windows.library_catalog import Catalogue
 from downaudible_windows.live_library import LibraryStore, NAME, commit, identity, read
 from downaudible_windows.state import load_settings, read_json, write_json
@@ -242,10 +243,102 @@ class LibraryTests(unittest.TestCase):
         doc = read(self.root)
         with self.assertRaises(ValueError):
             commit(self.root, doc, identity())
-        for path in ("../Other.m4b", "DownAudible Library/Other.m4b", "Other.exe"):
+        for path in ("../Other.m4b", "DownAudible Library/Other.m4b", "Other.exe", "Why?.m4b", "NUL/Book.m4b"):
             doc["profiles"][0]["groups"][0]["paths"] = [path]
             with self.assertRaises(ValueError):
                 commit(self.root, doc, doc["revision"])
+
+    def test_local_paths_cannot_block_repeated_library_saves(self):
+        record = self.home / "Receipts/legacy.json"
+        parts = [self.root / "First.mp3", self.root / "Why?.mp3"]
+        parts[0].write_bytes(b"first")
+        receipt = dict(account_id=self.account, asin=self.asin, root=str(self.root),
+                       groups={"conversion": list(map(str, parts)), "cover": [str(self.root / "Image.txt")],
+                               "audio": [str(self.root / "NUL/Book.aax")],
+                               "chapters": [str(self.root / "DownAudible Library/Private.json")],
+                               "linked_audio": [str(self.root / "../Outside.mp3")],
+                               "pdf": [str(self.root / "Missing.pdf")]})
+        write_json(record, receipt)
+        self.settings["library_tags"][self.account][self.asin] = ["Updated"]
+        self.store.save(self.settings, self.catalogue)
+        saved = read(self.root)
+        profile = saved["profiles"][0]
+        self.assertEqual(profile["tags"][self.asin], ["Updated"])
+        self.assertCountEqual([g["paths"] for g in profile["groups"]], [["Author/Journey.m4b"], ["Missing.pdf"]])
+        self.store.save(self.settings, self.catalogue)
+        self.assertEqual(read(self.root), saved)
+        self.assertEqual(read_json(record), receipt)
+        self.assertEqual(parts[0].read_bytes(), b"first")
+
+    def test_link_in_local_receipt_does_not_block_save(self):
+        link = self.root / "Link"
+        try:
+            link.symlink_to(self.home, target_is_directory=True)
+        except OSError:
+            self.skipTest("Creating directory links is unavailable")
+        write_json(self.home / "Receipts/link.json", dict(account_id=self.account, asin=self.asin,
+                   groups={"conversion": [str(link / "Book.m4b")]}))
+        self.store.save(self.settings, self.catalogue)
+        doc = read(self.root)
+        group, = doc["profiles"][0]["groups"]
+        self.assertEqual(group["paths"], ["Author/Journey.m4b"])
+        group["paths"] = ["Link/Book.m4b"]
+        with self.assertRaises(ValueError):
+            commit(self.root, doc, doc["revision"])
+
+    def test_open_recovers_unsafe_copies_once_and_preserves_the_original(self):
+        self.store.close()
+        location = read_json(self.home / "CurrentLibrary.json")
+        doc = read(self.root)
+        groups = doc["profiles"][0]["groups"]
+        groups.append(dict(groups[0], id="mixed", paths=["Part.mp3", "../Outside.mp3"], sizes=[5, 5]))
+        groups.append(dict(groups[0], id="legacy", paths=["Why?.m4b"]))
+        file = self.root / NAME
+        database.save(file, doc, doc["revision"])
+        original = file.read_bytes()
+        with self.assertRaises(ValueError):
+            read(self.root)
+        preview = LibraryStore.open(self.home, location, read_only=True)
+        preview.close()
+        self.assertEqual(preview.document["profiles"][0]["groups"], groups[:1])
+        self.assertEqual(file.read_bytes(), original)
+        self.assertFalse(list(file.parent.glob("Before Path Recovery-*")))
+        with patch.object(database, "save", side_effect=OSError("disk full")), self.assertRaises(OSError):
+            LibraryStore.open(self.home, location)
+        self.assertEqual(file.read_bytes(), original)
+        opened = LibraryStore.open(self.home, location)
+        opened.close()
+        recovered = read(self.root)
+        self.assertNotEqual(recovered["revision"], doc["revision"])
+        self.assertEqual(recovered["profiles"][0], dict(doc["profiles"][0], groups=groups[:1]))
+        self.assertEqual(recovered["profiles"][1], doc["profiles"][1])
+        self.assertEqual(self.book.read_bytes(), b"audio")
+        again = LibraryStore.open(self.home, location)
+        again.close()
+        self.assertEqual(read(self.root), recovered)
+        backup, = file.parent.glob("Before Path Recovery-*.sqlite")
+        self.assertEqual(database.load(backup), doc)
+
+    def test_legacy_path_recovery_still_rejects_broken_structure(self):
+        from downaudible_windows.live_library import LEGACY
+        self.store.close()
+        doc = read(self.root)
+        (self.root / NAME).unlink()
+        group = doc["profiles"][0]["groups"][0]
+        group["paths"] = ["../Outside.m4b"]
+        group["sizes"] = []
+        location = read_json(self.home / "CurrentLibrary.json")
+        write_json(self.root / LEGACY, doc)
+        with self.assertRaises(ValueError):
+            LibraryStore.open(self.home, location)
+        self.assertFalse((self.root / NAME).exists())
+        group["sizes"] = [5]
+        write_json(self.root / LEGACY, doc)
+        restored = LibraryStore.open(self.home, location)
+        restored.close()
+        self.assertEqual(read(self.root)["profiles"][0]["groups"], [])
+        backup, = (self.root / NAME).parent.glob("Before SQLite-*.json")
+        self.assertEqual(read_json(backup), doc)
 
     def test_no_overwrite_and_verified_move(self):
         destination = self.folder / "New"

@@ -211,7 +211,7 @@ extension WorkspaceModel {
         }
         document.revision = revision
         try await installArchive(document)
-        try document.write(currentLocation.storage, replacing: original.revision, baseline: libraryDocument)
+        try document.write(currentLocation.storage, replacing: original.revision, baseline: libraryDocument, mediaRoot: outputDirectory)
         libraryDocument = document
         rememberLibrary()
     }

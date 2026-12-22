@@ -115,7 +115,7 @@ enum PortableArchive {
     static let playableAudio: Set<String> = ["m4b", "m4a", "mp3"]
     private static let audio = playableAudio.union(["aa", "aax", "aaxc"])
     private static let indexLimit = 64 * 1_024 * 1_024
-    private static let invalidPathCharacters = CharacterSet(charactersIn: "/\\:<>\"|?*")
+    static let invalidPathCharacters = CharacterSet(charactersIn: "/\\:<>\"|?*")
     private static let reservedWindowsNames = Set(
         ["CON", "PRN", "AUX", "NUL", "CONIN$", "CONOUT$"] +
             (1...9).flatMap { ["COM\($0)", "LPT\($0)"] } + ["COM¹", "COM²", "COM³", "LPT¹", "LPT²", "LPT³"]
@@ -149,7 +149,7 @@ enum PortableArchive {
         let parts = path.split(separator: "/", omittingEmptySubsequences: false)
         guard parts.allSatisfy({ part in
             !part.isEmpty && !part.hasSuffix(".") && !part.hasSuffix(" ") &&
-                !reservedWindowsNames.contains(windowsStem(String(part))) &&
+                !isReservedWindowsName(String(part)) &&
                 !part.unicodeScalars.contains(where: { $0.value < 32 || invalidPathCharacters.contains($0) })
         }) else { throw PortableArchiveError.unsafePath(path) }
         var current = root
@@ -170,22 +170,40 @@ enum PortableArchive {
     }
 
     static func read(in root: URL) throws -> [PortableArchiveBook] {
+        let (books, _) = try loadIndex(in: root)
+        guard !books.isEmpty else { throw PortableArchiveError.emptyArchive }
+        return books
+    }
+
+    private static func loadIndex(in root: URL) throws -> (books: [PortableArchiveBook], original: Data?) {
         let url = try file(indexName, in: root)
         guard let bytes = revision(url)?.bytes, bytes <= indexLimit else { throw PortableArchiveError.invalidIndex }
-        let index = try JSONDecoder().decode(Index.self, from: Data(contentsOf: url))
+        let data = try Data(contentsOf: url)
+        let index = try JSONDecoder().decode(Index.self, from: data)
         guard index.version == 1 else { throw PortableArchiveError.invalidIndex }
-        try validate(index.books, in: root)
-        return index.books
+        let unsafe = try validate(index.books, in: root, recoveringPaths: true)
+        guard !unsafe.isEmpty else { return (index.books, nil) }
+        let books = index.books.compactMap { book -> PortableArchiveBook? in
+            let audio = book.audio.filter { group in group.files.allSatisfy { !unsafe.contains($0.path) } }
+            let extras = book.extras.filter { !unsafe.contains($0.file.path) }
+            guard !audio.isEmpty || !extras.isEmpty else { return nil }
+            return .init(asin: book.asin, title: book.title, authors: book.authors, marketplace: book.marketplace,
+                         audio: audio, extras: extras)
+        }
+        return (books, data)
     }
 
     static func write(_ books: [PortableArchiveBook], in root: URL) throws {
         guard !books.isEmpty else { throw PortableArchiveError.emptyArchive }
         try validate(books, in: root)
         let indexURL = try file(indexName, in: root)
+        var original: Data?
         var combined = Dictionary(uniqueKeysWithValues: books.map { (key($0.id), $0) })
         if FileManager.default.fileExists(atPath: indexURL.path) {
             let freshFiles = Dictionary(books.flatMap(\.files).map { ($0.path, $0) }, uniquingKeysWith: { first, _ in first })
-            for old in try read(in: root) {
+            let existing = try loadIndex(in: root)
+            original = existing.original
+            for old in existing.books {
                 let identity = key(old.id)
                 let current = combined[identity]
                 var audio = current?.audio ?? []
@@ -210,10 +228,16 @@ enum PortableArchive {
         let data = try encoder.encode(Index(version: 1, books: updated))
         guard data.count <= indexLimit else { throw PortableArchiveError.invalidIndex }
         try Task.checkCancellation()
+        if let original {
+            let backup = root.appending(component: "DownAudible Archive Before Path Recovery-\(UUID()).json")
+            try original.write(to: backup, options: .withoutOverwriting)
+        }
         try data.write(to: indexURL, options: .atomic)
     }
 
-    private static func validate(_ books: [PortableArchiveBook], in root: URL) throws {
+    @discardableResult
+    private static func validate(_ books: [PortableArchiveBook], in root: URL, recoveringPaths: Bool = false) throws -> Set<String> {
+        var unsafe = Set<String>()
         var identities: Set<String> = []
         var fingerprints: [String: PortableArchiveFile] = [:]
         for book in books {
@@ -247,9 +271,14 @@ enum PortableArchive {
                 if let existing = fingerprints.updateValue(member, forKey: identity), existing != member {
                     throw PortableArchiveError.invalidIndex
                 }
-                _ = try file(member.path, in: root)
+                do {
+                    _ = try file(member.path, in: root)
+                } catch PortableArchiveError.unsafePath where recoveringPaths {
+                    unsafe.insert(member.path)
+                }
             }
         }
+        return unsafe
     }
 
     private static func validDigest(_ value: String) -> Bool {
@@ -260,8 +289,9 @@ enum PortableArchive {
         value.precomposedStringWithCanonicalMapping.folding(options: [.caseInsensitive], locale: Locale(identifier: "en_US_POSIX"))
     }
 
-    private static func windowsStem(_ name: String) -> String {
-        (name.components(separatedBy: ".").first ?? name).trimmingCharacters(in: .whitespaces).uppercased()
+    static func isReservedWindowsName(_ name: String) -> Bool {
+        let stem = (name.components(separatedBy: ".").first ?? name).trimmingCharacters(in: .whitespaces)
+        return reservedWindowsNames.contains(stem.uppercased())
     }
 
     static func digest(_ file: URL) throws -> String {
@@ -378,7 +408,7 @@ enum PortableArchive {
             return bytes <= 80
         }
         var result = String(String.UnicodeScalarView(prefix)).trimmingCharacters(in: trim)
-        if reservedWindowsNames.contains(windowsStem(result)) { result = "_" + result }
+        if isReservedWindowsName(result) { result = "_" + result }
         return result.isEmpty ? "Audiobook" : result
     }
 

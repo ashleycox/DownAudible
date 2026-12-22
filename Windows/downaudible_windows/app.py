@@ -89,6 +89,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
         super().__init__(None, title="DownAudible", size=(1230, 770), name="DownAudible")
         self.data_dir, self.resource_dir, self.demo = data_dir, resource_dir, demo
         self.store = store
+        self._last_library_save_error = None
         self.next_library = None
         self._moving = False
         self._maintenance = False
@@ -295,6 +296,16 @@ class MainFrame(ArchiveFiles, wx.Frame):
     def save_library(self):
         if getattr(self, "store", None) and not self._moving and not self._closed:
             self.store.save(self.settings, self.library.catalogue)
+            self._last_library_save_error = None
+
+    def _autosave_library(self):
+        try:
+            self.save_library()
+        except (OSError, ValueError) as error:
+            message = str(error) or type(error).__name__
+            if message != self._last_library_save_error:
+                self._last_library_save_error = message
+                self.error(message, "Could Not Save Library")
 
     def writable_library(self):
         if getattr(self, "store", None):
@@ -987,7 +998,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
             self._last_queue_summary = summary
             self._load_receipts()
             if getattr(self, "store", None) and not self.queue.active:
-                self.guard(self.save_library)
+                self.guard(self._autosave_library)
             if state["current"] is not None:
                 self.library.clear_finished_backups(state["current"])
             self.library.render()
@@ -1002,7 +1013,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
         self._load_receipts()
         self.library.render()
         if getattr(self, "store", None):
-            self.guard(self.save_library)
+            self.guard(self._autosave_library)
         state = self.queue.snapshot()
         batch = next((item for item in (state["current"], *state["history"]) if item and item["id"] == batch_id), None)
         if batch is None or not any(job["status"] in {"Completed", "Warning", "Failed"} for job in batch["jobs"]):

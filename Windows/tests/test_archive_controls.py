@@ -1,9 +1,27 @@
 """Exercise the menu bindings in a synthetic profile, with no changes to login settings."""
 import os
+from importlib.util import find_spec
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+
+
+@unittest.skipUnless(find_spec("wx"), "Requires wxPython")
+class LibrarySaveTests(unittest.TestCase):
+    def test_background_saves_retry_without_repeating_the_same_alert(self):
+        from downaudible_windows.app import MainFrame
+
+        frame = SimpleNamespace(store=Mock(), library=Mock(), settings={}, _moving=False, _closed=False,
+                                _last_library_save_error=None, error=Mock())
+        frame.save_library = lambda: MainFrame.save_library(frame)
+        failure = ValueError("The archive index contains an unsafe file path.")
+        frame.store.save.side_effect = [failure, failure, OSError("Disk full"), None, failure]
+        for _ in range(5):
+            MainFrame._autosave_library(frame)
+        self.assertEqual(frame.store.save.call_count, 5)
+        self.assertEqual([call.args[0] for call in frame.error.call_args_list], [str(failure), "Disk full", str(failure)])
 
 
 @unittest.skipUnless(os.name == "nt", "Native Windows menu and notification area")

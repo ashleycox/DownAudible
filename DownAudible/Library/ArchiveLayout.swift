@@ -63,7 +63,7 @@ enum NamingLetterCase: String, Codable, CaseIterable, Identifiable, Sendable {
 
 struct ArchiveLayout: Codable, Equatable, Sendable {
     static let defaultTemplate = "{format}/{author}/{title}"
-    private static let invalidFilenameCharacters = CharacterSet(charactersIn: "/:\\").union(.controlCharacters)
+    private static let invalidFilenameCharacters = PortableArchive.invalidPathCharacters.union(.controlCharacters)
     private static let optionalSegment = #"\{\?([A-Za-z][A-Za-z0-9]*)\|((?:[^{}]|\{[A-Za-z][A-Za-z0-9]*\})+)\}"#
     static let tokens = [
         "title", "subtitle", "author", "authors", "narrator", "narrators", "series", "seriesNumber",
@@ -104,7 +104,11 @@ struct ArchiveLayout: Codable, Equatable, Sendable {
             }
             guard !active.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { continue }
             let value = Self.render(active[...], values: values)
-            let next = directory.appending(component: Self.filename(naming.apply(to: value)), directoryHint: .isDirectory)
+            var name = Self.filename(naming.apply(to: value))
+            if directory == resolvedRoot, name.caseInsensitiveCompare(LiveLibrary.directoryName) == .orderedSame {
+                name = "_" + name
+            }
+            let next = directory.appending(component: name, directoryHint: .isDirectory)
             let resolved = next.resolvingSymlinksInPath()
             guard resolved.pathComponents.starts(with: resolvedRoot.pathComponents) else {
                 throw ArchiveError.outsideDestination
@@ -168,6 +172,7 @@ struct ArchiveLayout: Codable, Equatable, Sendable {
               name.lowercased().hasSuffix(".aax"), !name.hasPrefix("."),
               name.utf8.count <= min(filenameLength, 255),
               name.rangeOfCharacter(from: Self.invalidFilenameCharacters) == nil,
+              !PortableArchive.isReservedWindowsName(name),
               !name.dropLast(4).trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
         return name
     }
@@ -233,15 +238,18 @@ struct ArchiveLayout: Codable, Equatable, Sendable {
     }
 
     static func filename(_ value: String, maxBytes: Int = 180) -> String {
-        var name = value.components(separatedBy: invalidFilenameCharacters).joined(separator: "-")
+        let name = value.components(separatedBy: invalidFilenameCharacters).joined(separator: "-")
         let trim = CharacterSet(charactersIn: ". ").union(.whitespacesAndNewlines)
-        name = name.trimmingCharacters(in: trim)
-        var bytes = 0
-        let prefix = name.prefix { character in
-            bytes += character.utf8.count
-            return bytes <= maxBytes
+        func fit(_ text: String) -> String {
+            var bytes = 0
+            let prefix = text.prefix { character in
+                bytes += character.utf8.count
+                return bytes <= maxBytes
+            }
+            return String(prefix).trimmingCharacters(in: trim)
         }
-        let shortened = String(prefix).trimmingCharacters(in: trim)
+        let shortened = fit(name.trimmingCharacters(in: trim))
+        if PortableArchive.isReservedWindowsName(shortened) { return fit("_" + shortened) }
         return shortened.isEmpty ? "Unknown" : shortened
     }
 }

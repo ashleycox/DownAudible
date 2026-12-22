@@ -16,6 +16,8 @@ DownAudible uses available book identifiers, titles, authors and audio duration 
 
 Turn on **Keep library data with audiobooks** to store the catalogue and relative file records in **DownAudible Library** inside the destination. Keep that folder together with the audio. Sign-ins, access credentials and transfer queues stay on this computer. Turn the option off to store library data locally.
 
+If a saved file path is unsafe, DownAudible opens the library with the other copies and companion files. It skips a multipart copy if any part has an unsafe path. When the library is writable, DownAudible keeps a backup in **DownAudible Library** before saving the repaired catalogue. Your audio files stay in place.
+
 ## Choose a library
 
 Hold **Shift** when opening DownAudible or choose **File > Choose Library…**. Choose **Open Library…** and select the folder containing **DownAudible Library**. Choose **Create Library…** for a separate library or **Open Local Library** if you have a library stored on this computer. You can browse saved titles on a different computer before connecting an Audible account.
@@ -33,6 +35,8 @@ Use [Repair from a backup](#repair-from-a-backup) to restore checked files from 
 ![Archive verification report with missing audio, repair availability and the Repair Selected button.](images/archive-verification.png)
 
 ## Open an archive on another computer
+
+DownAudible skips copies and companion files with unsafe paths when you open an archive or repair from a backup. Opening the archive leaves the index unchanged. If you export again, DownAudible saves the original index beside the repaired one.
 
 1. Choose **Audiobooks > Export Archive Index…** or use the same command in **Library Actions**. Select **Include Checksums** to record a SHA-256 checksum for each file being indexed. This reads each file and helps identify changes that leave its size unchanged. Choose **Skip Checksums** to record file sizes alone.
 2. Copy the whole archive folder, including `DownAudible Archive.json`, to the other computer or an external drive. Keep the files in their relative locations. Export again after adding books or changing files. Each export adds or updates records for the selected account in the same index. Paths in the index use names supported on both macOS and Windows.
@@ -89,6 +93,8 @@ Choose **Template Preview…** to see the result for a sample title. Choose **Re
 You can paste templates with either kind of slash. DownAudible uses the folder separator for your system.
 
 ## Filename rules
+
+DownAudible replaces characters such as `?` and `*` with hyphens in new file and folder names. It adds an underscore before reserved names such as `CON`. Existing copies with names that cannot travel between computers stay out of the shared catalogue and archive index.
 
 Use **Filename template** to name files or leave it blank to use **Name files by**. **Chapter filename template** names separate chapter files. DownAudible adds the correct extension. Set **Spaces**, **Letter case**, or **Use ASCII characters** to suit your player. The **Maximum filename length in bytes** includes the extension. DownAudible substitutes safe characters and shortens generated names when the file system requires it. If your destination path is too long, choose a folder closer to the drive root.
 

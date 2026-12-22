@@ -142,6 +142,17 @@ class ArchiveTests(unittest.TestCase):
             with self.assertRaises(ArchiveError):
                 ArchiveLayout(root, filename_template='{unknown}').destination({'title': 'Book'}, 'm4b')
 
+    def test_generated_names_are_accepted_by_the_library(self):
+        from downaudible_windows.portable_archive import contained_path
+
+        with tempfile.TemporaryDirectory() as folder:
+            layout = ArchiveLayout(folder, folder_template='{author}/{title}', keep_aax_filename=True)
+            book = {'title': 'Why?', 'authors': ['DownAudible Library']}
+            for original in ('Why?.aax', 'AUX.aax', ' CON.aax'):
+                path = layout.destination(book, 'aax', original_name=original)
+                self.assertEqual(path, layout.root / '_DownAudible Library/Why-/Why-.aax')
+                self.assertEqual(contained_path(layout.root, path.relative_to(layout.root).as_posix()), path)
+
     def test_matching_ignores_segments_and_ambiguous_claims(self):
         book = {'asin': 'B000000001', 'title': 'Écho', 'authors': ['Author'], 'durationSeconds': 200}
         copy = LocalAudio(Path('/archive/Echo.m4b'), 'm4b', None, 'Echo', 'Author', 200)

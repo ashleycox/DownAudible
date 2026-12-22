@@ -4,6 +4,7 @@ from dataclasses import asdict, dataclass
 from hashlib import sha256
 from pathlib import Path, PurePosixPath
 from tempfile import NamedTemporaryFile
+from uuid import uuid4
 import json
 import os
 import re
@@ -12,6 +13,7 @@ import unicodedata
 from .state import write_json
 
 INDEX_NAME = "DownAudible Archive.json"
+LIBRARY_DIRECTORY = "DownAudible Library"
 AUDIO = {".aa", ".aax", ".aaxc", ".m4a", ".m4b", ".mp3"}
 PLAYABLE = {".m4a", ".m4b", ".mp3"}
 EXTRAS = {"cover": {".jpg", ".jpeg", ".png", ".webp"}, "pdf": {".pdf"},
@@ -69,11 +71,19 @@ class Member:
     sha256: str | None = None
 
     @classmethod
-    def read(cls, value):
+    def read(cls, value, *, root=None, unsafe=None):
         if not isinstance(value, dict):
             raise ValueError("The archive index contains an invalid file entry.")
         path, size, expected = (value.get(name) for name in ("path", "bytes", "sha256"))
-        relative_path(path)
+        try:
+            if root is None:
+                relative_path(path)
+            else:
+                contained_path(root, path)
+        except ValueError:
+            if unsafe is None or not isinstance(path, str):
+                raise
+            unsafe.add(path)
         if key(path) == key(INDEX_NAME):
             raise ValueError("An archive index cannot list itself as a companion file.")
         if type(size) is not int or size <= 0 or size > (1 << 63) - 1:
@@ -140,7 +150,7 @@ class Title:
         return [file for group in self.audio for file in group.files] + [extra.file for extra in self.extras]
 
 
-def parse_index(root, value):
+def parse_index(root, value, *, unsafe=None):
     if not isinstance(value, dict) or type(value.get("version")) is not int or value["version"] != 1:
         raise ValueError("This archive index version is unsupported.")
     if not isinstance(value.get("books"), list):
@@ -167,7 +177,7 @@ def parse_index(root, value):
             if (not isinstance(group, dict) or group.get("kind") not in ("original", "converted", "matched")
                     or not isinstance(group.get("files"), list) or not group["files"]):
                 raise ValueError("The archive index contains an invalid audio copy.")
-            files = [Member.read(file) for file in group["files"]]
+            files = [Member.read(file, root=root, unsafe=unsafe) for file in group["files"]]
             if (len({key(file.path) for file in files}) != len(files)
                     or any(PurePosixPath(file.path).suffix.lower() not in AUDIO for file in files)):
                 raise ValueError("The archive index contains an invalid audio copy.")
@@ -176,7 +186,7 @@ def parse_index(root, value):
             if (not isinstance(item_extra, dict) or not isinstance(item_extra.get("role"), str)
                     or item_extra["role"] not in EXTRAS or not isinstance(item_extra.get("label"), str)):
                 raise ValueError("The archive index contains an invalid companion file.")
-            file = Member.read(item_extra.get("file"))
+            file = Member.read(item_extra.get("file"), root=root, unsafe=unsafe)
             if PurePosixPath(file.path).suffix.lower() not in EXTRAS[item_extra["role"]]:
                 raise ValueError("The archive index contains an invalid companion file.")
             extras.append(Extra(item_extra["role"], item_extra["label"], file))
@@ -185,16 +195,30 @@ def parse_index(root, value):
             previous = paths.setdefault(key(file.path), file)
             if previous != file:
                 raise ValueError("The archive index has conflicting entries for one file.")
-            contained_path(root, file.path)
+        if unsafe:
+            audio[:] = [group for group in audio if all(file.path not in unsafe for file in group.files)]
+            extras[:] = [extra for extra in extras if extra.file.path not in unsafe]
+            if not audio and not extras:
+                continue
         books.append(book)
     return books
 
 
-def load_index(root):
+def _load_index(root):
     index = contained_path(root, INDEX_NAME)
     if not index.is_file() or index.stat().st_size > INDEX_LIMIT:
         raise ValueError("The archive index is invalid or too large.")
-    return parse_index(root, json.loads(index.read_bytes()))
+    data = index.read_bytes()
+    unsafe = set()
+    books = parse_index(root, json.loads(data), unsafe=unsafe)
+    return books, data if unsafe else None
+
+
+def load_index(root):
+    books, _ = _load_index(root)
+    if not books:
+        raise ValueError("No complete saved audio or companion files were found in this archive folder.")
+    return books
 
 
 def save_index(root, books):
@@ -204,7 +228,8 @@ def save_index(root, books):
     parse_index(root, {"version": 1, "books": [asdict(book) for book in books]})
     fresh_files = {file.path: file for book in books for file in book.members}
     combined = {(key(book.marketplace), key(book.asin)): book for book in books}
-    for old in load_index(root) if index.exists() else []:
+    existing, original = _load_index(root) if index.exists() else ([], None)
+    for old in existing:
         identity = (key(old.marketplace), key(old.asin))
         current = combined.get(identity)
         groups = current.audio.copy() if current else []
@@ -221,6 +246,11 @@ def save_index(root, books):
         combined[identity] = Title(metadata.asin, metadata.title, metadata.authors, metadata.marketplace, groups, extras)
     document = {"version": 1, "books": [asdict(book) for book in combined.values()]}
     parse_index(root, document)
+    if original is not None:
+        with (root / f"DownAudible Archive Before Path Recovery-{uuid4()}.json").open("xb") as backup:
+            backup.write(original)
+            backup.flush()
+            os.fsync(backup.fileno())
     write_json(index, document, max_bytes=INDEX_LIMIT)
 
 

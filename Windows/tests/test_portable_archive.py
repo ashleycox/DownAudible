@@ -104,3 +104,25 @@ class PortableArchiveTests(TestCase):
             self.skipTest("Creating directory links is unavailable")
         with self.assertRaises(ValueError):
             contained_path(self.backup, "Linked/First.m4b")
+
+    def test_browse_and_reexport_recover_whole_copies_without_changing_the_backup(self):
+        save_index(self.backup, [self.title()])
+        index = self.backup / INDEX_NAME
+        value = json.loads(index.read_bytes())
+        book = value["books"][0]
+        book["audio"].append(dict(kind="converted", files=[dict(path="One.mp3", bytes=5),
+                                                            dict(path="../Outside.mp3", bytes=5)]))
+        book["extras"].append(dict(role="pdf", label="pdf", file=dict(path="Why?.pdf", bytes=5)))
+        original = json.dumps(value).encode()
+        index.write_bytes(original)
+        self.assertEqual(load_index(self.backup), [self.title()])
+        self.assertEqual(index.read_bytes(), original)
+        save_index(self.backup, [self.title("us")])
+        self.assertEqual({book.marketplace for book in parse_index(self.backup, json.loads(index.read_bytes()))},
+                         {"uk", "us"})
+        saved, = self.backup.glob("DownAudible Archive Before Path Recovery-*.json")
+        self.assertEqual(saved.read_bytes(), original)
+        book["audio"][0]["files"][0]["sha256"] = "invalid"
+        index.write_text(json.dumps(value), encoding="utf-8")
+        with self.assertRaises(ValueError):
+            load_index(self.backup)

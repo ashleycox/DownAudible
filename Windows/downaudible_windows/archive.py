@@ -12,13 +12,13 @@ from stat import S_ISREG
 from .desktop import SEPARATOR
 from .archive_ascii import ascii_name
 from .media import PROTECTED_FORMATS, LocalAudio, check_cancel
+from .portable_archive import LIBRARY_DIRECTORY, windows_reserved
 from .state import DEFAULT_FOLDER_TEMPLATE, default_archive
 
 DEFAULT_CHAPTER_TEMPLATE = '{title} - {chapterNumber} - {chapter}'
 TOKENS = frozenset({'title', 'subtitle', 'author', 'authors', 'narrator', 'narrators', 'series', 'seriesNumber',
                     'publisher', 'year', 'language', 'asin', 'format', 'chapter', 'chapterNumber', 'partNumber'})
 INVALID_CHARACTERS = re.compile(r'[<>:"/\\|?*\x00-\x1f\x7f]')
-RESERVED_NAMES = re.compile(r'(?i)^(?:CON|PRN|AUX|NUL|CONIN\$|CONOUT\$|(?:COM|LPT)[1-9¹²³])$')
 PATTERN_TOKEN = re.compile(r'\{([A-Za-z][A-Za-z0-9]*)\}')
 OPTIONAL_SEGMENT = re.compile(r'\{\?([A-Za-z][A-Za-z0-9]*)\|((?:[^{}]|\{[A-Za-z][A-Za-z0-9]*\})+)\}')
 FILENAME_ASIN = re.compile(r'(?i)(?<![A-Z0-9])B0[A-Z0-9]{8}(?![A-Z0-9])')
@@ -32,17 +32,13 @@ class ArchiveError(ValueError):
     pass
 
 
-def _reserved(name: str) -> bool:
-    return RESERVED_NAMES.fullmatch(name.partition('.')[0].rstrip(' ')) is not None
-
-
 def _fit(value: str, limit: int) -> str:
     return value.encode('utf-8', errors='replace')[:limit].decode('utf-8', errors='ignore').rstrip(' .')
 
 
 def safe_filename(value: str, max_bytes: int = 180) -> str:
     safe = _fit(INVALID_CHARACTERS.sub('-', str(value)).strip().strip('. '), max_bytes) or 'Unknown'
-    if _reserved(safe):
+    if windows_reserved(safe):
         safe = _fit(f'_{safe}', max_bytes)
     return safe
 
@@ -214,6 +210,8 @@ class ArchiveLayout:
             active = _active_segments(component, values)
             if active.strip():
                 names.append(safe_filename(self._apply(_render(active, values))))
+        if names and names[0].casefold() == LIBRARY_DIRECTORY.casefold():
+            names[0] = "_" + names[0]
         for name in _folder_names(root, names):
             candidate = directory / name
             if candidate.is_symlink() or candidate.is_junction():
@@ -231,7 +229,7 @@ class ArchiveLayout:
         return (self.keep_aax_filename and isinstance(original_name, str) and original_name.lower().endswith('.aax')
                 and not original_name.startswith('.') and len(original_name.encode('utf-8')) <= self.max_filename_bytes
                 and not INVALID_CHARACTERS.search(original_name) and bool(original_name[:-4].strip(' .'))
-                and not _reserved(original_name))
+                and not windows_reserved(original_name))
 
     def destination(self, book, format, chapter_number=None, chapter_title=None, part_number=None,
                     original_name=None, occupied=(), edited=False, *, folder_format=None, name_suffix='', preview=False) -> Path:

@@ -100,6 +100,7 @@ final class WorkspaceModel {
     @ObservationIgnored var libraryDocument: LiveLibrary?
     @ObservationIgnored var libraryLease: LiveLibrary.Lease?
     @ObservationIgnored var librarySave: Task<Void, Never>?
+    @ObservationIgnored var lastLibrarySaveError: String?
     @ObservationIgnored var profileIDs: [UUID: UUID] = [:]
     @ObservationIgnored var changingLibrary = false
     var hasLibraryChanges: Bool { librarySave != nil || changingLibrary }

@@ -37,7 +37,7 @@ extension WorkspaceModel {
         if plan.target.storage == old.storage {
             let saved = try LiveLibrary.read(old.storage, expecting: old.id)
             if saved.revision == plan.nextRevision {
-                try plan.document.write(old.storage, replacing: saved.revision)
+                try plan.document.write(old.storage, replacing: saved.revision, mediaRoot: old.root)
             } else if saved.revision != plan.document.revision {
                 throw LiveLibrary.Failure("The library changed during recovery. Check the original drive.")
             }
@@ -80,8 +80,14 @@ extension WorkspaceModel {
         librarySave = Task { [weak self] in
             do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
             guard let self else { return }
-            do { try await self.flushLibrary() }
-            catch { self.show("Couldn’t save the library", error: error) }
+            do {
+                try await self.flushLibrary()
+            } catch {
+                // File checks retry the save. Report a continuing failure only once.
+                guard self.lastLibrarySaveError != error.localizedDescription else { return }
+                self.lastLibrarySaveError = error.localizedDescription
+                self.show("Couldn’t save the library", error: error)
+            }
         }
         #endif
     }
@@ -122,12 +128,14 @@ extension WorkspaceModel {
         var document = try await snapshot()
         guard libraryID == location.id, expected == libraryDocument?.revision else { return }
         if libraryDocument == document {
+            lastLibrarySaveError = nil
             rememberLibrary()
             return
         }
         if libraryLease == nil { libraryLease = try LiveLibrary.Lease(location.storage, creating: expected == nil) }
         document.revision = UUID()
-        try document.write(location.storage, replacing: expected, baseline: libraryDocument)
+        try document.write(location.storage, replacing: expected, baseline: libraryDocument, mediaRoot: location.root)
+        lastLibrarySaveError = nil
         libraryDocument = document
         rememberLibrary()
         #endif
@@ -213,7 +221,7 @@ extension WorkspaceModel {
                     try withExtendedLifetime(lock) { try document.write(root, replacing: nil) }
                     chosen = Location(id: document.libraryID, root: root, portable: true)
                 } else {
-                    let document = try LiveLibrary.read(root)
+                    let document = try LiveLibrary.open(root, mediaRoot: root)
                     chosen = Location(id: document.libraryID, root: root, portable: true)
                 }
             }
@@ -238,13 +246,13 @@ extension WorkspaceModel {
             alert.addButton(withTitle: "Cancel")
             guard alert.runModal() == .alertFirstButtonReturn else { throw error }
         }
-        let document = try LiveLibrary.read(target.storage, expecting: target.id)
-        try document.validate(in: target.root)
         let recovering = FileManager.default.fileExists(atPath: target.pendingArchive.path)
-        if lease != nil {
-            try document.migrate(in: target.storage)
-            if recovering { try await recoverArchive(target, saved: document, live: false) }
+        if lease != nil && recovering {
+            // Finish the journal against its original revision before committing any path repair.
+            let saved = try LiveLibrary.open(target.storage, mediaRoot: target.root, expecting: target.id)
+            try await recoverArchive(target, saved: saved, live: false)
         }
+        let document = try LiveLibrary.open(target.storage, mediaRoot: target.root, expecting: target.id, lease: lease)
         changingLibrary = true
         accountBusy = true
         defer { changingLibrary = false; accountBusy = false }
@@ -270,6 +278,7 @@ extension WorkspaceModel {
         let unchanged = !recovering && defaults.string(forKey: "LastRevision.\(target.id)") == document.revision.uuidString
             && previous?.id == target.id && previous?.root == target.root
         libraryID = target.id
+        lastLibrarySaveError = nil
         libraryDocument = document
         libraryLease = lease
         readOnlyLibrary = lease == nil
@@ -363,7 +372,7 @@ extension WorkspaceModel {
             prompt.addButton(withTitle: "Cancel")
             if prompt.runModal() == .alertFirstButtonReturn {
                 do {
-                    let document = try LiveLibrary.read(destination)
+                    let document = try LiveLibrary.open(destination, mediaRoot: destination)
                     try await flushLibrary()
                     try await loadLibrary(.init(id: document.libraryID, root: destination, portable: true), starting: false)
                 } catch { show("Couldn’t open the library", error: error) }
@@ -440,7 +449,7 @@ extension WorkspaceModel {
                 uploads: try await shelfQueue.list(), destinations: copies.map(\.target.path))
             try plan.save()
             recovery = plan
-            try document.write(target.storage, replacing: sameStore ? previous : nil)
+            try document.write(target.storage, replacing: sameStore ? previous : nil, mediaRoot: destination)
             let newLayout = ArchiveLayout(root: destination, template: folderTemplate, filenameStyle: filenameStyle,
                                           filenameLength: filenameLength, naming: outputNaming)
             if relocating {

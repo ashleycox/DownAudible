@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 
 from .book_files import archive_receipts, receipt_rows
 from .library_catalog import Catalogue
-from .portable_archive import AUDIO, EXTRAS, contained_path
+from .portable_archive import AUDIO, EXTRAS, LIBRARY_DIRECTORY, contained_path
 from .state import api_options, write_json
 
 KINDS = {"audio": "original", "conversion": "converted", "linked_audio": "linked",
@@ -60,7 +60,16 @@ def _validate_profile(profile):
         raise ValueError("Invalid file groups.")
 
 
-def validate(document, root):
+def _validate_paths(root, kind, paths):
+    extensions = EXTRAS.get(kind, AUDIO)
+    for path in paths:
+        if path.partition("/")[0].casefold() == LIBRARY_DIRECTORY.casefold() or Path(path).suffix.lower() not in extensions:
+            raise ValueError("Invalid audiobook location.")
+        contained_path(root, path)
+
+
+def validate(document, root, *, recover_paths=False):
+    profiles = []
     try:
         if document["version"] != 1 or not isinstance(document["profiles"], list):
             raise ValueError("Unsupported DownAudible library version.")
@@ -74,6 +83,7 @@ def validate(document, root):
                 raise ValueError("Duplicate account or title in the library.")
             seen.add(key)
             groups = set()
+            safe = []
             for group in profile["groups"]:
                 if (not all(isinstance(group[k], str) and group[k] for k in ("id", "asin"))
                         or any(group.get(field) is not None and not isinstance(group[field], str)
@@ -85,16 +95,21 @@ def validate(document, root):
                 if (not _strings(paths) or not paths or group["kind"] not in LOCAL_KINDS or len(paths) != len(group["sizes"])
                         or any(type(n) is not int or n < 0 for n in group["sizes"])):
                     raise ValueError("Invalid audiobook file group.")
-                extensions = EXTRAS.get(group["kind"], AUDIO)
-                for path in paths:
-                    if (path.casefold().startswith("downaudible library/") or Path(path).suffix.lower() not in extensions
-                            or type(group["managed"]) is not bool or type(group["complete"]) is not bool
-                            or (group["managed"] and group["kind"] == "linked")):
-                        raise ValueError("Invalid audiobook location.")
-                    contained_path(root, path)
+                if (type(group["managed"]) is not bool or type(group["complete"]) is not bool
+                        or (group["managed"] and group["kind"] == "linked")):
+                    raise ValueError("Invalid audiobook location.")
+                try:
+                    _validate_paths(root, group["kind"], paths)
+                except ValueError:
+                    if not recover_paths:
+                        raise
+                    continue
+                safe.append(group)
+            if recover_paths:
+                profiles.append(profile if len(safe) == len(groups) else dict(profile, groups=safe))
     except (KeyError, TypeError, AttributeError) as exc:
         raise ValueError("Invalid DownAudible library.") from exc
-    return document
+    return dict(document, profiles=profiles) if recover_paths else document
 
 
 def grouped_files(data, root):
@@ -105,14 +120,19 @@ def grouped_files(data, root):
         if not account or not asin or (row.get("root") and Path(row["root"]) != root):
             continue
         for kind, names in row.get("groups", {}).items():
-            if not names or not all(Path(p).is_relative_to(root) for p in names):
+            if not names or not _strings(names):
                 continue
             category = ("cover" if kind.startswith("cover-") else "incomplete" if kind.startswith("incomplete_audio-")
                         else "linked" if kind == "matched" else KINDS.get(kind))
             if not category:
                 continue
             files = [Path(p) for p in names]
-            paths = [file.relative_to(root).as_posix() for file in files]
+            try:
+                paths = [file.relative_to(root).as_posix() for file in files]
+                _validate_paths(root, category, paths)
+            except ValueError:
+                # Keep the whole copy in its local receipt if any part cannot travel with the library.
+                continue
             key = sha256("\0".join([asin, category, *paths]).encode()).hexdigest()
             sizes = [row.get("sizes", {}).get(str(p)) or (p.stat().st_size if p.is_file() else 0) for p in files]
             owned = row.get("origin") != "linked" and category != "linked" and (

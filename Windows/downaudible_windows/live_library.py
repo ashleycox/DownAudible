@@ -13,11 +13,11 @@ from .library_projection import (identity, preserve_receipts, rebuild_snapshots,
                                  snapshots_match, validate)
 from .library_catalog import Catalogue
 from .media_recycle import recycle_source
-from .portable_archive import Copy, contained_path, digest, perform_copies
+from .portable_archive import Copy, LIBRARY_DIRECTORY, contained_path, digest, perform_copies
 from .state import load_settings, read_json, write_json
 
-NAME = "DownAudible Library/Library.sqlite"
-LEGACY = "DownAudible Library/Library.json"
+NAME = f"{LIBRARY_DIRECTORY}/Library.sqlite"
+LEGACY = f"{LIBRARY_DIRECTORY}/Library.json"
 
 
 def exists(root):
@@ -28,20 +28,26 @@ def empty_document():
     return {"version": 1, "libraryID": identity(), "revision": identity(), "profiles": []}
 
 
-def read(root, expected=None):
+def _load(root, expected):
     path = contained_path(root, NAME)
     document = database.load(path) if path.exists() else read_json(contained_path(root, LEGACY))
     if document is None:
         raise FileNotFoundError(f"Cannot find the library in {root}.")
-    validate(document, root)
-    if expected and UUID(document["libraryID"]) != UUID(expected):
-        raise ValueError("There is a different library at this location.")
+    try:
+        if expected and UUID(document["libraryID"]) != UUID(expected):
+            raise ValueError("There is a different library at this location.")
+    except (KeyError, TypeError, AttributeError) as exc:
+        raise ValueError("Invalid DownAudible library.") from exc
     return document
+
+
+def read(root, expected=None):
+    return validate(_load(root, expected), root)
 
 
 class Lease:
     def __init__(self, root, create=False):
-        path = contained_path(root, "DownAudible Library/Write.lock")
+        path = contained_path(root, f"{LIBRARY_DIRECTORY}/Write.lock")
         if create:
             path.parent.mkdir(parents=True, exist_ok=True)
         self.file = path.open("a+b")
@@ -60,8 +66,8 @@ class Lease:
         self.file.close()
 
 
-def commit(root, document, previous=None, baseline=None):
-    validate(document, root)
+def commit(root, document, previous=None, baseline=None, *, media_root=None):
+    validate(document, media_root or root)
     path = contained_path(root, NAME)
     if previous is None and exists(root):
         raise FileExistsError("This folder already contains a library.")
@@ -142,7 +148,7 @@ class LibraryStore:
             identifier = location.get("id")
             if not create:
                 source = root if portable else Path(location["data"])
-                document = read(source, identifier)
+                document = validate(_load(source, identifier), root, recover_paths=True)
                 identifier = document["libraryID"]
             else:
                 document = empty_document()
@@ -153,7 +159,7 @@ class LibraryStore:
             data = home
             root = Path(load_settings(data / "Settings.json")["archive_root"]).resolve()
             portable = False
-            document = read(data) if exists(data) else empty_document()
+            document = validate(_load(data, None), root, recover_paths=True) if exists(data) else empty_document()
             create = not exists(data)
         if read_only:
             data = home / "Read Only" / uuid4().hex
@@ -164,11 +170,18 @@ class LibraryStore:
         lock = None if read_only else Lease(storage, create)
         try:
             if not create:
-                document = read(storage, document["libraryID"])
-                validate(document, root)
+                original = _load(storage, document["libraryID"])
+                document = validate(original, root, recover_paths=True)
                 if not read_only:
-                    migrate(storage, document)
+                    # Finish the journal against its original revision before committing any path repair.
                     archive_transaction.recover(data, root, document)
+                    if document != original:
+                        document["revision"] = identity()
+                        if contained_path(storage, NAME).exists():
+                            backup = contained_path(storage, f"{LIBRARY_DIRECTORY}/Before Path Recovery-{identity()}.sqlite")
+                            database.save(backup, original)
+                            commit(storage, document, original["revision"], original, media_root=root)
+                    migrate(storage, document)
                 expected = {p["id"] for p in document["profiles"]}
                 actual = {settings.get("profile_ids", {}).get(a["id"]) for a in settings["audible_accounts"]}
                 if (expected != actual or settings.get("library_revision") != document["revision"]
@@ -180,7 +193,7 @@ class LibraryStore:
             elif not location:
                 document = snapshot(document, data, root, settings, Catalogue(data / "Library Snapshots"))
             if create:
-                commit(storage, document)
+                commit(storage, document, media_root=root)
             store = cls(home, data, root, portable, document, lock, read_only)
             if location and (portable or "library_revision" not in settings):
                 settings["setup_complete"] = True
@@ -225,7 +238,7 @@ class LibraryStore:
         if not change and updated == self.document:
             return
         updated["revision"] = change.plan["after"] if change else identity()
-        commit(self.storage, updated, self.document["revision"], self.document)
+        commit(self.storage, updated, self.document["revision"], self.document, media_root=self.root)
         self.document = updated
         self.remember(settings)
 
@@ -298,7 +311,7 @@ class LibraryStore:
                     if client.has_session(ref):
                         client.save_session(voucher_reference(item.destination), client.session(ref))
             self.verify()
-            commit(target, document, saved["revision"] if target == storage else None)
+            commit(target, document, saved["revision"] if target == storage else None, media_root=destination)
         except Exception:
             if lease is not self.lock:
                 lease.close()

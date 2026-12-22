@@ -293,6 +293,23 @@ struct ArchiveChecks {
             _ = try PortableArchive.file("Linked/First.m4b", in: backup)
             fatalError("The portable index accepted a linked folder")
         } catch PortableArchiveError.unsafePath {}
+        let index = backup.appending(component: PortableArchive.indexName)
+        let original = Data(#"""
+        {"version":1,"books":[{"asin":"B000000003","title":"Recovered","authors":[],"marketplace":"uk",
+          "audio":[{"kind":"converted","files":[{"path":"One.mp3","bytes":5},{"path":"../Outside.mp3","bytes":5}]},
+                   {"kind":"converted","files":[{"path":"First.m4b","bytes":5}]}],
+          "extras":[{"role":"pdf","label":"pdf","file":{"path":"Why?.pdf","bytes":5}}]}]}
+        """#.utf8)
+        try original.write(to: index)
+        let recovered = try PortableArchive.read(in: backup)
+        check(recovered.flatMap(\.files).map(\.path) == ["First.m4b"])
+        check(try Data(contentsOf: index) == original)
+        try PortableArchive.write(entries, in: backup)
+        check(try Set(PortableArchive.read(in: backup).map(\.asin)) == ["B000000001", "B000000003"])
+        let saved = try manager.contentsOfDirectory(at: backup, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("DownAudible Archive Before Path Recovery-") }
+        check(saved.count == 1)
+        check(try Data(contentsOf: saved[0]) == original)
     }
 
     private static func checkTransferNotifications() {
@@ -757,6 +774,7 @@ struct ArchiveChecks {
         let account = UUID()
         let profile = LiveLibrary.Profile(id: account, name: "One", marketplace: .unitedKingdom,
                                           books: [book], groups: [group])
+        try checkPathRecovery(in: workspace, profile: profile)
         var filters = LibraryFilters()
         filters[.author] = "Demo"
         filters.listening = .started
@@ -803,6 +821,40 @@ struct ArchiveChecks {
         try "#!/bin/sh\nexit 1\n".write(to: probe, atomically: true, encoding: .utf8)
         try FileManager.default.setAttributes([.posixPermissions: 0o700], ofItemAtPath: probe.path)
         let worker = ArchiveWorker(media: MediaTools(toolDirectory: root), defaultsSuite: suite)
+        let local = ArchiveLayout(root: root, template: ArchiveLayout.defaultTemplate)
+        let legacyPart = root.appending(component: "Why?.mp3")
+        let firstPart = root.appending(component: "First.mp3")
+        try Data("first".utf8).write(to: firstPart)
+        try Data("second".utf8).write(to: legacyPart)
+        try FileManager.default.createSymbolicLink(at: root.appending(path: "Link"), withDestinationURL: other)
+        let record = ArchiveWorker.Record(
+            converted: file, history: [[firstPart, legacyPart], [root.appending(path: "NUL/Book.m4b")],
+                                       [root.appending(path: "Link/Other.m4b")]],
+            cover: root.appending(path: "Image.txt"), pdf: root.appending(path: "Missing.pdf"),
+            annotations: root.appending(path: "DownAudible Library/Private.json")
+        )
+        let key = await worker.recordKey(local, account.uuidString, book.id)
+        let defaults = UserDefaults(suiteName: suite)!
+        let encoded = try JSONEncoder().encode([key: record])
+        defaults.set(encoded, forKey: "ArchiveIndex")
+        var snapshot = updated
+        snapshot.profiles[0].groups = await worker.libraryGroups(in: root, account: account.uuidString)
+        snapshot.revision = UUID()
+        try snapshot.write(root, replacing: updated.revision, baseline: updated)
+        check(Set(snapshot.profiles[0].groups.flatMap(\.paths)) == ["Journey.m4b", "Missing.pdf"])
+        check(try LiveLibrary.read(root) == snapshot)
+        check(await worker.libraryGroups(in: root, account: account.uuidString) == snapshot.profiles[0].groups)
+        check(await worker.libraryGroups(in: root.appending(path: "./"), account: account.uuidString) == snapshot.profiles[0].groups)
+        check(defaults.data(forKey: "ArchiveIndex") == encoded)
+        check(try Data(contentsOf: legacyPart) == Data("second".utf8))
+        for path in ["Why?.m4b", "NUL/Book.m4b", "Link/Other.m4b", "DownAudible Library/Book.m4b", "../Other.m4b"] {
+            var invalid = document
+            invalid.profiles[0].groups[0].paths = [path]
+            do {
+                try invalid.validate(in: root)
+                fatalError("Accepted invalid library path")
+            } catch PortableArchiveError.unsafePath {}
+        }
         let copies = try await worker.stageMove([group], from: root, to: other)
         check(copies.count == 1 && FileRevision(file) != nil)
         check(try Data(contentsOf: copies[0].target) == Data("audio".utf8))
@@ -841,6 +893,47 @@ struct ArchiveChecks {
                                               excluded: [], dismissed: [:], automatic: false)
         check(moved.count == 1 && moved[0].asin == book.id && !moved[0].selected)
         check(moved[0].reason.contains("another location"))
+    }
+
+    private static func checkPathRecovery(in workspace: URL, profile: LiveLibrary.Profile) throws {
+        let manager = FileManager.default
+        let root = workspace.appending(path: "Recovery")
+        let lease = try LiveLibrary.Lease(root, creating: true)
+        let file = LiveLibrary.location(root)
+        let folder = file.deletingLastPathComponent()
+        var broken = LiveLibrary(profiles: [profile])
+        broken.profiles[0].groups.append(.init(id: "mixed", asin: "B000000011", kind: .converted,
+            paths: ["One.mp3", "../Outside.mp3"], sizes: [5, 5], managed: true, complete: true, recipe: nil))
+        try CatalogueDatabase.save(broken, at: file, previous: nil)
+        let bytes = try Data(contentsOf: file)
+        check((try? LiveLibrary.read(root)) == nil)
+        check((try? LiveLibrary.open(root, mediaRoot: root, expecting: UUID(), lease: lease)) == nil)
+        let preview = try LiveLibrary.open(root, mediaRoot: root)
+        check(preview.profiles == [profile] && preview.revision == broken.revision)
+        check(try Data(contentsOf: file) == bytes)
+        let restored = try LiveLibrary.open(root, mediaRoot: root, expecting: broken.libraryID, lease: lease)
+        check(restored.profiles == [profile] && restored.revision != broken.revision)
+        check(try LiveLibrary.read(root) == restored)
+        check(try LiveLibrary.open(root, mediaRoot: root, lease: lease) == restored)
+        let backups = try manager.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)
+            .filter { $0.lastPathComponent.hasPrefix("Before Path Recovery-") }
+        check(backups.count == 1)
+        check(try CatalogueDatabase(backups[0]).load() == broken)
+
+        let old = workspace.appending(path: "Legacy")
+        let oldLease = try LiveLibrary.Lease(old, creating: true)
+        let json = old.appending(path: LiveLibrary.legacy)
+        var malformed = broken
+        malformed.profiles[0].groups[1].sizes = []
+        try JSONEncoder().encode(malformed).write(to: json)
+        check((try? LiveLibrary.open(old, mediaRoot: old, lease: oldLease)) == nil)
+        check(!manager.fileExists(atPath: LiveLibrary.location(old).path))
+        try JSONEncoder().encode(broken).write(to: json)
+        check(try LiveLibrary.open(old, mediaRoot: old, lease: oldLease).profiles == [profile])
+        check(try LiveLibrary.read(old).profiles == [profile])
+        let preserved = try manager.contentsOfDirectory(at: json.deletingLastPathComponent(), includingPropertiesForKeys: nil)
+            .first { $0.lastPathComponent.hasPrefix("Before SQLite-") }
+        check(try JSONDecoder().decode(LiveLibrary.self, from: Data(contentsOf: preserved!)) == broken)
     }
 
     private static func checkMediaChapterBounds() throws {
@@ -1892,6 +1985,17 @@ struct ArchiveChecks {
         check(previous.filenameStem(for: title, format: "m4b", chapterNumber: 1, chapterTitle: "Opening")
               == "My Great Book - 01 - Opening")
         check(previous.originalAAXFilename("AudibleTitle.AAX") == nil)
+        let punctuation = ArchiveTitle(title: #"Who? "Me" <I>|*"#, author: "CON", asin: nil)
+        let directory = try previous.directory(for: punctuation, format: "mp3")
+        check(directory.path.hasSuffix("/mp3/_CON/Who- -Me- -I---"))
+        let filename = try previous.candidateName(base: punctuation.title, title: punctuation, suffix: "",
+                                                  extensionPart: ".mp3", original: nil, number: 0)
+        check(try PortableArchive.file("mp3/_CON/Who- -Me- -I---/" + filename, in: root).lastPathComponent == filename)
+        check(ArchiveLayout.filename("com¹.txt", maxBytes: 8) == "_com¹.t")
+        check(ArchiveLayout.filename("LPT9 more", maxBytes: 5) == "_LPT9")
+        let reserved = ArchiveLayout(root: root, template: "{author}/{title}")
+        let reservedTitle = ArchiveTitle(title: "Story", author: "DownAudible Library", asin: nil)
+        check(try reserved.directory(for: reservedTitle, format: "mp3").path.hasSuffix("/_DownAudible Library/Story"))
 
         let savedNaming = Data(#"{"filenameTemplate":"{title}","chapterFilenameTemplate":"{chapter}","whitespace":"underscores","letterCase":"uppercase","transliterate":true}"#.utf8)
         let migratedNaming = try JSONDecoder().decode(OutputNaming.self, from: savedNaming)
@@ -1922,7 +2026,7 @@ struct ArchiveChecks {
         check(ArchiveLayout.filename(chapter) == "04_-_FIRST-CHAPTER_-_MP3")
         custom.naming.keepOriginalAAXFilename = true
         check(custom.originalAAXFilename("Écho du Monde.AAX") == "Écho du Monde.AAX")
-        for invalid in ["../Book.aax", "folder\\Book.aax", ".Book.aax", " \n.aax", "Book.mp3"] {
+        for invalid in ["../Book.aax", "folder\\Book.aax", ".Book.aax", " \n.aax", "Book.mp3", "Why?.aax", "AUX.aax"] {
             check(custom.originalAAXFilename(invalid) == nil)
         }
         check(custom.originalAAXFilename(String(repeating: "é", count: 120) + ".aax") == nil)

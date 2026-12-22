@@ -10,6 +10,8 @@ extension ArchiveWorker {
 extension ArchiveWorker {
     func libraryGroups(in root: URL, account: String) -> [LiveLibrary.Group] {
         loadRecords()
+        // Use the same spelling as recordKey and relativePath, including for /private/var.
+        let root = root.standardizedFileURL
         var result: [LiveLibrary.Group] = []
         var seen = Set<String>()
         for (key, record) in records.sorted(by: { $0.key < $1.key }) {
@@ -17,7 +19,9 @@ extension ArchiveWorker {
             func add(_ kind: BookFileKind, _ files: [URL], managed: Bool = true, recipe: String? = nil,
                      variant: BookFileVariant? = nil) {
                 let paths = files.compactMap { PortableArchive.relativePath(of: $0, in: root) }
-                guard paths.count == files.count, !files.isEmpty else { return }
+                // Keep the whole copy in the local record if any part cannot travel with the library.
+                guard paths.count == files.count, !files.isEmpty,
+                      LiveLibrary.Group.unsafePath(in: paths, kind: kind, root: root) == nil else { return }
                 let identity = ([parts.asin, kind.rawValue] + paths).joined(separator: "\u{0}")
                 guard seen.insert(identity).inserted else { return }
                 let id = SHA256.hash(data: Data(identity.utf8)).map { String(format: "%02x", $0) }.joined()
@@ -55,6 +59,8 @@ extension ArchiveWorker {
                        previousRoot: URL? = nil, keepPrevious: Bool = false) throws {
         loadRecords()
         guard activeRecords.isEmpty else { throw ArchiveVerificationError.transfersRunning }
+        let layout = layout.moved(to: layout.root.standardizedFileURL)
+        let previousRoot = previousRoot?.standardizedFileURL
         var updated = records
         var links: [String: [BookFileVariant]] = [:]
         for (key, record) in records {
