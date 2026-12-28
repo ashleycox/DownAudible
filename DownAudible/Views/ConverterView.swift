@@ -10,15 +10,15 @@ struct ConverterView: View {
         VStack(spacing: 0) {
             if model.localFiles.isEmpty {
                 ContentUnavailableView {
-                    Label("Convert Audio Files", systemImage: "waveform")
+                    Label(tr("Convert Audio Files"), systemImage: "waveform")
                 } description: {
-                    Text("Choose an audio file or folder, or drag files here from Finder.")
+                    Text(tr("Choose an audio file or folder, or drag files here from Finder."))
                 } actions: {
-                    Button("Add Files…", systemImage: "plus", action: pickFiles)
-                        .appHelp("Choose one or more audio files to add to the conversion list.")
+                    Button(tr("Add Files…"), systemImage: "plus", action: pickFiles)
+                        .appHelp(tr("Choose one or more audio files to add to the conversion list."))
                         .disabled(model.isPreparingFiles)
-                    Button("Add Folder…", systemImage: "folder", action: pickFolder)
-                        .appHelp("Scan a folder and its subfolders for supported audio files.")
+                    Button(tr("Add Folder…"), systemImage: "folder", action: pickFolder)
+                        .appHelp(tr("Scan a folder and its subfolders for supported audio files."))
                         .disabled(model.isPreparingFiles)
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -44,11 +44,11 @@ struct ConverterView: View {
                     }
                 }
                 if model.localFiles.contains(where: { $0.format == "aax" }) {
-                    SecureField("Activation bytes (optional)", text: $model.activationBytes)
+                    SecureField(tr("Activation bytes (optional)"), text: $model.activationBytes)
                         .textFieldStyle(.roundedBorder)
-                        .appHelp("Enter eight hexadecimal characters from the Audible account that downloaded these files, or leave this blank to use the active account.")
+                        .appHelp(tr("Enter eight hexadecimal characters from the Audible account that downloaded these files, or leave this blank to use the active account."))
                     if !model.hasValidActivationBytes {
-                        Text("Enter eight hexadecimal characters.")
+                        Text(tr("Enter eight hexadecimal characters."))
                             .foregroundStyle(.secondary)
                     }
                 }
@@ -59,16 +59,16 @@ struct ConverterView: View {
             HStack {
                 if model.isPreparingFiles {
                     ProgressView().controlSize(.small)
-                        .appHelp("DownAudible is checking the audio files you added.")
-                    Text("Reading audio files…").foregroundStyle(.secondary)
+                        .appHelp(tr("DownAudible is checking the audio files you added."))
+                    Text(tr("Reading audio files…")).foregroundStyle(.secondary)
                 } else if !model.selectedFiles.isEmpty {
-                    Text("\(model.selectedFiles.count) selected").foregroundStyle(.secondary)
+                    Text(tr("{0} selected", model.selectedFiles.count)).foregroundStyle(.secondary)
                 }
 
                 Spacer()
 
-                Button("Edit Book…", systemImage: "scissors", action: commandContext.editBook)
-                    .appHelp("Preview the selected audio files as one book before converting to M4B.")
+                Button(tr("Edit Book…"), systemImage: "scissors", action: commandContext.editBook)
+                    .appHelp(tr("Preview the selected audio files as one book before converting to M4B."))
                     .disabled(!commandContext.canEditBook)
 
                 Button(commandContext.convertTitle, action: commandContext.convert)
@@ -87,13 +87,13 @@ struct ConverterView: View {
         }
         .toolbar {
             ToolbarItemGroup {
-                Menu("Add Audio", systemImage: "plus") {
-                    Button("Add Files…", systemImage: "doc.badge.plus", action: pickFiles)
-                        .appHelp("Choose one or more audio files to add to the conversion list.")
-                    Button("Add Folder…", systemImage: "folder", action: pickFolder)
-                        .appHelp("Scan a folder and its subfolders for supported audio files.")
+                Menu(tr("Add Audio"), systemImage: "plus") {
+                    Button(tr("Add Files…"), systemImage: "doc.badge.plus", action: pickFiles)
+                        .appHelp(tr("Choose one or more audio files to add to the conversion list."))
+                    Button(tr("Add Folder…"), systemImage: "folder", action: pickFolder)
+                        .appHelp(tr("Scan a folder and its subfolders for supported audio files."))
                 }
-                .appHelp("Add audio files or a folder")
+                .appHelp(tr("Add audio files or a folder"))
                 .disabled(model.isPreparingFiles)
             }
         }
@@ -106,9 +106,9 @@ struct ConverterView: View {
                 Divider()
                 HStack {
                     Spacer()
-                    Button("Done") { showingOptions = false }
+                    Button(tr("Done")) { showingOptions = false }
                         .keyboardShortcut(.defaultAction)
-                        .appHelp("Close Conversion Options and return to the audio files.")
+                        .appHelp(tr("Close Conversion Options and return to the audio files."))
                 }
                 .padding(12)
             }
@@ -120,13 +120,13 @@ struct ConverterView: View {
         if model.conversionPreferences.outputs.count > 1 {
             Text(model.conversionPreferences.formats)
         } else {
-            Picker("Format", selection: $model.conversionPreferences.format) {
+            Picker(tr("Format"), selection: $model.conversionPreferences.format) {
                 ForEach(ConversionFormat.allCases) { format in
                     Text(format.displayName).tag(format)
                 }
             }
             .fixedSize()
-            .appHelp("Choose the file type for the converted audio.")
+            .appHelp(tr("Choose the file type for the converted audio."))
         }
     }
 
@@ -134,35 +134,35 @@ struct ConverterView: View {
         HStack(spacing: 8) {
             Text(model.conversionPreferences.chapterMode.displayName)
                 .foregroundStyle(.secondary)
-            Button("Conversion Options…", systemImage: "slider.horizontal.3") { showingOptions = true }
-                .appHelp("Choose how to split, encode, and tag the converted audio.")
+            Button(tr("Conversion Options…"), systemImage: "slider.horizontal.3") { showingOptions = true }
+                .appHelp(tr("Choose how to split, encode, and tag the converted audio."))
         }
     }
 
     private var filesTable: some View {
         Table(model.localFiles.sorted(using: sortOrder), selection: $model.selectedFiles, sortOrder: $sortOrder) {
-            TableColumn("Title", value: \.title) { file in
+            TableColumn(tr("Title"), value: \.title) { file in
                 Text(file.title).appHelp(file.url.path(percentEncoded: false))
             }
             .width(min: 132, ideal: 260)
-            TableColumn("Author") { file in
+            TableColumn(tr("Author")) { file in
                 Text(file.author ?? "—")
                     .foregroundStyle(file.author == nil ? .secondary : .primary)
-                    .appHelp(file.author ?? "This audio file has no author tag.")
+                    .appHelp(file.author ?? tr("This audio file has no author tag."))
             }
             .width(min: 88, ideal: 150)
-            TableColumn("Format", value: \.format) { file in
+            TableColumn(tr("Format"), value: \.format) { file in
                 Text(file.format.uppercased())
                     .foregroundStyle(.secondary)
-                    .appHelp("The source file uses the \(file.format.uppercased()) format.")
+                    .appHelp(tr("The source file uses the {0} format.", file.format.uppercased()))
             }
             .width(min: 64, ideal: 72, max: 90)
-            TableColumn("Actions") { file in
-                Button("Remove from List", systemImage: "minus.circle") { model.removeFiles([file.id]) }
+            TableColumn(tr("Actions")) { file in
+                Button(tr("Remove from List"), systemImage: "minus.circle") { model.removeFiles([file.id]) }
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
-                    .accessibilityLabel("Remove \(file.title) from the conversion list")
-                    .appHelp("Remove from List")
+                    .accessibilityLabel(tr("Remove {0} from the conversion list", file.title))
+                    .appHelp(tr("Remove from List"))
                     .frame(maxWidth: .infinity)
             }
             .width(64)
@@ -198,9 +198,9 @@ struct ConversionSelectionCommands: View {
     let showOptions: () -> Void
 
     var body: some View {
-        Button("Conversion Options…", action: showOptions)
+        Button(tr("Conversion Options…"), action: showOptions)
             .keyboardShortcut(context == nil ? nil : KeyboardShortcut("o", modifiers: [.control, .shift]))
-            .appHelp("Open the conversion settings for audio files.")
+            .appHelp(tr("Open the conversion settings for audio files."))
 
         if let context {
             Divider()
@@ -216,9 +216,9 @@ private struct ConversionCommandContext {
 
     var files: [LocalAudioFile] { model.localFiles.filter { ids.contains($0.id) } }
     private var conversionFiles: [LocalAudioFile] { ids.isEmpty ? model.localFiles : files }
-    var convertTitle: LocalizedStringKey { ids.isEmpty ? "Convert All" : "Convert Selected" }
+    var convertTitle: String { ids.isEmpty ? tr("Convert All") : tr("Convert Selected") }
     var conversionHelp: String {
-        ids.isEmpty ? "Convert every audio file in the list." : "Convert the selected audio files."
+        ids.isEmpty ? tr("Convert every audio file in the list.") : tr("Convert the selected audio files.")
     }
     var canConvert: Bool {
         guard model.didRestoreTransfers, !model.isTransferring, !model.isPreparingFiles, model.layout.isValid else { return false }
@@ -244,43 +244,43 @@ private struct ConversionActions: View {
         let canAddToBooks = urls.contains(where: AppleBooks.supports)
         let allFiles = context.model.localFiles
 
-        Button(inMenuBar ? context.convertTitle : "Convert", action: context.convert)
+        Button(inMenuBar ? context.convertTitle : tr("Convert"), action: context.convert)
             .keyboardShortcut(shortcut("v"))
             .appHelp(context.conversionHelp)
             .disabled(!context.canConvert || (!inMenuBar && files.isEmpty))
-        Button("Edit Book…", systemImage: "scissors", action: context.editBook)
-            .appHelp("Preview the selected audio files as one book before converting to M4B.")
+        Button(tr("Edit Book…"), systemImage: "scissors", action: context.editBook)
+            .appHelp(tr("Preview the selected audio files as one book before converting to M4B."))
             .disabled(!context.canEditBook)
 
         if inMenuBar || !urls.isEmpty {
             Divider()
             if urls.count == 1, let url = urls.first, CueSheet.supports(url) {
-                Button("Export CUE Sheet…") { Task { await context.model.exportCue(for: url) } }
-                    .appHelp("Save a chapter sheet beside the selected audio file.")
+                Button(tr("Export CUE Sheet…")) { Task { await context.model.exportCue(for: url) } }
+                    .appHelp(tr("Save a chapter sheet beside the selected audio file."))
             }
-            Button("Show in Finder", systemImage: "folder") { NSWorkspace.shared.activateFileViewerSelecting(urls) }
+            Button(tr("Show in Finder"), systemImage: "folder") { NSWorkspace.shared.activateFileViewerSelecting(urls) }
                 .keyboardShortcut(shortcut("s"))
-                .appHelp("Select the source files in Finder.")
+                .appHelp(tr("Select the source files in Finder."))
                 .disabled(urls.isEmpty)
             if inMenuBar || canAddToBooks {
-                Button("Add to Apple Books", systemImage: "book") { Task { await context.model.addToAppleBooks(urls) } }
+                Button(tr("Add to Apple Books"), systemImage: "book") { Task { await context.model.addToAppleBooks(urls) } }
                     .keyboardShortcut(shortcut("b"))
-                    .appHelp("Open the selected audio files in Apple Books.")
+                    .appHelp(tr("Open the selected audio files in Apple Books."))
                     .disabled(!canAddToBooks)
             }
-            Button("Copy Path", systemImage: "doc.on.doc") { copyPaths(urls) }
+            Button(tr("Copy Path"), systemImage: "doc.on.doc") { copyPaths(urls) }
                 .keyboardShortcut(shortcut("c"))
-                .appHelp("Copy the locations of the selected files to the clipboard.")
+                .appHelp(tr("Copy the locations of the selected files to the clipboard."))
                 .disabled(urls.isEmpty)
         }
         Divider()
-        Button("Remove from List", systemImage: "minus.circle") { context.model.removeFiles(context.ids) }
+        Button(tr("Remove from List"), systemImage: "minus.circle") { context.model.removeFiles(context.ids) }
             .keyboardShortcut(shortcut(.delete))
-            .appHelp("Take the selected files out of the conversion list.")
+            .appHelp(tr("Take the selected files out of the conversion list."))
             .disabled(files.isEmpty)
-        Button("Clear List") { context.model.removeFiles(Set(allFiles.map(\.id))) }
+        Button(tr("Clear List")) { context.model.removeFiles(Set(allFiles.map(\.id))) }
             .keyboardShortcut(shortcut("k"))
-            .appHelp("Empty the conversion list.")
+            .appHelp(tr("Empty the conversion list."))
             .disabled(allFiles.isEmpty)
     }
 

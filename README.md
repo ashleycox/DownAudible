@@ -29,6 +29,12 @@ After a lot of requests, I built a Windows version of DownAudible. Choose the la
 
 See the [Windows README](Windows/README.md) for setup and help related to the Windows version.
 
+## Languages
+
+The macOS, Windows and Linux interfaces are available in English (US), English (UK), French (Français), Spanish (Español), German (Deutsch) and Italian (Italiano).
+
+DownAudible follows your system language by default. To choose a language, open **General > App language** in setup or Settings, then quit and reopen the app. The Windows installer has its own language selector. The offline manual and screenshots are in English.
+
 ## Manual and keyboard shortcuts
 
 Start with the [DownAudible manual](DownAudible/Help/Manual/README.md). The Windows manual is [here](Windows/Manual/README.md)

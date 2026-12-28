@@ -9,6 +9,7 @@ from threading import Event, Thread
 
 import wx
 
+from .localization import tr
 from .desktop import FILE_MANAGER, LINUX
 from .archive import ArchiveError, ArchiveLayout, verify_archive
 from .cue import supports_cue, write_cue_sheet
@@ -29,9 +30,9 @@ from .settings_views import save_settings_changes
 from .workspace_layout import WorkspacePanel
 from .state import api_options, output_formats, conversion_outputs
 
-AUDIO_WILDCARD = 'Audio files (*.aax;*.aaxc;*.aa;*.m4b;*.m4a;*.mp3)|*.aax;*.aaxc;*.aa;*.m4b;*.m4a;*.mp3|All files (*.*)|*.*'
+AUDIO_WILDCARD = tr("Audio files") + " (*.aax;*.aaxc;*.aa;*.m4b;*.m4a;*.mp3)|*.aax;*.aaxc;*.aa;*.m4b;*.m4a;*.mp3|" + tr("All files") + " (*.*)|*.*"
 PLAYER_FORMATS = frozenset({'m4a', 'm4b', 'mp3'})
-REPAIR_LABELS = {'missing': 'Missing audio', 'incomplete': 'Incomplete audio', 'unreadable': 'Unreadable audio'}
+REPAIR_LABELS = {'missing': tr('Missing audio'), 'incomplete': tr('Incomplete audio'), 'unreadable': tr('Unreadable audio')}
 
 
 def _select(control):
@@ -116,7 +117,7 @@ class _Work:
             else:
                 post(finish, success, value)
 
-        Thread(target=perform, daemon=True, name='DownAudible media operation').start()
+        Thread(target=perform, daemon=True, name=tr('DownAudible media operation')).start()
 
 
 class _DropTarget(wx.FileDropTarget):
@@ -131,7 +132,7 @@ class _DropTarget(wx.FileDropTarget):
 
 class ConverterPanel(WorkspacePanel):
     def __init__(self, parent, frame):
-        super().__init__(parent, name='Convert Files')
+        super().__init__(parent, name=tr('Convert Files'))
         self.frame = frame
         self.files = []
         self.work = _Work(self)
@@ -141,21 +142,21 @@ class ConverterPanel(WorkspacePanel):
         layout = wx.BoxSizer(wx.VERTICAL)
         toolbar = wx.WrapSizer(wx.HORIZONTAL, wx.REMOVE_LEADING_SPACES)
         flags = wx.RIGHT | wx.BOTTOM
-        self.files_button = _button(self, toolbar, 'Add &Files…', self.add_files, flags=flags)
-        self.folder_button = _button(self, toolbar, 'Add F&older…', self.add_folder, flags=flags)
-        self.remove_button = _button(self, toolbar, '&Remove from List', self.remove, flags=flags)
-        self.clear_button = _button(self, toolbar, 'C&lear List', self.clear, flags=flags)
-        self.edit_button = _button(self, toolbar, '&Edit Book…', self.edit, flags=flags)
-        self.files_button.SetToolTip('Add audiobook files from your computer to the conversion list.')
-        self.folder_button.SetToolTip('Find audiobook files in a folder and its subfolders.')
-        self.remove_button.SetToolTip('Remove the selected rows from the conversion list.')
-        self.clear_button.SetToolTip('Clear the conversion list.')
-        self.edit_button.SetToolTip('Preview and choose which sections to keep in a new M4B.')
+        self.files_button = _button(self, toolbar, tr('Add &Files…'), self.add_files, flags=flags)
+        self.folder_button = _button(self, toolbar, tr('Add F&older…'), self.add_folder, flags=flags)
+        self.remove_button = _button(self, toolbar, tr('&Remove from List'), self.remove, flags=flags)
+        self.clear_button = _button(self, toolbar, tr('C&lear List'), self.clear, flags=flags)
+        self.edit_button = _button(self, toolbar, tr('&Edit Book…'), self.edit, flags=flags)
+        self.files_button.SetToolTip(tr('Add audiobook files from your computer to the conversion list.'))
+        self.folder_button.SetToolTip(tr('Find audiobook files in a folder and its subfolders.'))
+        self.remove_button.SetToolTip(tr('Remove the selected rows from the conversion list.'))
+        self.clear_button.SetToolTip(tr('Clear the conversion list.'))
+        self.edit_button.SetToolTip(tr('Preview and choose which sections to keep in a new M4B.'))
         layout.Add(toolbar, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, self.FromDIP(12))
         layout.AddSpacer(self.FromDIP(6))
 
-        self.list = report_list(self, 'Audio files', (
-            ('Title', 190), ('Author', 140), ('Format', 72), ('Duration', 82), ('Source', 180),
+        self.list = report_list(self, tr('Audio files'), (
+            (tr('Title'), 190), (tr('Author'), 140), (tr('Format'), 72), (tr('Duration'), 82), (tr('Source'), 180),
         ), fill=4, style=wx.LC_HRULES)
         self.list.SetMinSize(self.FromDIP((100, 100)))
         self.list.SetDropTarget(_DropTarget(self.add_paths))
@@ -166,33 +167,33 @@ class ConverterPanel(WorkspacePanel):
         self.list.Bind(wx.EVT_CONTEXT_MENU, self._context)
         layout.Add(self.list, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, self.FromDIP(12))
 
-        self.status = wx.StaticText(self, label='Add files or a folder to convert audio.')
+        self.status = wx.StaticText(self, label=tr('Add files or a folder to convert audio.'))
         layout.Add(self.status, 0, wx.EXPAND | wx.ALL, self.FromDIP(12))
         fields = wx.FlexGridSizer(cols=3, vgap=self.FromDIP(8), hgap=self.FromDIP(8))
         fields.AddGrowableCol(1)
-        target_label = wx.StaticText(self, label='Destination')
+        target_label = wx.StaticText(self, label=tr('Destination'))
         self.destination = wx.TextCtrl(self, value=str(frame.settings.get('archive_root') or ''),
-                                       style=wx.TE_READONLY, name='Destination folder')
+                                       style=wx.TE_READONLY, name=tr('Destination folder'))
         self.destination.SetMinSize((self.FromDIP(100), -1))
         fields.Add(target_label, 0, wx.ALIGN_CENTER_VERTICAL)
         fields.Add(self.destination, 1, wx.EXPAND)
-        choose = wx.Button(self, label='&Choose…')
-        choose.SetToolTip('Choose the folder for converted audiobooks.')
+        choose = wx.Button(self, label=tr('&Choose…'))
+        choose.SetToolTip(tr('Choose the folder for converted audiobooks.'))
         choose.Bind(wx.EVT_BUTTON, lambda _event: self.choose_destination())
         fields.Add(choose, 0, wx.ALIGN_CENTER_VERTICAL)
-        fields.Add(wx.StaticText(self, label='Format'), 0, wx.ALIGN_CENTER_VERTICAL)
-        self.format = wx.Choice(self, choices=['M4B', 'M4A', 'MP3'], name='Output format')
+        fields.Add(wx.StaticText(self, label=tr('Format')), 0, wx.ALIGN_CENTER_VERTICAL)
+        self.format = wx.Choice(self, choices=['M4B', 'M4A', 'MP3'], name=tr('Output format'))
         self.format.SetStringSelection(frame.settings['conversion']['format'].upper())
-        self.format.SetToolTip('Choose the file type for the converted audio.')
+        self.format.SetToolTip(tr('Choose the file type for the converted audio.'))
         self.format.Bind(wx.EVT_CHOICE, self._format_changed)
         fields.Add(self.format, 0, wx.ALIGN_LEFT)
-        options = wx.Button(self, label='Conversion &Options…')
-        options.SetToolTip('Set audio quality, chapter layout, and metadata options.')
+        options = wx.Button(self, label=tr('Conversion &Options…'))
+        options.SetToolTip(tr('Set audio quality, chapter layout, and metadata options.'))
         options.Bind(wx.EVT_BUTTON, lambda _event: self.conversion_options())
         fields.Add(options, 0, wx.ALIGN_CENTER_VERTICAL)
-        activation_label = wx.StaticText(self, label='Activation bytes (optional)')
-        self.activation = wx.TextCtrl(self, style=wx.TE_PASSWORD, name='Activation bytes (optional)')
-        self.activation.SetToolTip('Enter eight hexadecimal activation bytes for an Audible AAX file when required.')
+        activation_label = wx.StaticText(self, label=tr('Activation bytes (optional)'))
+        self.activation = wx.TextCtrl(self, style=wx.TE_PASSWORD, name=tr('Activation bytes (optional)'))
+        self.activation.SetToolTip(tr('Enter eight hexadecimal activation bytes for an Audible AAX file when required.'))
         self.activation.Bind(wx.EVT_TEXT, self.refresh_actions)
         self.activation_row = (
             fields.Add(activation_label, 0, wx.ALIGN_CENTER_VERTICAL),
@@ -204,9 +205,9 @@ class ConverterPanel(WorkspacePanel):
         layout.Add(self.input_warning, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, self.FromDIP(12))
         actions = wx.BoxSizer(wx.HORIZONTAL)
         actions.AddStretchSpacer()
-        self.convert_button = _button(self, actions, '&Convert Selected', self.convert_selection)
-        self.convert_button.SetToolTip('Add the selected audio files to the conversion queue.')
-        _button(self, actions, 'Help', lambda: frame.show_help('conversion'))
+        self.convert_button = _button(self, actions, tr('&Convert Selected'), self.convert_selection)
+        self.convert_button.SetToolTip(tr('Add the selected audio files to the conversion queue.'))
+        _button(self, actions, tr('Help'), lambda: frame.show_help('conversion'))
         layout.Add(actions, 0, wx.EXPAND | wx.ALL, self.FromDIP(12))
         self.set_content(layout)
         self.refresh_actions()
@@ -229,7 +230,7 @@ class ConverterPanel(WorkspacePanel):
             with save_settings_changes(self.frame):
                 data[key] = value
         except (OSError, ValueError) as error:
-            _tell(self, error, 'Conversion Settings Could Not Be Saved')
+            _tell(self, error, tr('Conversion Settings Could Not Be Saved'))
             return False
         finally:
             self.sync_settings()
@@ -239,12 +240,12 @@ class ConverterPanel(WorkspacePanel):
         self._save_preference(self.frame.settings['conversion'], 'format', self.format.GetStringSelection().lower())
 
     def add_files(self):
-        with wx.FileDialog(self, 'Add Audio Files', wildcard=AUDIO_WILDCARD, style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST | wx.FD_MULTIPLE) as dialog:
+        with wx.FileDialog(self, tr('Add Audio Files'), wildcard=AUDIO_WILDCARD, style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST | wx.FD_MULTIPLE) as dialog:
             if dialog.ShowModal() == wx.ID_OK:
                 self.add_paths(dialog.GetPaths())
 
     def add_folder(self):
-        with wx.DirDialog(self, 'Add Audio Folder', style=wx.DD_DIR_MUST_EXIST) as dialog:
+        with wx.DirDialog(self, tr('Add Audio Folder'), style=wx.DD_DIR_MUST_EXIST) as dialog:
             if dialog.ShowModal() == wx.ID_OK:
                 self.add_paths([dialog.GetPath()])
 
@@ -252,7 +253,7 @@ class ConverterPanel(WorkspacePanel):
         if self.work.running:
             return
         paths = list(map(Path, paths))
-        self.status.SetLabel('Reading audio files…')
+        self.status.SetLabel(tr('Reading audio files…'))
 
         def scan(cancel, _progress):
             files = []
@@ -276,19 +277,19 @@ class ConverterPanel(WorkspacePanel):
                 known.add(item.path)
                 self.files.append(item)
             self._render_files(selected)
-            self.status.SetLabel(self._file_count() if files else 'No supported audio files were found.')
+            self.status.SetLabel(self._file_count() if files else tr('No supported audio files were found.'))
             if self.files:
                 self.list.SetFocus()
             if failures:
                 path, error = failures[0]
-                title = f'Could Not Open {path.name}' if len(failures) == 1 else 'Could Not Open Some Audio Files'
+                title = tr("Could Not Open {0}", path.name) if len(failures) == 1 else tr('Could Not Open Some Audio Files')
                 _tell(self, error, title)
 
         def failed(error):
             self.status.SetLabel(self._file_count())
             self.refresh_actions()
             if not isinstance(error, MediaCancelled):
-                _tell(self, error, 'Add Audio Files')
+                _tell(self, error, tr('Add Audio Files'))
 
         self.work.run(scan, complete, failed)
         self.refresh_actions()
@@ -316,7 +317,7 @@ class ConverterPanel(WorkspacePanel):
                 self.list.InsertItem(row, item.title)
                 self.list.SetItem(row, 1, item.author or '')
                 self.list.SetItem(row, 2, item.format.upper())
-                self.list.SetItem(row, 3, _duration(round(item.duration_seconds * 1000)) if item.duration_seconds else 'Unknown')
+                self.list.SetItem(row, 3, _duration(round(item.duration_seconds * 1000)) if item.duration_seconds else tr('Unknown'))
                 self.list.SetItem(row, 4, str(item.path))
                 if item.path in selected:
                     self.list.Select(row)
@@ -335,15 +336,15 @@ class ConverterPanel(WorkspacePanel):
     def clear(self):
         self.files.clear()
         self.list.DeleteAllItems()
-        self.status.SetLabel('Add files or a folder to convert audio.')
+        self.status.SetLabel(tr('Add files or a folder to convert audio.'))
         self.refresh_actions()
 
     def _file_count(self):
         count = len(self.files)
-        return '1 audio file' if count == 1 else f'{count} audio files'
+        return tr('1 audio file') if count == 1 else tr("{0} audio files", count)
 
     def choose_destination(self):
-        with wx.DirDialog(self, 'Choose Conversion Destination', defaultPath=self.destination.GetValue()) as dialog:
+        with wx.DirDialog(self, tr('Choose Conversion Destination'), defaultPath=self.destination.GetValue()) as dialog:
             if dialog.ShowModal() == wx.ID_OK and self._save_preference(
                 self.frame.settings, 'archive_root', dialog.GetPath()
             ):
@@ -399,11 +400,11 @@ class ConverterPanel(WorkspacePanel):
             component.Show(show_activation)
         warning = ''
         if not valid_activation:
-            warning = 'Enter eight hexadecimal activation characters or leave the field blank.'
+            warning = tr('Enter eight hexadecimal activation characters or leave the field blank.')
         elif encoding_error:
             warning = encoding_error
         elif not valid_archive:
-            warning = 'Check the archive folder and filename templates in Settings > Files.'
+            warning = tr('Check the archive folder and filename templates in Settings > Files.')
         self.input_warning.SetLabel(warning)
         self.input_warning.Show(bool(warning))
         self.files_button.Enable(ready)
@@ -412,7 +413,7 @@ class ConverterPanel(WorkspacePanel):
         self.edit_button.Enable(bool(selected) and ready and idle and valid_activation)
         self.clear_button.Enable(bool(self.files) and ready)
         self.convert_button.Enable(bool(files) and ready and idle and valid_activation and not encoding_error and valid_archive)
-        self.convert_button.SetLabel('&Convert Selected' if selected else '&Convert All')
+        self.convert_button.SetLabel(tr('&Convert Selected') if selected else tr('&Convert All'))
         self.Layout()
 
     def _key(self, event):
@@ -438,15 +439,15 @@ class ConverterPanel(WorkspacePanel):
             return
         menu = wx.Menu()
         try:
-            actions = [('Convert', self.convert_selection, self.convert_button.IsEnabled()),
-                       ('Edit Book…', self.edit, self.edit_button.IsEnabled()),
-                       (f'Show in {FILE_MANAGER}', self.reveal_selection, True),
-                       ('Open Audio in Default Player', self.open_selection,
+            actions = [(tr('Convert'), self.convert_selection, self.convert_button.IsEnabled()),
+                       (tr('Edit Book…'), self.edit, self.edit_button.IsEnabled()),
+                       (tr("Show in {0}", tr(FILE_MANAGER)), self.reveal_selection, True),
+                       (tr('Open Audio in Default Player'), self.open_selection,
                         any(item.format in PLAYER_FORMATS for item in selected)),
-                       ('Export CUE Sheet…', self.export_cue, self.can_export_cue()),
-                       ('Copy Path', self.copy_paths, True),
-                       ('Remove from List', self.remove, True),
-                       ('Clear List', self.clear, self.clear_button.IsEnabled())]
+                       (tr('Export CUE Sheet…'), self.export_cue, self.can_export_cue()),
+                       (tr('Copy Path'), self.copy_paths, True),
+                       (tr('Remove from List'), self.remove, True),
+                       (tr('Clear List'), self.clear, self.clear_button.IsEnabled())]
             for label, callback, enabled in actions:
                 item = menu.Append(wx.ID_ANY, label)
                 item.Enable(enabled)
@@ -488,7 +489,7 @@ class ConverterPanel(WorkspacePanel):
 class BookEditor(wx.Dialog):
     def __init__(self, frame, paths, *, book=None, local_metadata=None, activation_bytes='', destination=None,
                  audible_original=False, parent=None):
-        super().__init__(parent or frame, title='Edit Book', style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        super().__init__(parent or frame, title=tr('Edit Book'), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.frame, self.paths, self.book = frame, list(paths), book
         self.activation = activation_bytes
         self.destination = destination
@@ -505,7 +506,7 @@ class BookEditor(wx.Dialog):
         self.data = None
         self.loading = True
         self.work = _Work(self)
-        self.temp = tempfile.TemporaryDirectory(prefix='DownAudible Preview-', ignore_cleanup_errors=True)
+        self.temp = tempfile.TemporaryDirectory(prefix=tr('DownAudible Preview-'), ignore_cleanup_errors=True)
         self.player = None
         self.preview_timer = None
         self.download_job = None
@@ -518,7 +519,7 @@ class BookEditor(wx.Dialog):
         self.Bind(wx.EVT_CLOSE, self._close)
 
         layout = wx.BoxSizer(wx.VERTICAL)
-        title = str(self.metadata.get('title') or (self.paths[0].stem if self.paths else 'Audiobook'))
+        title = str(self.metadata.get('title') or (self.paths[0].stem if self.paths else tr('Audiobook')))
         heading = wx.StaticText(self, style=wx.ST_ELLIPSIZE_END)
         heading.SetLabelText(title)
         heading.SetFont(heading.GetFont().Bold())
@@ -527,7 +528,7 @@ class BookEditor(wx.Dialog):
         grid = wx.FlexGridSizer(cols=2, vgap=self.FromDIP(6), hgap=self.FromDIP(8))
         grid.AddGrowableCol(1)
         self.fields = {}
-        for key, label in [('title', 'Title'), ('authors', 'Authors'), ('narrators', 'Narrators'), ('series', 'Series')]:
+        for key, label in [('title', tr('Title')), ('authors', tr('Authors')), ('narrators', tr('Narrators')), ('series', tr('Series'))]:
             value = self.metadata.get(key) or ''
             if isinstance(value, list):
                 value = ', '.join(value)
@@ -539,9 +540,9 @@ class BookEditor(wx.Dialog):
         editor.Add(grid, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, self.FromDIP(12))
 
         repair_options = wx.BoxSizer(wx.HORIZONTAL)
-        self.repair_button = _button(self, repair_options, 'Repair Chapters…', self._chapter_menu)
-        self.repair_button.SetToolTip('Rebuild chapter markers from Audible metadata for this recording.')
-        self.separate_intro = wx.CheckBox(self, label='Separate Audible Intro and Outro')
+        self.repair_button = _button(self, repair_options, tr('Repair Chapters…'), self._chapter_menu)
+        self.repair_button.SetToolTip(tr('Rebuild chapter markers from Audible metadata for this recording.'))
+        self.separate_intro = wx.CheckBox(self, label=tr('Separate Audible Intro and Outro'))
         self.separate_intro.Bind(wx.EVT_CHECKBOX, lambda event: self._repair_chapters(
             detail=self.chapter_details, separate=event.IsChecked()
         ))
@@ -549,8 +550,8 @@ class BookEditor(wx.Dialog):
         self.separate_intro.Hide()
         editor.Add(repair_options, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, self.FromDIP(12))
 
-        self.sections = report_list(self, 'Audio sections to keep', (
-            ('Section', 230), ('Part', 70), ('Duration', 95),
+        self.sections = report_list(self, tr('Audio sections to keep'), (
+            (tr('Section'), 230), (tr('Part'), 70), (tr('Duration'), 95),
         ), fill=0, style=wx.LC_SINGLE_SEL)
         self.sections.EnableCheckBoxes()
         self.sections.Bind(wx.EVT_LIST_ITEM_SELECTED, self._update)
@@ -559,21 +560,21 @@ class BookEditor(wx.Dialog):
         self.sections.Bind(wx.EVT_LIST_ITEM_UNCHECKED, self._update)
         self.sections.Bind(wx.EVT_LIST_KEY_DOWN, self._key)
         self.sections.Bind(wx.EVT_CONTEXT_MENU, self._part_menu)
-        self.sections.SetToolTip('Keep or omit audio sections. Select a row to preview its start or end.')
+        self.sections.SetToolTip(tr('Keep or omit audio sections. Select a row to preview its start or end.'))
         editor.Add(self.sections, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, self.FromDIP(12))
 
-        self.status = wx.StaticText(self, label='Reading audio and chapters…')
+        self.status = wx.StaticText(self, label=tr('Reading audio and chapters…'))
         editor.Add(self.status, 0, wx.EXPAND | wx.ALL, self.FromDIP(12))
         actions = wx.BoxSizer(wx.HORIZONTAL)
-        self.start_button = _button(self, actions, 'Preview &Start', lambda: self.preview(False))
-        self.end_button = _button(self, actions, 'Preview &End', lambda: self.preview(True))
-        self.stop_button = _button(self, actions, 'Stop Preview', self.stop_preview)
-        self.read_again = _button(self, actions, 'Try Again', self._read_sources)
+        self.start_button = _button(self, actions, tr('Preview &Start'), lambda: self.preview(False))
+        self.end_button = _button(self, actions, tr('Preview &End'), lambda: self.preview(True))
+        self.stop_button = _button(self, actions, tr('Stop Preview'), self.stop_preview)
+        self.read_again = _button(self, actions, tr('Try Again'), self._read_sources)
         actions.AddStretchSpacer()
-        self.convert_button = _button(self, actions, 'Convert to &M4B', self.on_convert)
-        self.start_button.SetToolTip('Listen to the beginning of the selected audio section.')
-        self.end_button.SetToolTip('Listen to the end of the selected audio section.')
-        self.convert_button.SetToolTip('Save the checked audio sections in a new M4B file.')
+        self.convert_button = _button(self, actions, tr('Convert to &M4B'), self.on_convert)
+        self.start_button.SetToolTip(tr('Listen to the beginning of the selected audio section.'))
+        self.end_button.SetToolTip(tr('Listen to the end of the selected audio section.'))
+        self.convert_button.SetToolTip(tr('Save the checked audio sections in a new M4B file.'))
         cancel = wx.Button(self, wx.ID_CANCEL)
         cancel.Bind(wx.EVT_BUTTON, self._close)
         actions.Add(cancel)
@@ -596,22 +597,22 @@ class BookEditor(wx.Dialog):
 
     def _build_download_controls(self):
         layout = wx.BoxSizer(wx.VERTICAL)
-        self.download_detail = wx.StaticText(self, label='Download the original audio to preview and edit this book.')
+        self.download_detail = wx.StaticText(self, label=tr('Download the original audio to preview and edit this book.'))
         layout.Add(self.download_detail, 0, wx.EXPAND | wx.BOTTOM, self.FromDIP(8))
-        self.download_progress = wx.Gauge(self, range=100, name='Original audio download progress')
+        self.download_progress = wx.Gauge(self, range=100, name=tr('Original audio download progress'))
         layout.Add(self.download_progress, 0, wx.EXPAND | wx.BOTTOM, self.FromDIP(8))
         layout.AddStretchSpacer()
         buttons = wx.BoxSizer(wx.HORIZONTAL)
         buttons.AddStretchSpacer()
-        self.download_button = _button(self, buttons, '&Download Original', self._start_download)
-        self.download_button.SetToolTip('Save the audiobook’s original audio and load it in this editor.')
-        _button(self, buttons, 'Close', lambda: self._close(None))
+        self.download_button = _button(self, buttons, tr('&Download Original'), self._start_download)
+        self.download_button.SetToolTip(tr('Save the audiobook’s original audio and load it in this editor.'))
+        _button(self, buttons, tr('Close'), lambda: self._close(None))
         layout.Add(buttons, 0, wx.EXPAND)
         return layout
 
     def _start_download(self):
         if self.frame.queue.pending:
-            self._download_message('Wait for the current transfers to finish, then try again.')
+            self._download_message(tr('Wait for the current transfers to finish, then try again.'))
             return
         options = {
             'account_id': self.account,
@@ -642,7 +643,7 @@ class BookEditor(wx.Dialog):
                 self.download_progress.Pulse()
             else:
                 self.download_progress.SetValue(max(0, min(100, round(fraction * 100))))
-            self._download_message(job.get('detail') or 'Preparing download…')
+            self._download_message(job.get('detail') or tr('Preparing download…'))
             return
         self.download_timer.Stop()
         failure = job.get('detail') if job else None
@@ -656,17 +657,17 @@ class BookEditor(wx.Dialog):
                 self.Layout()
                 self._read_sources()
                 return
-            failure = 'The original audio could not be found in the archive.'
+            failure = tr('The original audio could not be found in the archive.')
         self.download_progress.Hide()
-        self.download_button.SetLabel('&Retry Download')
+        self.download_button.SetLabel(tr('&Retry Download'))
         self.download_button.Enable()
         self.download_button.SetFocus()
-        self._download_message(failure or 'The original audio could not be loaded.')
+        self._download_message(failure or tr('The original audio could not be loaded.'))
 
     def _read_sources(self):
         self.read_again.Hide()
         self.loading = True
-        self.status.SetLabel('Reading audio and chapters…')
+        self.status.SetLabel(tr('Reading audio and chapters…'))
         self.Layout()
         self.work.run(self._load, self._ready, self._read_failed)
         self._update()
@@ -726,7 +727,7 @@ class BookEditor(wx.Dialog):
 
     def _ready(self, result):
         self.layout, self.chapters, self.inputs, self.revisions = result
-        self._render_sections('Clear the checkbox beside any section you want to omit.')
+        self._render_sections(tr('Clear the checkbox beside any section you want to omit.'))
 
     def _render_sections(self, status):
         self.loading = True
@@ -749,10 +750,10 @@ class BookEditor(wx.Dialog):
         try:
             actions = []
             if self.metadata.get('asin') and self.account and self.frame.library.is_signed_in(self.account):
-                actions.append(('Get Chapters from Audible', self._repair_chapters))
-            actions.append(('Choose Chapter JSON…', self._choose_chapter_file))
+                actions.append((tr('Get Chapters from Audible'), self._repair_chapters))
+            actions.append((tr('Choose Chapter JSON…'), self._choose_chapter_file))
             if self.original_layout is not None:
-                actions.append(('Use Existing Chapters', self._restore_chapters))
+                actions.append((tr('Use Existing Chapters'), self._restore_chapters))
             for label, action in actions:
                 item = menu.Append(wx.ID_ANY, label)
                 menu.Bind(wx.EVT_MENU, lambda _event, action=action: action(), item)
@@ -762,7 +763,7 @@ class BookEditor(wx.Dialog):
             menu.Destroy()
 
     def _choose_chapter_file(self):
-        with wx.FileDialog(self, 'Choose Chapter JSON', wildcard='JSON files (*.json)|*.json',
+        with wx.FileDialog(self, tr('Choose Chapter JSON'), wildcard=tr("JSON files") + " (*.json)|*.json",
                            style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST) as dialog:
             if dialog.ShowModal() == wx.ID_OK:
                 self._repair_chapters(file=dialog.GetPath())
@@ -772,7 +773,7 @@ class BookEditor(wx.Dialog):
             return
         self.stop_preview()
         self.repairing = True
-        self.status.SetLabel('Checking chapter data…')
+        self.status.SetLabel(tr('Checking chapter data…'))
         asin = self.metadata.get('asin')
 
         def prepare(cancel, _progress):
@@ -793,7 +794,7 @@ class BookEditor(wx.Dialog):
             self.separating_announcements = separate
             self.separate_intro.Show(bool(self.chapter_details.get('separatedChapters')))
             self.separate_intro.SetValue(separate)
-            self._render_sections('Rebuilt Chapters · Clear the checkbox beside any section you want to omit.')
+            self._render_sections(tr('Rebuilt Chapters · Clear the checkbox beside any section you want to omit.'))
 
         def failed(error):
             self.repairing = False
@@ -813,11 +814,11 @@ class BookEditor(wx.Dialog):
         self.separating_announcements = False
         self.separate_intro.SetValue(False)
         self.separate_intro.Hide()
-        self._render_sections('Clear the checkbox beside any section you want to omit.')
+        self._render_sections(tr('Clear the checkbox beside any section you want to omit.'))
 
     def _failed(self, error):
         self.loading = False
-        self.status.SetLabel('Preview stopped.' if isinstance(error, MediaCancelled) else str(error))
+        self.status.SetLabel(tr('Preview stopped.') if isinstance(error, MediaCancelled) else str(error))
         self._update()
 
     def _key(self, event):
@@ -849,10 +850,10 @@ class BookEditor(wx.Dialog):
         part = self.layout[selected[0]].source_index
         menu = wx.Menu()
         try:
-            actions = [('Keep This Part', lambda: self._keep_part(part, True)),
-                       ('Omit This Part', lambda: self._keep_part(part, False)),
-                       ('Preview Start of Part', lambda: self.preview(False, part=True)),
-                       ('Preview End of Part', lambda: self.preview(True, part=True))]
+            actions = [(tr('Keep This Part'), lambda: self._keep_part(part, True)),
+                       (tr('Omit This Part'), lambda: self._keep_part(part, False)),
+                       (tr('Preview Start of Part'), lambda: self.preview(False, part=True)),
+                       (tr('Preview End of Part'), lambda: self.preview(True, part=True))]
             for label, callback in actions:
                 item = menu.Append(wx.ID_ANY, label)
                 menu.Bind(wx.EVT_MENU, lambda _event, callback=callback: callback(), item)
@@ -874,7 +875,7 @@ class BookEditor(wx.Dialog):
         if not (selected := _select(self.sections)) or self.work.running:
             return
         self.stop_preview()
-        self.status.SetLabel('Preparing preview…')
+        self.status.SetLabel(tr('Preparing preview…'))
         target = Path(self.temp.name) / 'preview.wav'
         target.unlink(missing_ok=True)
         section = self.layout[selected[0]]
@@ -898,7 +899,7 @@ class BookEditor(wx.Dialog):
             except (OSError, RuntimeError) as error:
                 self._failed(error)
                 return
-            self.status.SetLabel('Playing preview.')
+            self.status.SetLabel(tr('Playing preview.'))
             self.preview_timer = wx.CallLater(min(10000, section.end_ms - section.start_ms) + 200, self._preview_finished)
             self._update()
 
@@ -921,13 +922,13 @@ class BookEditor(wx.Dialog):
             self.player.terminate()
             self.player.wait()
         self.player = None
-        self.status.SetLabel('Preview stopped.')
+        self.status.SetLabel(tr('Preview stopped.'))
         self._update()
 
     def _preview_finished(self):
         self.preview_timer = None
         self.player = None
-        self.status.SetLabel('Preview finished.')
+        self.status.SetLabel(tr('Preview finished.'))
         self._update()
 
     def on_convert(self):
@@ -973,17 +974,17 @@ class BookEditor(wx.Dialog):
 
 class ArchiveVerificationDialog(wx.Dialog):
     def __init__(self, frame, books, get_matches, *, on_repair, has_partial=None):
-        super().__init__(frame, title='Verify and Repair Archive', style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        super().__init__(frame, title=tr('Verify and Repair Archive'), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.frame, self.books, self.issues, self.on_repair = frame, books, [], on_repair
         self.work = _Work(self)
         self.Bind(wx.EVT_CLOSE, self._close)
         layout = wx.BoxSizer(wx.VERTICAL)
-        self.status = wx.StaticText(self, label='Finding audio in the archive…')
+        self.status = wx.StaticText(self, label=tr('Finding audio in the archive…'))
         layout.Add(self.status, 0, wx.EXPAND | wx.ALL, self.FromDIP(12))
-        self.gauge = wx.Gauge(self, range=100, name='Archive verification progress')
+        self.gauge = wx.Gauge(self, range=100, name=tr('Archive verification progress'))
         layout.Add(self.gauge, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, self.FromDIP(12))
-        self.report = report_list(self, 'Archive verification report', (
-            ('Title', 240), ('Problem', 140), ('Repair', 100), ('Files', 170),
+        self.report = report_list(self, tr('Archive verification report'), (
+            (tr('Title'), 240), (tr('Problem'), 140), (tr('Repair'), 100), (tr('Files'), 170),
         ), fill=3)
         self.report.EnableCheckBoxes()
         self.report.Bind(wx.EVT_LIST_ITEM_CHECKED, self._checked)
@@ -991,12 +992,12 @@ class ArchiveVerificationDialog(wx.Dialog):
         self.report.Bind(wx.EVT_LIST_KEY_DOWN, self._key)
         layout.Add(self.report, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, self.FromDIP(12))
         actions = wx.BoxSizer(wx.HORIZONTAL)
-        self.select_button = _button(self, actions, 'Select &All Repairable', self.select_all)
-        self.repair_button = _button(self, actions, '&Repair Selected', self.repair)
-        self.select_button.SetToolTip('Check every listed audiobook that Audible still offers for download.')
-        self.repair_button.SetToolTip('Queue replacement audio for the checked audiobooks.')
+        self.select_button = _button(self, actions, tr('Select &All Repairable'), self.select_all)
+        self.repair_button = _button(self, actions, tr('&Repair Selected'), self.repair)
+        self.select_button.SetToolTip(tr('Check every listed audiobook that Audible still offers for download.'))
+        self.repair_button.SetToolTip(tr('Queue replacement audio for the checked audiobooks.'))
         actions.AddStretchSpacer()
-        self.close_button = _button(self, actions, 'Cancel', self._close)
+        self.close_button = _button(self, actions, tr('Cancel'), self._close)
         self.SetEscapeId(self.close_button.GetId())
         layout.Add(actions, 0, wx.EXPAND | wx.ALL, self.FromDIP(12))
         self.SetSizer(layout)
@@ -1017,27 +1018,27 @@ class ArchiveVerificationDialog(wx.Dialog):
         self.work.run(check, self._complete, self._failed, self._progress)
 
     def _progress(self, fraction):
-        self.status.SetLabel('Checking audio…')
+        self.status.SetLabel(tr('Checking audio…'))
         self.gauge.SetValue(round(100 * fraction))
 
     def _complete(self, issues):
         self.issues = issues
         for issue in issues:
-            index = self.report.InsertItem(self.report.GetItemCount(), issue.book.get('title', '') or 'Untitled')
+            index = self.report.InsertItem(self.report.GetItemCount(), issue.book.get('title', '') or tr('Untitled'))
             self.report.SetItem(index, 1, REPAIR_LABELS[issue.kind])
-            self.report.SetItem(index, 2, 'Available' if issue.can_repair else 'Unavailable')
+            self.report.SetItem(index, 2, tr('Available') if issue.can_repair else tr('Unavailable'))
             self.report.SetItem(index, 3, ', '.join(str(path) for path in issue.files))
         checked = len(self.books)
-        self.status.SetLabel(f'Checked {checked} titles. {len(issues)} need attention.' if issues
-                             else f'Checked {checked} titles. No archive problems found.')
+        self.status.SetLabel(tr("Checked {0} titles. {1} need attention.", checked, len(issues)) if issues
+                             else tr("Checked {0} titles. No archive problems found.", checked))
         self.gauge.SetValue(100)
-        self.close_button.SetLabel('Close')
+        self.close_button.SetLabel(tr('Close'))
         self._checked()
         (self.report if issues else self.close_button).SetFocus()
 
     def _failed(self, error):
-        self.status.SetLabel('Verification cancelled.' if isinstance(error, MediaCancelled) else str(error))
-        self.close_button.SetLabel('Close')
+        self.status.SetLabel(tr('Verification cancelled.') if isinstance(error, MediaCancelled) else str(error))
+        self.close_button.SetLabel(tr('Close'))
 
     def _checked(self, event=None):
         if event:
@@ -1093,12 +1094,12 @@ class MediaViews:
 
     def export_cue(self, path):
         def saved(target):
-            self.frame.set_status(f'Saved {target.name} beside the audio file.')
+            self.frame.set_status(tr("Saved {0} beside the audio file.", target.name))
             self.frame.guard(self.frame.show_file, target)
 
         def failed(error):
             if not isinstance(error, MediaCancelled):
-                _tell(self.frame, error, 'Could Not Export CUE Sheet')
+                _tell(self.frame, error, tr('Could Not Export CUE Sheet'))
 
         self.cue_work.run(lambda cancel, _progress: write_cue_sheet(path, self.frame.tools, cancel=cancel), saved, failed)
 
@@ -1108,7 +1109,7 @@ class MediaViews:
                 self.converter.edit()
             return
         if self.frame.queue.active:
-            _tell(self.frame, 'Wait for the current transfers to finish, then open the editor again.', 'Edit Book')
+            _tell(self.frame, tr('Wait for the current transfers to finish, then open the editor again.'), tr('Edit Book'))
             return
         if isinstance(selection, dict):
             book = selection
@@ -1116,7 +1117,7 @@ class MediaViews:
             paths = list(dict.fromkeys(map(Path, paths)))
             local_metadata = None
             if not paths and not book.get('isDownloadable'):
-                _tell(self.frame, 'Match an existing audio file to this title before editing it.', 'Edit Book')
+                _tell(self.frame, tr('Match an existing audio file to this title before editing it.'), tr('Edit Book'))
                 return
         else:
             book = None
@@ -1151,30 +1152,30 @@ class MediaViews:
 
     def edit_copy(self, book, files, *, parent=None):
         if self.frame.queue.pending:
-            _tell(parent or self.frame, 'Wait for the current transfers to finish, then open the editor again.', 'Edit Book')
+            _tell(parent or self.frame, tr('Wait for the current transfers to finish, then open the editor again.'), tr('Edit Book'))
             return False
         with BookEditor(self.frame, files, book=book, parent=parent) as dialog:
             return dialog.ShowModal() == wx.ID_OK
 
     def verify(self, books=None, matches=None, repair=None):
         if self.frame.library.all_accounts and books is None:
-            _tell(self.frame, 'Choose one Audible account in Library before verifying its archive.', 'Verify and Repair Archive')
+            _tell(self.frame, tr('Choose one Audible account in Library before verifying its archive.'), tr('Verify and Repair Archive'))
             return
         books = list(self.frame.library.books if books is None else books)
         root = self.frame.settings.get('archive_root')
         if self.frame.queue.active:
-            _tell(self.frame, 'Wait for the current transfers to finish, then try again.', 'Verify and Repair Archive')
+            _tell(self.frame, tr('Wait for the current transfers to finish, then try again.'), tr('Verify and Repair Archive'))
             return
         if not books:
-            _tell(self.frame, 'Open an Audible library with books before verifying the archive.', 'Verify and Repair Archive')
+            _tell(self.frame, tr('Open an Audible library with books before verifying the archive.'), tr('Verify and Repair Archive'))
             return
         account = self.frame.settings.get('audible_account')
 
         try:
             archive_root = Path(root).resolve() if root else None
         except (OSError, RuntimeError):
-            _tell(self.frame, 'DownAudible could not open the archive destination. Check Settings > Files.',
-                  'Verify and Repair Archive')
+            _tell(self.frame, tr('DownAudible could not open the archive destination. Check Settings > Files.'),
+                  tr('Verify and Repair Archive'))
             return
         self.frame._load_receipts()
         available = self.frame.archive_verification_matches(books, root=archive_root) if matches is None else matches
@@ -1183,15 +1184,15 @@ class MediaViews:
             if matches is not None:
                 return matches
             if archive_root is None or not archive_root.is_dir() or not os.access(archive_root, os.R_OK):
-                raise ArchiveError('DownAudible could not open the archive destination. Check Settings > Files.')
+                raise ArchiveError(tr('DownAudible could not open the archive destination. Check Settings > Files.'))
             return available
 
         def on_repair(selected):
             if (root != self.frame.settings.get('archive_root') or account != self.frame.settings.get('audible_account')):
-                _tell(self.frame, 'The account or destination changed. Verify the archive again.', 'Repair Archive')
+                _tell(self.frame, tr('The account or destination changed. Verify the archive again.'), tr('Repair Archive'))
                 return False
             if self.frame.queue.pending:
-                _tell(self.frame, 'Wait for the current transfers to finish, then try again.', 'Repair Archive')
+                _tell(self.frame, tr('Wait for the current transfers to finish, then try again.'), tr('Repair Archive'))
                 return False
             if repair:
                 return repair(selected)

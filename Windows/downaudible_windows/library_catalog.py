@@ -9,6 +9,7 @@ from copy import deepcopy
 import json
 import sqlite3
 
+from .localization import tr
 from .state import read_json
 
 ACCESS = ("Indefinite Access", "Audible Plus", "Other Titles", "Unknown")
@@ -213,9 +214,9 @@ class Catalogue:
         self.entries[account_id] = None
 
 
-def refresh_label(snapshot, prefix="Last refreshed "):
+def refresh_label(snapshot, prefix=tr("Last refreshed ")):
     try:
         instant = datetime.fromisoformat(snapshot["date"]).astimezone()
-        return f"{prefix}{instant:%d %b %Y at %H:%M}"
+        return prefix + tr("{0} at {1}", instant.strftime("%x"), instant.strftime("%H:%M"))
     except (KeyError, TypeError, ValueError, OverflowError):
-        return "Never refreshed"
+        return tr("Never refreshed")

@@ -15,12 +15,12 @@ final class CatalogueDatabase {
         var handle: OpaquePointer?
         let flags = (writable ? SQLITE_OPEN_READWRITE : SQLITE_OPEN_READONLY) | SQLITE_OPEN_NOFOLLOW
         // Foundation shortens /private/var to /var, which SQLite correctly rejects under NOFOLLOW.
-        guard let parent = realpath(file.deletingLastPathComponent().path, nil) else { throw Failure("Library folder unavailable.") }
+        guard let parent = realpath(file.deletingLastPathComponent().path, nil) else { throw Failure(tr("Library folder unavailable.")) }
         defer { free(parent) }
         let resolved = String(cString: parent) + "/" + file.lastPathComponent
         guard sqlite3_open_v2(resolved, &handle, flags, nil) == SQLITE_OK, let handle else {
             sqlite3_close(handle)
-            throw Failure("Cannot open the library database.")
+            throw Failure(tr("Cannot open the library database."))
         }
         db = handle
         sqlite3_busy_timeout(db, 3000)
@@ -30,7 +30,7 @@ final class CatalogueDatabase {
     deinit { sqlite3_close(db) }
 
     private var error: Failure {
-        Failure("Library database error. " + String(cString: sqlite3_errmsg(db)))
+        Failure(tr("Library database error. ") + String(cString: sqlite3_errmsg(db)))
     }
 
     private func prepare(_ sql: String) throws -> OpaquePointer {
@@ -76,7 +76,7 @@ final class CatalogueDatabase {
     func snapshots() throws -> [UUID: LibraryCatalog] {
         var results: [UUID: LibraryCatalog] = [:]
         try rows("SELECT account,payload FROM snapshots") { row in
-            guard let id = UUID(uuidString: row[0]) else { throw Failure("Invalid saved account.") }
+            guard let id = UUID(uuidString: row[0]) else { throw Failure(tr("Invalid saved account.")) }
             results[id] = try JSONDecoder().decode(LibraryCatalog.self, from: Data(row[1].utf8))
         }
         var hasTitles = false
@@ -85,7 +85,7 @@ final class CatalogueDatabase {
         if hasTitles {
             let decoder = JSONDecoder()
             try rows("SELECT account,payload FROM snapshot_books ORDER BY account,position") { row in
-                guard let id = UUID(uuidString: row[0]), results[id] != nil else { throw Failure("Missing account.") }
+                guard let id = UUID(uuidString: row[0]), results[id] != nil else { throw Failure(tr("Missing account.")) }
                 results[id]?.books.append(try decoder.decode(AudibleBook.self, from: Data(row[1].utf8)))
             }
         }
@@ -126,10 +126,10 @@ final class CatalogueDatabase {
         var result: LiveLibrary?
         try rows("SELECT version,library,revision FROM catalogue WHERE id=1") { row in
             guard row[0] == "1", let library = UUID(uuidString: row[1]), let revision = UUID(uuidString: row[2])
-            else { throw Failure("Invalid library or unsupported catalogue version.") }
+            else { throw Failure(tr("Invalid library or unsupported catalogue version.")) }
             result = LiveLibrary(libraryID: library, revision: revision)
         }
-        guard let result else { throw Failure("Missing library information.") }
+        guard let result else { throw Failure(tr("Missing library information.")) }
         return result
     }
 
@@ -146,21 +146,21 @@ final class CatalogueDatabase {
                 attributes["books"] = []
                 attributes["groups"] = []
                 let profile = try decoder.decode(LiveLibrary.Profile.self, from: JSONSerialization.data(withJSONObject: attributes))
-                guard UUID(uuidString: row[2]) == profile.id else { throw Failure("Invalid library profile.") }
+                guard UUID(uuidString: row[2]) == profile.id else { throw Failure(tr("Invalid library profile.")) }
                 indices[row[2]] = document.profiles.count
                 document.profiles.append(profile)
             } else {
-                guard let index = indices[row[1]] else { throw Failure("Missing profile in catalogue.") }
+                guard let index = indices[row[1]] else { throw Failure(tr("Missing profile in catalogue.")) }
                 switch row[0] {
                 case "1":
                     let book = try decoder.decode(AudibleBook.self, from: bytes)
-                    guard book.asin == row[2] else { throw Failure("Invalid title identifier.") }
+                    guard book.asin == row[2] else { throw Failure(tr("Invalid title identifier.")) }
                     document.profiles[index].books.append(book)
                 case "2":
                     let group = try decoder.decode(LiveLibrary.Group.self, from: bytes)
-                    guard group.id == row[2] else { throw Failure("Invalid file group identifier.") }
+                    guard group.id == row[2] else { throw Failure(tr("Invalid file group identifier.")) }
                     document.profiles[index].groups.append(group)
-                default: throw Failure("Unknown catalogue record.")
+                default: throw Failure(tr("Unknown catalogue record."))
                 }
             }
         }
@@ -173,7 +173,7 @@ final class CatalogueDatabase {
         if let previous {
             let saved = try header()
             guard saved.libraryID == document.libraryID, saved.revision == previous else {
-                throw Failure("The library changed. Reopen it before saving.")
+                throw Failure(tr("The library changed. Reopen it before saving."))
             }
         } else {
             try run("CREATE TABLE catalogue(id INTEGER PRIMARY KEY CHECK(id=1),version INTEGER NOT NULL,library TEXT NOT NULL,revision TEXT NOT NULL)")
@@ -189,7 +189,7 @@ final class CatalogueDatabase {
         var seen = Set<[String]>()
         func add(_ kind: String, _ owner: String, _ key: String, _ index: Int, _ data: Data) throws {
             let identity = [kind, owner, key]
-            guard seen.insert(identity).inserted, !key.utf8.contains(0) else { throw Failure("Invalid or duplicate catalogue record.") }
+            guard seen.insert(identity).inserted, !key.utf8.contains(0) else { throw Failure(tr("Invalid or duplicate catalogue record.")) }
             try execute(statement, identity + [String(index), String(decoding: data, as: UTF8.self)])
         }
         for (position, profile) in document.profiles.enumerated() {
@@ -205,13 +205,13 @@ final class CatalogueDatabase {
             for (i, book) in profile.books.enumerated() {
                 let identity = ["1", owner, book.asin]
                 if let prior, prior.books.indices.contains(i), prior.books[i] == book, old.contains(identity) {
-                    guard seen.insert(identity).inserted else { throw Failure("Duplicate book.") }
+                    guard seen.insert(identity).inserted else { throw Failure(tr("Duplicate book.")) }
                 } else { try add("1", owner, book.asin, i, encoder.encode(book)) }
             }
             for (i, group) in profile.groups.enumerated() {
                 let identity = ["2", owner, group.id]
                 if let prior, prior.groups.indices.contains(i), prior.groups[i] == group, old.contains(identity) {
-                    guard seen.insert(identity).inserted else { throw Failure("Duplicate file group.") }
+                    guard seen.insert(identity).inserted else { throw Failure(tr("Duplicate file group.")) }
                 } else { try add("2", owner, group.id, i, encoder.encode(group)) }
             }
         }
@@ -234,7 +234,7 @@ final class CatalogueDatabase {
             guard check.revision == document.revision,
                   check.profiles.map(\.books.count) == document.profiles.map(\.books.count),
                   check.profiles.map(\.groups.count) == document.profiles.map(\.groups.count) else {
-                throw Failure("Could not verify the new library.")
+                throw Failure(tr("Could not verify the new library."))
             }
             try manager.moveItem(at: temp, to: file)
         }

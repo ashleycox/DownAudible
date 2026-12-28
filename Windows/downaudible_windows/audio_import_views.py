@@ -4,27 +4,30 @@ from threading import Thread
 
 import wx
 
+from .localization import tr
 from .archive import ArchiveLayout
 from .audio_import import apply, discover
 
 
 class ReviewDialog(wx.Dialog):
+    ACTIONS = ("Copy", "Move", "Link in Place")
+
     def __init__(self, frame, choices, books, layout):
-        super().__init__(frame, title="Review Audiobooks", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        super().__init__(frame, title=tr("Review Audiobooks"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.choices, self.books, self.layout = choices, books, layout
         self.asins = [None] + list(books)
         box = wx.BoxSizer(wx.VERTICAL)
-        self.action = wx.RadioBox(self, label="Selected files", choices=["Copy", "Move", "Link in Place"])
-        self.list = wx.CheckListBox(self, name="Audiobooks to import",
-                                    choices=[f"{c.files[0].path.name} — {c.reason}" if len(c.files) == 1 else
-                                             f"{c.files[0].path.name} ({len(c.files)} files) — {c.reason}" for c in choices])
-        self.picker = wx.Choice(self, name="Match", choices=["Skip"] + [
+        self.action = wx.RadioBox(self, label=tr("Selected files"), choices=[tr(action) for action in self.ACTIONS])
+        self.list = wx.CheckListBox(self, name=tr("Audiobooks to import"),
+                                    choices=[f"{c.files[0].path.name} — {tr(c.reason)}" if len(c.files) == 1 else
+                                             tr("{0} ({1} files) — {2}", c.files[0].path.name, len(c.files), tr(c.reason)) for c in choices])
+        self.picker = wx.Choice(self, name=tr("Match"), choices=[tr("Skip")] + [
             f"{book['title']} — {', '.join(book.get('authors', []))} ({asin})" for asin, book in books.items()])
-        self.preview = wx.TextCtrl(self, name="File locations", style=wx.TE_READONLY | wx.TE_MULTILINE)
+        self.preview = wx.TextCtrl(self, name=tr("File locations"), style=wx.TE_READONLY | wx.TE_MULTILINE)
         buttons = self.CreateStdDialogButtonSizer(wx.OK | wx.CANCEL)
         self.ok = self.FindWindowById(wx.ID_OK)
-        self.ok.SetLabel("Import Selected")
-        for control, stretch in ((self.action, 0), (self.list, 2), (wx.StaticText(self, label="Match"), 0),
+        self.ok.SetLabel(tr("Import Selected"))
+        for control, stretch in ((self.action, 0), (self.list, 2), (wx.StaticText(self, label=tr("Match")), 0),
                                  (self.picker, 0), (self.preview, 1), (buttons, 0)):
             box.Add(control, stretch, wx.ALL | wx.EXPAND, self.FromDIP(6))
         for i, choice in enumerate(choices):
@@ -60,7 +63,7 @@ class ReviewDialog(wx.Dialog):
         self.picker.SetSelection(self.asins.index(choice.asin))
         self.picker.Enable(not choice.incomplete)
         paths = [file.path for file in choice.files]
-        if choice.asin and self.action.GetStringSelection() != "Link in Place":
+        if choice.asin and self.ACTIONS[self.action.GetSelection()] != "Link in Place":
             try:
                 paths = choice.destinations(self.layout, self.books[choice.asin])
             except ValueError as error:
@@ -82,11 +85,11 @@ def review(frame, *, folder=None, automatic=False, parent=None):
     def report(message):
         frame.set_status(message)
         if parent is not None:
-            wx.MessageBox(message, "Re-scan Files for Changes", wx.OK | wx.ICON_INFORMATION, parent)
+            wx.MessageBox(message, tr("Re-scan Files for Changes"), wx.OK | wx.ICON_INFORMATION, parent)
 
     if not can_review(frame) or (automatic and wx.GetActiveWindow() != frame):
         if not automatic:
-            report("Select one loaded account and wait for transfers and library refreshes to finish before scanning.")
+            report(tr("Select one loaded account and wait for transfers and library refreshes to finish before scanning."))
         return
     settings = deepcopy(frame.settings)
     layout = ArchiveLayout.from_settings(settings)
@@ -107,7 +110,7 @@ def review(frame, *, folder=None, automatic=False, parent=None):
                 return
             if not choices:
                 if not automatic and choices is not None:
-                    report("No unrecognised audiobook files were found.")
+                    report(tr("No unrecognised audiobook files were found."))
                 return
             reviewed = frame.settings.setdefault("reviewed_files", {}).setdefault(owner, {})
             for choice in choices:
@@ -116,7 +119,7 @@ def review(frame, *, folder=None, automatic=False, parent=None):
             with ReviewDialog(parent or frame, choices, books, layout) as dialog:
                 if dialog.ShowModal() != wx.ID_OK:
                     return
-                action = dialog.action.GetStringSelection()
+                action = dialog.ACTIONS[dialog.action.GetSelection()]
 
             def import_selected(cancel):
                 for choice in choices:
@@ -124,12 +127,12 @@ def review(frame, *, folder=None, automatic=False, parent=None):
                         apply(frame.data_dir, owner, layout, choice, books[choice.asin], action, cancel, frame.save_library, frame.library.client)
                 return True
 
-            if frame.archive_tools.run("Import Audiobooks", import_selected, parent=parent):
-                frame.set_status("Import complete.")
+            if frame.archive_tools.run(tr("Import Audiobooks"), import_selected, parent=parent):
+                frame.set_status(tr("Import complete."))
             frame.save_library()
             frame.recheck_saved_files()
         except (OSError, ValueError) as exc:
-            frame.error(str(exc), "Could Not Review Audiobooks")
+            frame.error(str(exc), tr("Could Not Review Audiobooks"))
         finally:
             frame._review_open = False
 
@@ -142,8 +145,8 @@ def review(frame, *, folder=None, automatic=False, parent=None):
 
     if automatic:
         if folder.is_dir():
-            Thread(target=background, daemon=True, name="Discover audiobooks").start()
+            Thread(target=background, daemon=True, name=tr("Discover audiobooks")).start()
         else:
             frame._review_open = False
     else:
-        finish(frame.archive_tools.run("Scan Audiobooks", scan, parent=parent))
+        finish(frame.archive_tools.run(tr("Scan Audiobooks"), scan, parent=parent))

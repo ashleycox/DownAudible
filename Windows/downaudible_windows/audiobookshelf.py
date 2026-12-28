@@ -16,6 +16,7 @@ from time import time
 from urllib.parse import quote, urlencode, urlsplit, urlunsplit
 from uuid import uuid4
 
+from .localization import tr
 from .archive import recorded_file, safe_filename
 from .audible import AudibleError
 from .state import read_json, write_json
@@ -40,7 +41,7 @@ class DifferentEdition(ShelfError):
 def normalize_server(value):
     value = value.strip()
     if not value or any(ord(character) < 33 for character in value) or "\\" in value:
-        raise ShelfError("Enter the Audiobookshelf server URL.")
+        raise ShelfError(tr("Enter the Audiobookshelf server URL."))
     try:
         parsed = urlsplit(value)
         port, hostname = parsed.port, parsed.hostname
@@ -50,7 +51,7 @@ def normalize_server(value):
             raise ValueError
         hostname = hostname.encode("idna").decode("ascii").lower()
     except (ValueError, UnicodeError):
-        raise ShelfError("Use a server URL without a username, password, query, or fragment.") from None
+        raise ShelfError(tr("Use a server URL without a username, password, query, or fragment.")) from None
     try:
         address = ip_address(hostname)
     except ValueError:
@@ -59,7 +60,7 @@ def normalize_server(value):
         address is not None and (address.is_private or address.is_loopback)
     )
     if parsed.scheme == "http" and not is_local:
-        raise ShelfError("Use HTTPS for Audiobookshelf servers outside the local network.")
+        raise ShelfError(tr("Use HTTPS for Audiobookshelf servers outside the local network."))
     host = f"[{hostname}]" if ":" in hostname else hostname
     if port is not None and port != (443 if parsed.scheme == "https" else 80):
         host += f":{port}"
@@ -75,7 +76,7 @@ def server_origin(server):
 def validate_token(token):
     token = token.strip()
     if not token or len(token) > 8192 or not all(33 <= ord(character) <= 126 for character in token):
-        raise ShelfError("Enter a valid Audiobookshelf API token.")
+        raise ShelfError(tr("Enter a valid Audiobookshelf API token."))
     return token
 
 
@@ -88,9 +89,9 @@ def stored_token(client, server):
             return validate_token(entry.get("token", ""))
     except AudibleError as error:
         if error.code != "notSignedIn":
-            raise ShelfError("DownAudible could not read the saved Audiobookshelf token.") from None
+            raise ShelfError(tr("DownAudible could not read the saved Audiobookshelf token.")) from None
     except (ValueError, AttributeError, TypeError):
-        raise ShelfError("DownAudible could not read the saved Audiobookshelf token.") from None
+        raise ShelfError(tr("DownAudible could not read the saved Audiobookshelf token.")) from None
     return ""
 
 
@@ -101,7 +102,7 @@ def update_token(client, server, token):
         with client.session_change(VAULT_REFERENCE, record):
             yield
     except AudibleError:
-        raise ShelfError("DownAudible could not save the Audiobookshelf token in your account’s secure storage.") from None
+        raise ShelfError(tr("DownAudible could not save the Audiobookshelf token in your account’s secure storage.")) from None
 
 
 @dataclass(frozen=True)
@@ -149,14 +150,14 @@ class UploadFile:
         if (not Path(self.path).is_absolute() or Path(self.name).name != self.name
                 or any(value in self.name for value in ('"', "\\", "\r", "\n"))
                 or type(self.size) is not int or self.size <= 0 or type(self.modified) is not int):
-            raise ShelfError("An Audiobookshelf upload contains an invalid file entry.")
+            raise ShelfError(tr("An Audiobookshelf upload contains an invalid file entry."))
 
     @classmethod
     def prepare(cls, value):
         path = Path(value).resolve(strict=True)
         info = path.stat()
         if not S_ISREG(info.st_mode) or not info.st_size:
-            raise ShelfError("An Audiobookshelf source file is empty or unavailable.")
+            raise ShelfError(tr("An Audiobookshelf source file is empty or unavailable."))
         suffix = path.suffix
         name = safe_filename(path.stem, 180 - len(suffix.encode("utf-8"))) + suffix
         return cls(str(path), name, info.st_size, info.st_mtime_ns)
@@ -164,7 +165,7 @@ class UploadFile:
     def check(self, stream):
         info = fstat(stream.fileno())
         if not S_ISREG(info.st_mode) or (info.st_size, info.st_mtime_ns) != (self.size, self.modified):
-            raise ShelfError("A saved file changed. Queue the book again from the Library.")
+            raise ShelfError(tr("A saved file changed. Queue the book again from the Library."))
 
 
 @dataclass(frozen=True)
@@ -179,12 +180,12 @@ class UploadBook:
         if (not all(isinstance(value, str) for value in (self.title, self.asin, self.author, self.series))
                 or not self.title.strip() or not any(Path(file.name).suffix.casefold() in AUDIO_SUFFIXES
                                                      for file in self.files)):
-            raise ShelfError("An Audiobookshelf upload contains invalid book metadata.")
+            raise ShelfError(tr("An Audiobookshelf upload contains invalid book metadata."))
 
     @classmethod
     def prepare(cls, book, audio, cover=(), pdf=()):
         if not playable_audio(audio):
-            raise ShelfError("This book has no complete saved M4B, M4A, or MP3 audio.")
+            raise ShelfError(tr("This book has no complete saved M4B, M4A, or MP3 audio."))
         unique = {}
         names = set()
         for source in (*audio, *cover, *pdf):
@@ -321,25 +322,25 @@ class ShelfClient:
             connection.request(method, f"{self.url.path}/api/{path}", body=body, headers=headers)
             response = connection.getresponse()
             if 300 <= response.status < 400:
-                raise ShelfError("Audiobookshelf redirected the request. Check the server URL.")
+                raise ShelfError(tr("Audiobookshelf redirected the request. Check the server URL."))
             if response.status in {401, 403}:
-                raise ShelfError("Audiobookshelf refused access. Check the API token and upload permissions.")
+                raise ShelfError(tr("Audiobookshelf refused access. Check the API token and upload permissions."))
             if response.status >= 400:
-                raise ShelfError(f"Audiobookshelf returned HTTP {response.status}.")
+                raise ShelfError(tr("Audiobookshelf returned HTTP {0}.", response.status))
             if expect_json:
                 content = response.read(MAX_JSON + 1)
                 if len(content) > MAX_JSON:
-                    raise ShelfError("Audiobookshelf sent an unexpectedly large response.")
+                    raise ShelfError(tr("Audiobookshelf sent an unexpectedly large response."))
                 result = loads(content)
                 if not isinstance(result, dict):
-                    raise ShelfError("Audiobookshelf returned an unexpected response.")
+                    raise ShelfError(tr("Audiobookshelf returned an unexpected response."))
                 return result
         except InterruptedError:
             raise
         except (OSError, HTTPException):
-            raise ShelfError("DownAudible could not reach Audiobookshelf. Check the connection and try again.") from None
+            raise ShelfError(tr("DownAudible could not reach Audiobookshelf. Check the connection and try again.")) from None
         except (JSONDecodeError, UnicodeError):
-            raise ShelfError("Audiobookshelf returned an unexpected response.") from None
+            raise ShelfError(tr("Audiobookshelf returned an unexpected response.")) from None
         finally:
             connection.close()
 
@@ -347,7 +348,7 @@ class ShelfClient:
         result = self._request("GET", "libraries", expect_json=True)
         entries = result.get("libraries")
         if not isinstance(entries, list):
-            raise ShelfError("Audiobookshelf did not return a list of libraries.")
+            raise ShelfError(tr("Audiobookshelf did not return a list of libraries."))
         libraries = []
         for entry in entries:
             if not isinstance(entry, dict) or entry.get("mediaType") != "book":
@@ -372,7 +373,7 @@ class ShelfClient:
         data = self._request("GET", f"libraries/{library}/search?{query}", expect_json=True)
         books = data.get("book")
         if not isinstance(books, list):
-            raise ShelfError("Audiobookshelf did not return book search results.")
+            raise ShelfError(tr("Audiobookshelf did not return book search results."))
         return books
 
     def compare(self, target, book):
@@ -403,12 +404,12 @@ class ShelfClient:
                     return True
                 conflict = True
         if conflict:
-            raise DifferentEdition("A different edition with this title and author is already in Audiobookshelf.")
+            raise DifferentEdition(tr("A different edition with this title and author is already in Audiobookshelf."))
         return False
 
     def upload(self, target, book, cancel, *, include_pdf=True):
         if self.server != normalize_server(target.server):
-            raise ShelfError("Connect to the server selected for this upload.")
+            raise ShelfError(tr("Connect to the server selected for this upload."))
         if cancel.is_set():
             raise InterruptedError
         if self._already_exists(target, book):
@@ -427,7 +428,7 @@ class ShelfClient:
                     source = stack.enter_context(Path(file.path).open("rb"))
                     file.check(source)
                 except OSError:
-                    raise ShelfError("A saved file is unavailable. Queue the book again from the Library.") from None
+                    raise ShelfError(tr("A saved file is unavailable. Queue the book again from the Library.")) from None
                 files.append((file, source))
             form = Multipart(fields, files, cancel)
             self._request("POST", "upload", body=iter(form), headers={
@@ -468,7 +469,7 @@ class Multipart:
                     raise InterruptedError
                 chunk = source.read(min(left, TRANSFER_BLOCK))
                 if not chunk:
-                    raise ShelfError("A saved file changed during upload. Queue the book again from the Library.")
+                    raise ShelfError(tr("A saved file changed during upload. Queue the book again from the Library."))
                 yield chunk
                 left -= len(chunk)
             file.check(source)
@@ -496,7 +497,7 @@ class UploadEntry:
         if (not isinstance(result.id, str) or type(result.include_pdf) is not bool
                 or type(result.date) not in (int, float) or not isinstance(result.detail, str)
                 or result.status not in {"Waiting", "Uploading", "Failed", "Sent", "Already in library"}):
-            raise ShelfError("The Audiobookshelf queue contains invalid upload information.")
+            raise ShelfError(tr("The Audiobookshelf queue contains invalid upload information."))
         if result.status == "Uploading":
             result.status = "Waiting"
         return result
@@ -516,7 +517,7 @@ class UploadQueue:
         try:
             return [UploadEntry.read(entry) for entry in (read_json(self.path) or [])]
         except (OSError, TypeError, ValueError, KeyError):
-            self.warning = "The saved Audiobookshelf upload queue could not be read. The original file was preserved."
+            self.warning = tr("The saved Audiobookshelf upload queue could not be read. The original file was preserved.")
             return []
 
     def _write(self):
@@ -525,7 +526,7 @@ class UploadQueue:
         try:
             write_json(self.path, [asdict(entry) for entry in self.entries])
         except OSError:
-            raise ShelfError("The Audiobookshelf upload queue could not be saved.") from None
+            raise ShelfError(tr("The Audiobookshelf upload queue could not be saved.")) from None
 
     def configure(self, target, token, *, automatic=False, include_pdf=False):
         with self.condition:
@@ -550,9 +551,9 @@ class UploadQueue:
     def enqueue(self, books: Iterable[UploadBook], *, automated=False, expected_target=None):
         with self.condition:
             if not self.target or not self.token:
-                raise ShelfError("Connect to an Audiobookshelf library and folder in Settings first.")
+                raise ShelfError(tr("Connect to an Audiobookshelf library and folder in Settings first."))
             if expected_target and expected_target.identity != self.target.identity:
-                raise ShelfError("The Audiobookshelf destination changed. Queue the books again for the new destination.")
+                raise ShelfError(tr("The Audiobookshelf destination changed. Queue the books again for the new destination."))
             if self.stop.is_set():
                 return 0
             prior = self.entries.copy()
@@ -580,7 +581,7 @@ class UploadQueue:
     def relocate(self, paths):
         with self.condition:
             if any(entry.status == "Uploading" for entry in self.entries):
-                raise ShelfError("Wait for the current upload to finish.")
+                raise ShelfError(tr("Wait for the current upload to finish."))
             entries = []
             for entry in self.entries:
                 if entry.status in ("Sent", "Already in library"):
@@ -653,10 +654,10 @@ class UploadQueue:
                 message = client.upload(entry.target, entry.book, self.stop, include_pdf=entry.include_pdf)
                 status = "Already in library" if message == "Already in library" else "Sent"
             except InterruptedError:
-                status, message = "Waiting", "Upload interrupted. DownAudible will resume it when reopened."
+                status, message = "Waiting", tr("Upload interrupted. DownAudible will resume it when reopened.")
             except (ShelfError, OSError, TypeError, AttributeError, KeyError) as error:
                 status = "Failed"
-                message = str(error) if isinstance(error, ShelfError) else "Audiobookshelf returned an unexpected result."
+                message = str(error) if isinstance(error, ShelfError) else tr("Audiobookshelf returned an unexpected result.")
             with self.condition:
                 entry.status, entry.detail = status, message
                 try:

@@ -8,14 +8,14 @@ struct LibraryCatalogStatusView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             if let catalog {
-                Text("Last refreshed \(catalog.refreshed.formatted(date: .abbreviated, time: .shortened))")
+                Text(tr("Last refreshed {0}", catalog.refreshed.formatted(date: .abbreviated, time: .shortened)))
             }
             if let failure = failure ?? retry?.reason {
                 Label(failure, systemImage: "exclamationmark.triangle")
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let retry {
-                Text("Try again after \(retry.until.formatted(date: .abbreviated, time: .shortened)).")
+                Text(tr("Try again after {0}.", retry.until.formatted(date: .abbreviated, time: .shortened)))
             }
         }
         .font(.callout)
@@ -34,10 +34,10 @@ struct LibraryChangesView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Library Changes").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            Text(tr("Library Changes")).font(.title2.bold()).accessibilityAddTraits(.isHeader)
             let snapshot = model.currentCatalog
             if let snapshot {
-                Text("Last refreshed \(snapshot.refreshed.formatted(date: .abbreviated, time: .shortened))")
+                Text(tr("Last refreshed {0}", snapshot.refreshed.formatted(date: .abbreviated, time: .shortened)))
                     .foregroundStyle(.secondary)
             }
             let added = model.filterVisibleLibraryBooks(snapshot?.changes?.added ?? [])
@@ -45,22 +45,22 @@ struct LibraryChangesView: View {
             let updated = model.filterVisibleLibraryBooks(snapshot?.changes?.updated ?? [])
             if !added.isEmpty || !removed.isEmpty || !updated.isEmpty {
                 List {
-                    section("Added", books: added)
-                    section("Removed", books: removed)
-                    section("Updated", books: updated)
+                    section(tr("Added"), books: added)
+                    section(tr("Removed"), books: removed)
+                    section(tr("Updated"), books: updated)
                 }
             } else {
                 ContentUnavailableView(
-                    snapshot?.changes == nil ? "No Earlier Refresh to Compare" : "No Visible Library Changes",
+                    snapshot?.changes == nil ? tr("No Earlier Refresh to Compare") : tr("No Visible Library Changes"),
                     systemImage: "books.vertical"
                 )
             }
             HStack {
-                Button("Download New Titles…") { showingPendingDownloads = true }
+                Button(tr("Download New Titles…")) { showingPendingDownloads = true }
                     .disabled(!model.hasPendingDownloads)
-                    .appHelp("Review newly added titles that are waiting for backup.")
+                    .appHelp(tr("Review newly added titles that are waiting for backup."))
                 Spacer()
-                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(tr("Done")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
         }
         .padding(24)
@@ -120,24 +120,24 @@ struct AllAccountsLibraryView: View {
     var body: some View {
         let rows = rows
         VStack(alignment: .leading, spacing: 12) {
-            Text("All Accounts").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-            TextField("Search all accounts", text: $query).textFieldStyle(.roundedBorder)
+            Text(tr("All Accounts")).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            TextField(tr("Search all accounts"), text: $query).textFieldStyle(.roundedBorder)
             Table(rows, selection: $selection) {
-                TableColumn("Title") { Text($0.book.title) }
-                TableColumn("Author", value: \.author)
-                TableColumn("Account and Marketplace", value: \.profile)
+                TableColumn(tr("Title")) { Text($0.book.title) }
+                TableColumn(tr("Author"), value: \.author)
+                TableColumn(tr("Account and Marketplace"), value: \.profile)
             }
             .overlay {
                 if rows.isEmpty {
-                    ContentUnavailableView("No Matching Audiobooks", systemImage: "books.vertical")
+                    ContentUnavailableView(tr("No Matching Audiobooks"), systemImage: "books.vertical")
                 }
             }
             HStack {
-                Button("Refresh All Accounts") { Task { await model.refreshAllAccounts() } }
+                Button(tr("Refresh All Accounts")) { Task { await model.refreshAllAccounts() } }
                     .disabled(!model.canSwitchAccounts)
-                if model.isRefreshing { ProgressView().controlSize(.small).accessibilityLabel("Refreshing accounts") }
+                if model.isRefreshing { ProgressView().controlSize(.small).accessibilityLabel(tr("Refreshing accounts")) }
                 Spacer()
-                Button("Open Account") {
+                Button(tr("Open Account")) {
                     guard let row = rows.first(where: { $0.id == selection }) else { return }
                     dismiss()
                     Task {
@@ -149,7 +149,7 @@ struct AllAccountsLibraryView: View {
                     }
                 }
                 .disabled(selection == nil || !model.canSwitchAccounts)
-                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(tr("Done")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
         }
         .padding(24)

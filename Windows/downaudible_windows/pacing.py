@@ -7,6 +7,7 @@ from math import isfinite
 from threading import RLock
 from time import time
 
+from .localization import tr
 from .state import read_json, write_json
 
 WINDOW_SECONDS = 24 * 60 * 60
@@ -16,7 +17,7 @@ MAX_LIMIT = 100_000
 
 class DownloadDeferred(Exception):
     def __init__(self, until=None):
-        super().__init__("Waiting for the daily download limit.")
+        super().__init__(tr("Waiting for the daily download limit."))
         self.until = until
 
 
@@ -59,7 +60,7 @@ class Usage:
         if (type(entry.time) not in (int, float) or not isfinite(entry.time) or not isinstance(entry.job, str)
                 or not entry.job or type(entry.plus) is not bool or type(entry.books) is not int or entry.books not in (0, 1)
                 or type(entry.bytes) is not int or entry.bytes < 1):
-            raise ValueError("Invalid daily download usage entry.")
+            raise ValueError(tr("Invalid daily download usage entry."))
         datetime.fromtimestamp(entry.time + WINDOW_SECONDS).astimezone()
         return entry
 
@@ -75,7 +76,7 @@ class DownloadPacer:
         try:
             saved = read_json(path)
             if saved is not None and not isinstance(saved, list):
-                raise ValueError("Invalid daily download usage format.")
+                raise ValueError(tr("Invalid daily download usage format."))
             self.usage = [Usage.read(row) for row in saved] if saved is not None else []
         except (OSError, TypeError, ValueError, OverflowError, RecursionError) as error:
             self.usage = []
@@ -93,7 +94,7 @@ class DownloadPacer:
         if not policy.applies(plus):
             return
         if self.read_error is not None:
-            raise OSError("DownAudible couldn’t read its daily download usage. Check the application data folder.") from self.read_error
+            raise OSError(tr("DownAudible couldn’t read its daily download usage. Check the application data folder.")) from self.read_error
         if policy.unit == "books" and any(entry.job == job and entry.books for entry in self.usage):
             return
         usages = sorted((entry for entry in self.usage if policy.applies(entry.plus)), key=lambda entry: entry.time)
@@ -139,7 +140,7 @@ class DownloadPacer:
                 write_json(self.path, [vars(entry) for entry in self.usage])
             except OSError as error:
                 if self.policy.applies(plus):
-                    raise OSError("DownAudible couldn’t save its daily download usage. Check the application data folder.") from error
+                    raise OSError(tr("DownAudible couldn’t save its daily download usage. Check the application data folder.")) from error
 
 
 def waiting(config, root, hour=None):

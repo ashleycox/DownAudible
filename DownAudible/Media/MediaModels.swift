@@ -112,37 +112,37 @@ enum MediaError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .toolsMissing:
-            "The conversion tools are missing. Rebuild or reinstall DownAudible."
+            tr("The conversion tools are missing. Rebuild or reinstall DownAudible.")
         case .noInput:
-            "Choose an AAX, AAXC, AA, MP3, M4A, or M4B file to convert."
+            tr("Choose an AAX, AAXC, AA, MP3, M4A, or M4B file to convert.")
         case .unsupportedFile:
-            "Choose an AAX, AAXC, AA, MP3, M4A, or M4B file, or a folder containing those files."
+            tr("Choose an AAX, AAXC, AA, MP3, M4A, or M4B file, or a folder containing those files.")
         case .sourceMissing:
-            "The source file is missing. Reconnect its drive or add the file again from its current location."
+            tr("The source file is missing. Reconnect its drive or add the file again from its current location.")
         case .sourcePermissionDenied:
-            "DownAudible can’t read the source file. Check its permissions in Finder or choose another copy."
+            tr("DownAudible can’t read the source file. Check its permissions in Finder or choose another copy.")
         case .noAudioTrack:
-            "The source file contains no audio track. Choose a file that plays in an audio player."
+            tr("The source file contains no audio track. Choose a file that plays in an audio player.")
         case .unreadableAudio:
-            "DownAudible can’t open the audio in this file. Check that the file is complete and plays in an audio player."
+            tr("DownAudible can’t open the audio in this file. Check that the file is complete and plays in an audio player.")
         case .activationRequired:
-            "This AAX file needs activation bytes from the Audible account that downloaded it."
+            tr("This AAX file needs activation bytes from the Audible account that downloaded it.")
         case .voucherRequired:
-            "This AAXC file needs the voucher saved with the original download."
+            tr("This AAXC file needs the voucher saved with the original download.")
         case .voucherRejected:
-            "DownAudible couldn’t read the AAXC audio with the saved voucher. Check that the voucher belongs to this file, or download a fresh copy."
+            tr("DownAudible couldn’t read the AAXC audio with the saved voucher. Check that the voucher belongs to this file, or download a fresh copy.")
         case .conversionFailed:
-            "The conversion tool couldn’t finish creating the audio. Check that the source plays, then try converting it again."
+            tr("The conversion tool couldn’t finish creating the audio. Check that the source plays, then try converting it again.")
         case .destinationFull:
-            "Conversion ran out of storage. Free space on your Mac or on the destination drive, then try again."
+            tr("Conversion ran out of storage. Free space on your Mac or on the destination drive, then try again.")
         case .destinationPermissionDenied:
-            "DownAudible can’t write the converted audio to this destination. Check the folder’s permissions or choose another folder."
+            tr("DownAudible can’t write the converted audio to this destination. Check the folder’s permissions or choose another folder.")
         case .destinationExists:
-            "An audio file with that name already exists in the destination."
+            tr("An audio file with that name already exists in the destination.")
         case .incompatibleAudioSettings:
-            "That bitrate is too high for the channel count and sample rate. Choose a lower bitrate or a higher sample rate."
+            tr("That bitrate is too high for the channel count and sample rate. Choose a lower bitrate or a higher sample rate.")
         case .invalidDestinations:
-            "DownAudible couldn’t find a separate destination for each audio file."
+            tr("DownAudible couldn’t find a separate destination for each audio file.")
         }
     }
 

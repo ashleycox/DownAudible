@@ -24,19 +24,19 @@ struct LibrarySaveViewSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Save Current View").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-            Text("Keep this search, filters and sort for this account.")
+            Text(tr("Save Current View")).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            Text(tr("Keep this search, filters and sort for this account."))
                 .fixedSize(horizontal: false, vertical: true)
-            TextField("View name", text: $name)
+            TextField(tr("View name"), text: $name)
                 .textFieldStyle(.roundedBorder)
                 .focused($nameFocused)
             if alreadySaved {
-                Text("This name updates the saved view.").foregroundStyle(.secondary)
+                Text(tr("This name updates the saved view.")).foregroundStyle(.secondary)
             }
             HStack {
                 Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button(alreadySaved ? "Update View" : "Save View") {
+                Button(tr("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(alreadySaved ? tr("Update View") : tr("Save View")) {
                     save(title)
                     dismiss()
                 }
@@ -68,31 +68,31 @@ struct LibraryManageViewsSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Manage Saved Views").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            Text(tr("Manage Saved Views")).font(.title2.bold()).accessibilityAddTraits(.isHeader)
             List(saved, selection: $selection) { view in
                 Text(view.name)
             }
-            .accessibilityLabel("Saved Views")
+            .accessibilityLabel(tr("Saved Views"))
             .frame(minHeight: 120)
-            TextField("View name", text: $name)
+            TextField(tr("View name"), text: $name)
                 .textFieldStyle(.roundedBorder)
                 .disabled(selection == nil)
             HStack {
-                Button("Rename") {
+                Button(tr("Rename")) {
                     if let selection { model.libraryOrganization.rename(selection, to: title, for: account) }
                 }
                 .disabled(!canRename)
-                Button("Remove…", role: .destructive) { confirmingRemoval = true }
+                Button(tr("Remove…"), role: .destructive) { confirmingRemoval = true }
                     .disabled(selection == nil)
                 Spacer()
-                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(tr("Done")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
         }
         .padding(24)
         .frame(width: 420)
         .onChange(of: selection) { _, id in name = saved.first { $0.id == id }?.name ?? "" }
-        .confirmationDialog("Remove this saved view?", isPresented: $confirmingRemoval) {
-            Button("Remove", role: .destructive) {
+        .confirmationDialog(tr("Remove this saved view?"), isPresented: $confirmingRemoval) {
+            Button(tr("Remove"), role: .destructive) {
                 if let selection { model.libraryOrganization.remove(selection, for: account) }
                 selection = nil
             }
@@ -116,22 +116,22 @@ struct LibraryTagsSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Tags").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-            Text(books.count == 1 ? (books.first?.title ?? "") : "\(books.count.formatted()) selected audiobooks")
+            Text(tr("Tags")).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            Text(books.count == 1 ? (books.first?.title ?? "") : tr("{0} selected audiobooks", books.count.formatted()))
             if !existing.isEmpty {
-                LabeledContent("Current tags", value: existing.formatted(.list(type: .and)))
+                LabeledContent(tr("Current tags"), value: existing.formatted(.list(type: .and)))
             }
-            Picker("Action", selection: $adding) {
-                Text("Add Tags").tag(true)
-                Text("Remove Tags").tag(false)
+            Picker(tr("Action"), selection: $adding) {
+                Text(tr("Add Tags")).tag(true)
+                Text(tr("Remove Tags")).tag(false)
             }
-            TextField("Tags separated by commas", text: $text)
+            TextField(tr("Tags separated by commas"), text: $text)
                 .textFieldStyle(.roundedBorder)
                 .focused($tagsFocused)
             HStack {
                 Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button(adding ? "Add Tags" : "Remove Tags") {
+                Button(tr("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(adding ? tr("Add Tags") : tr("Remove Tags")) {
                     model.libraryOrganization.changeTags(tags, for: books.map(\.asin), account: account, adding: adding)
                     dismiss()
                 }

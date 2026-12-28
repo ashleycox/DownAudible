@@ -6,18 +6,18 @@ enum SettingsPane: CaseIterable, Identifiable {
 
     var id: Self { self }
 
-    var title: LocalizedStringKey {
+    var title: String {
         switch self {
-        case .general: "General"
-        case .accounts: "Accounts"
-        case .library: "Library"
-        case .downloads: "Downloads"
-        case .conversion: "Conversion"
-        case .files: "Files"
-        case .jobs: "Jobs"
-        case .automation: "Automation"
-        case .storage: "Storage"
-        case .notifications: "Notifications"
+        case .general: tr("General")
+        case .accounts: tr("Accounts")
+        case .library: tr("Library")
+        case .downloads: tr("Downloads")
+        case .conversion: tr("Conversion")
+        case .files: tr("Files")
+        case .jobs: tr("Jobs")
+        case .automation: tr("Automation")
+        case .storage: tr("Storage")
+        case .notifications: tr("Notifications")
         case .audiobookshelf: "Audiobookshelf"
         }
     }
@@ -40,17 +40,17 @@ enum SettingsPane: CaseIterable, Identifiable {
 
     var helpTag: String {
         switch self {
-        case .general: "Change update and interface preferences."
-        case .accounts: "Manage the Audible accounts connected to DownAudible."
-        case .library: "Choose which books to load and how library filters behave."
-        case .downloads: "Choose audio quality, original files, and what to save with a download."
-        case .conversion: "Choose the format, chapters, and audio settings for converted files."
-        case .files: "Choose where and how DownAudible names saved files."
-        case .jobs: "Set transfer speed, progress, and logging."
-        case .automation: "Schedule downloads and conversions."
-        case .storage: "Review space and clean up old or duplicate files."
-        case .notifications: "Check macOS permissions and choose how DownAudible announces transfer results."
-        case .audiobookshelf: "Connect your Audiobookshelf server and choose what to upload."
+        case .general: tr("Change update and interface preferences.")
+        case .accounts: tr("Manage the Audible accounts connected to DownAudible.")
+        case .library: tr("Choose which books to load and how library filters behave.")
+        case .downloads: tr("Choose audio quality, original files, and what to save with a download.")
+        case .conversion: tr("Choose the format, chapters, and audio settings for converted files.")
+        case .files: tr("Choose where and how DownAudible names saved files.")
+        case .jobs: tr("Set transfer speed, progress, and logging.")
+        case .automation: tr("Schedule downloads and conversions.")
+        case .storage: tr("Review space and clean up old or duplicate files.")
+        case .notifications: tr("Check macOS permissions and choose how DownAudible announces transfer results.")
+        case .audiobookshelf: tr("Connect your Audiobookshelf server and choose what to upload.")
         }
     }
 
@@ -108,7 +108,7 @@ struct PreferencesView: View {
                     .tag(pane)
             }
             .listStyle(.sidebar)
-            .accessibilityLabel("Settings pages")
+            .accessibilityLabel(tr("Settings pages"))
             .frame(width: 186)
             Divider()
             selection.content(for: model, softwareUpdater: softwareUpdater)
@@ -125,54 +125,54 @@ private struct LibraryPreferencesView: View {
 
     var body: some View {
         Form {
-            Section("Library") {
-                Picker("Podcasts", selection: $model.apiOptions.podcasts) {
+            Section(tr("Library")) {
+                Picker(tr("Podcasts"), selection: $model.apiOptions.podcasts) {
                     ForEach(AudiblePodcastMode.allCases) { mode in
                         Text(mode.displayName).tag(mode)
                     }
                 }
-                .appHelp("Hide podcasts or include podcast series or individual episodes when loading the library.")
+                .appHelp(tr("Hide podcasts or include podcast series or individual episodes when loading the library."))
                 Toggle(isOn: $model.backgroundLibraryRefresh) {
-                    Text("Refresh libraries automatically").appHelp(refreshHelp)
+                    Text(tr("Refresh libraries automatically")).appHelp(refreshHelp)
                 }
                 .appHelp(refreshHelp)
                 .accessibilityHint(Text(refreshHelp))
                 Text(refreshHelp).foregroundStyle(.secondary)
-                NumberPreference("Library titles per request", value: $model.apiOptions.pageSize, range: 10...1_000,
-                                 help: "Set the maximum number of library titles requested from Audible at a time.")
-                Text("DownAudible requests more batches automatically until it has loaded all titles that match your library settings.")
+                NumberPreference(tr("Library titles per request"), value: $model.apiOptions.pageSize, range: 10...1_000,
+                                 help: tr("Set the maximum number of library titles requested from Audible at a time."))
+                Text(tr("DownAudible requests more batches automatically until it has loaded all titles that match your library settings."))
                     .foregroundStyle(.secondary)
             }
 
-            Section("Purchase date") {
-                PurchaseDateOption(title: "Purchased on or after", date: $model.apiOptions.purchaseStart,
-                                   help: "Include purchases starting on this date.")
-                PurchaseDateOption(title: "Purchased on or before", date: $model.apiOptions.purchaseEnd,
-                                   help: "Include purchases through the end of this date.")
+            Section(tr("Purchase date")) {
+                PurchaseDateOption(title: tr("Purchased on or after"), date: $model.apiOptions.purchaseStart,
+                                   help: tr("Include purchases starting on this date."))
+                PurchaseDateOption(title: tr("Purchased on or before"), date: $model.apiOptions.purchaseEnd,
+                                   help: tr("Include purchases through the end of this date."))
                 if reversedDateRange {
-                    Label("Choose an end date on or after the start date.", systemImage: "exclamationmark.circle")
+                    Label(tr("Choose an end date on or after the start date."), systemImage: "exclamationmark.circle")
                         .foregroundStyle(.secondary)
                 }
             }
 
             Section {
-                Text("Refresh the library to apply these settings.")
+                Text(tr("Refresh the library to apply these settings."))
                     .foregroundStyle(.secondary)
-                Button("Refresh Library") { Task { await model.refresh() } }
+                Button(tr("Refresh Library")) { Task { await model.refresh() } }
                     .keyboardShortcut("r", modifiers: [.control, .shift])
                     .disabled(!model.signedIn || !model.canSwitchAccounts || reversedDateRange)
-                    .appHelp("Reload your Audible library using the options above.")
+                    .appHelp(tr("Reload your Audible library using the options above."))
             }
 
-            Section("Browsing") {
-                Toggle("Suggest filter values as you type", isOn: $showsFilterSuggestions)
-                    .appHelp("Offer matching titles, authors, and other values from the current library in filter fields.")
+            Section(tr("Browsing")) {
+                Toggle(tr("Suggest filter values as you type"), isOn: $showsFilterSuggestions)
+                    .appHelp(tr("Offer matching titles, authors, and other values from the current library in filter fields."))
             }
         }
         .formStyle(.grouped)
     }
 
-    private let refreshHelp = "Check Audible when opening a library or switching accounts, then every 30 minutes while transfers are idle."
+    private let refreshHelp = tr("Check Audible when opening a library or switching accounts, then every 30 minutes while transfers are idle.")
 
     private var reversedDateRange: Bool {
         guard let start = model.apiOptions.purchaseStart, let end = model.apiOptions.purchaseEnd else { return false }
@@ -231,93 +231,93 @@ private struct DownloadPreferencesView: View {
 
     var body: some View {
         Form {
-            Section("Download presets") {
-                LabeledContent("Default preset", value: model.defaultDownloadPreset?.name(in: model.downloadPresets) ?? "Custom settings")
+            Section(tr("Download presets")) {
+                LabeledContent(tr("Default preset"), value: model.defaultDownloadPreset?.name(in: model.downloadPresets) ?? tr("Custom settings"))
                 DownloadPresetControls(model: model, options: $model.downloadOptions, conversion: $model.conversionPreferences,
                                        selection: $model.defaultDownloadPreset, requiresAudio: false)
                 if !model.downloadOptions.hasSelection {
-                    Text("Choose audio or at least one companion file.").foregroundStyle(.secondary)
+                    Text(tr("Choose audio or at least one companion file.")).foregroundStyle(.secondary)
                 } else if let error = model.conversionPreferences.presetError {
                     Text(error).foregroundStyle(.secondary)
                 }
             }
             Section {
-                Toggle("Download audio", isOn: $model.downloadOptions.downloadAudio)
-                    .appHelp("Save audiobook audio. Turn this off to download only the additional files you select.")
-                Picker("Audible source format", selection: $model.apiOptions.format) {
+                Toggle(tr("Download audio"), isOn: $model.downloadOptions.downloadAudio)
+                    .appHelp(tr("Save audiobook audio. Turn this off to download only the additional files you select."))
+                Picker(tr("Audible source format"), selection: $model.apiOptions.format) {
                     ForEach(AudibleDownloadFormat.allCases) { format in
                         Text(format.displayName).tag(format)
                     }
                 }
                 .disabled(!model.downloadOptions.downloadAudio)
-                .appHelp("Auto compares available sources for each book at the selected quality.")
-                Picker("Download quality", selection: $model.apiOptions.quality) {
+                .appHelp(tr("Auto compares available sources for each book at the selected quality."))
+                Picker(tr("Download quality"), selection: $model.apiOptions.quality) {
                     ForEach(AudibleQuality.allCases) { quality in
                         Text(quality.displayName).tag(quality)
                     }
                 }
                 .disabled(!model.downloadOptions.downloadAudio)
-                .appHelp("Choose the audio quality DownAudible requests from Audible.")
-                Toggle("Prefer whole-book downloads", isOn: $model.apiOptions.prefersWholeBookDownloads)
+                .appHelp(tr("Choose the audio quality DownAudible requests from Audible."))
+                Toggle(tr("Prefer whole-book downloads"), isOn: $model.apiOptions.prefersWholeBookDownloads)
                     .disabled(!model.downloadOptions.downloadAudio)
-                    .appHelp("Ask for the whole book before requesting individual parts.")
-                Toggle("Convert downloads to \(model.conversionPreferences.formats)", isOn: $model.downloadOptions.convert)
+                    .appHelp(tr("Ask for the whole book before requesting individual parts."))
+                Toggle(tr("Convert downloads to {0}", model.conversionPreferences.formats), isOn: $model.downloadOptions.convert)
                     .disabled(!model.downloadOptions.downloadAudio)
-                    .appHelp("Convert downloaded audio using the current Conversion settings.")
-                Toggle("Keep the original after conversion", isOn: $model.downloadOptions.keepOriginal)
+                    .appHelp(tr("Convert downloaded audio using the current Conversion settings."))
+                Toggle(tr("Keep the original after conversion"), isOn: $model.downloadOptions.keepOriginal)
                     .disabled(!model.downloadOptions.downloadAudio || !model.downloadOptions.convert)
-                    .appHelp("Save the original Audible audio alongside the converted copy.")
+                    .appHelp(tr("Save the original Audible audio alongside the converted copy."))
             } header: {
-                Text("Audio")
+                Text(tr("Audio"))
             } footer: {
-                Text("Edit all outputs in Conversion settings. Changing these options leaves your saved presets intact.")
+                Text(tr("Edit all outputs in Conversion settings. Changing these options leaves your saved presets intact."))
             }
 
-            Section("Additional files") {
-                Toggle("Download companion PDFs", isOn: $model.downloadOptions.downloadPDF)
-                    .appHelp("Save any PDF that Audible supplies with the book.")
-                Toggle("Save cover images", isOn: $model.downloadOptions.downloadCover)
-                    .appHelp("Save cover art as a separate image file.")
-                Toggle("Save chapters as JSON", isOn: $model.downloadOptions.downloadChapters)
-                    .appHelp("Save Audible’s chapter list as a separate JSON file.")
-                Picker("Chapter file layout", selection: $model.apiOptions.chapterStyle) {
+            Section(tr("Additional files")) {
+                Toggle(tr("Download companion PDFs"), isOn: $model.downloadOptions.downloadPDF)
+                    .appHelp(tr("Save any PDF that Audible supplies with the book."))
+                Toggle(tr("Save cover images"), isOn: $model.downloadOptions.downloadCover)
+                    .appHelp(tr("Save cover art as a separate image file."))
+                Toggle(tr("Save chapters as JSON"), isOn: $model.downloadOptions.downloadChapters)
+                    .appHelp(tr("Save Audible’s chapter list as a separate JSON file."))
+                Picker(tr("Chapter file layout"), selection: $model.apiOptions.chapterStyle) {
                     ForEach(AudibleChapterStyle.allCases) { style in
                         Text(style.displayName).tag(style)
                     }
                 }
                 .disabled(!model.downloadOptions.downloadChapters)
-                .appHelp("Choose whether the chapter JSON has a flat list or nested chapter groups.")
-                Toggle("Save annotations as JSON", isOn: $model.downloadOptions.downloadAnnotations)
-                    .appHelp("Save the account’s notes and bookmarks for the book as JSON.")
+                .appHelp(tr("Choose whether the chapter JSON has a flat list or nested chapter groups."))
+                Toggle(tr("Save annotations as JSON"), isOn: $model.downloadOptions.downloadAnnotations)
+                    .appHelp(tr("Save the account’s notes and bookmarks for the book as JSON."))
             }
 
-            Section("Cover sizes") {
+            Section(tr("Cover sizes")) {
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 108), alignment: .leading)], spacing: 8) {
                     ForEach(AudibleAPIOptions.availableCoverSizes, id: \.self) { size in
                         Toggle(isOn: selectedCoverSize(size)) {
                             Text("\(size, format: .number.grouping(.never)) px")
                         }
                         .toggleStyle(.checkbox)
-                        .appHelp("Request a cover image at this size.")
+                        .appHelp(tr("Request a cover image at this size."))
                     }
                 }
-                Text("Leave the sizes unchecked to use the largest cover Audible provides.")
+                Text(tr("Leave the sizes unchecked to use the largest cover Audible provides."))
                     .foregroundStyle(.secondary)
-                Button("Use Largest Available") { model.apiOptions.coverSizes = [] }
+                Button(tr("Use Largest Available")) { model.apiOptions.coverSizes = [] }
                     .keyboardShortcut("l", modifiers: [.control, .shift])
                     .disabled(model.apiOptions.coverSizes.isEmpty)
-                    .appHelp("Clear specific cover sizes so Audible supplies its largest available image.")
+                    .appHelp(tr("Clear specific cover sizes so Audible supplies its largest available image."))
             }
 
-            Section("Apple Books") {
-                Picker("Add after saving", selection: $model.appleBooksDestination) {
+            Section(tr("Apple Books")) {
+                Picker(tr("Add after saving"), selection: $model.appleBooksDestination) {
                     ForEach(AppleBooksDestination.allCases) { destination in
                         Text(destination.displayName).tag(destination)
                     }
                 }
-                .appHelp("Choose which newly saved audio to send to Apple Books.")
+                .appHelp(tr("Choose which newly saved audio to send to Apple Books."))
                 if model.appleBooksDestination == .m4b && !model.conversionPreferences.outputs.contains(where: { $0.format == .m4b }) {
-                    Text("Choose M4B in Conversion to send converted files to Apple Books.")
+                    Text(tr("Choose M4B in Conversion to send converted files to Apple Books."))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -341,72 +341,72 @@ private struct FilePreferencesView: View {
 
     var body: some View {
         Form {
-            Section("Destination") {
+            Section(tr("Destination")) {
                 DestinationPicker(directory: Binding(get: { model.outputDirectory }, set: { folder in
                     Task { await model.changeDestination(folder) }
                 }))
                 RescanFilesButton(model: model)
-                Toggle("Keep library data with audiobooks", isOn: Binding(
+                Toggle(tr("Keep library data with audiobooks"), isOn: Binding(
                     get: { model.keepLibraryTogether }, set: { enabled in Task { await model.setLibraryStorage(enabled) } }
                 ))
-                .appHelp("Keep a portable catalogue and file records in the DownAudible Library folder. Sign-ins stay on this Mac.")
+                .appHelp(tr("Keep a portable catalogue and file records in the DownAudible Library folder. Sign-ins stay on this Mac."))
                 .disabled(model.readOnlyLibrary || model.isTransferring || model.accountBusy)
-                TextField("Folder template", text: $model.folderTemplate)
+                TextField(tr("Folder template"), text: $model.folderTemplate)
                     .font(.body.monospaced())
-                    .appHelp("Arrange exported files into folders using the tokens shown in the template preview.")
-                Text("Separate folders with /.")
+                    .appHelp(tr("Arrange exported files into folders using the tokens shown in the template preview."))
+                Text(tr("Separate folders with /."))
                     .foregroundStyle(.secondary)
-                Button("Restore Default Template") {
+                Button(tr("Restore Default Template")) {
                     model.folderTemplate = ArchiveLayout.defaultTemplate
                 }
                 .keyboardShortcut("d", modifiers: [.control, .shift])
                 .disabled(model.folderTemplate == ArchiveLayout.defaultTemplate)
-                .appHelp("Reset the folder template to DownAudible’s default.")
+                .appHelp(tr("Reset the folder template to DownAudible’s default."))
             }
 
-            Section("Filenames") {
-                Toggle("Keep Audible’s AAX filename", isOn: $model.outputNaming.keepOriginalAAXFilename)
-                    .appHelp("Keep the original filename supplied by Audible for a new AAX download.")
-                Text("Use the filename supplied by Audible when saving a new AAX download.")
+            Section(tr("Filenames")) {
+                Toggle(tr("Keep Audible’s AAX filename"), isOn: $model.outputNaming.keepOriginalAAXFilename)
+                    .appHelp(tr("Keep the original filename supplied by Audible for a new AAX download."))
+                Text(tr("Use the filename supplied by Audible when saving a new AAX download."))
                     .foregroundStyle(.secondary)
-                TextField("Filename template", text: $model.outputNaming.filenameTemplate,
-                          prompt: Text("Use the filename style"))
+                TextField(tr("Filename template"), text: $model.outputNaming.filenameTemplate,
+                          prompt: Text(tr("Use the filename style")))
                     .font(.body.monospaced())
-                    .appHelp("Use book details and other template tokens in saved filenames.")
-                TextField("Chapter filename template", text: $model.outputNaming.chapterFilenameTemplate)
+                    .appHelp(tr("Use book details and other template tokens in saved filenames."))
+                TextField(tr("Chapter filename template"), text: $model.outputNaming.chapterFilenameTemplate)
                     .font(.body.monospaced())
-                    .appHelp("Name each exported chapter file using tokens such as chapter number and chapter title.")
-                Picker("Name files by", selection: $model.filenameStyle) {
+                    .appHelp(tr("Name each exported chapter file using tokens such as chapter number and chapter title."))
+                Picker(tr("Name files by"), selection: $model.filenameStyle) {
                     ForEach(FilenameStyle.allCases) { style in
                         Text(style.displayName).tag(style)
                     }
                 }
-                .appHelp("Choose what appears in a filename when a filename template is empty.")
-                NumberPreference("Maximum filename length", value: $model.filenameLength, range: 40...230, unit: "bytes",
-                                 help: "Limit the number of bytes used for each saved filename.")
-                Picker("Spaces", selection: $model.outputNaming.whitespace) {
+                .appHelp(tr("Choose what appears in a filename when a filename template is empty."))
+                NumberPreference(tr("Maximum filename length"), value: $model.filenameLength, range: 40...230, unit: tr("bytes"),
+                                 help: tr("Limit the number of bytes used for each saved filename."))
+                Picker(tr("Spaces"), selection: $model.outputNaming.whitespace) {
                     ForEach(NamingWhitespace.allCases) { rule in
                         Text(rule.displayName).tag(rule)
                     }
                 }
-                .appHelp("Keep spaces in filenames or replace them with the selected separator.")
-                Picker("Letter case", selection: $model.outputNaming.letterCase) {
+                .appHelp(tr("Keep spaces in filenames or replace them with the selected separator."))
+                Picker(tr("Letter case"), selection: $model.outputNaming.letterCase) {
                     ForEach(NamingLetterCase.allCases) { rule in
                         Text(rule.displayName).tag(rule)
                     }
                 }
-                .appHelp("Keep the original letter case or change it for saved filenames.")
-                Toggle("Use ASCII characters", isOn: $model.outputNaming.transliterate)
-                    .appHelp("Use basic Latin characters in saved names for compatibility with more devices.")
-                Picker("If a file is already saved", selection: $model.transferPreferences.existingFiles) {
+                .appHelp(tr("Keep the original letter case or change it for saved filenames."))
+                Toggle(tr("Use ASCII characters"), isOn: $model.outputNaming.transliterate)
+                    .appHelp(tr("Use basic Latin characters in saved names for compatibility with more devices."))
+                Picker(tr("If a file is already saved"), selection: $model.transferPreferences.existingFiles) {
                     ForEach(ExistingFiles.allCases) { mode in
                         Text(mode.displayName).tag(mode)
                     }
                 }
-                .appHelp("Reuse a saved file when possible or create a new copy with a distinct name.")
+                .appHelp(tr("Reuse a saved file when possible or create a new copy with a distinct name."))
             }
 
-            Section("Template preview") {
+            Section(tr("Template preview")) {
                 let paths = examplePaths
                 if !paths.isEmpty {
                     let path = paths.joined(separator: "\n")
@@ -414,16 +414,16 @@ private struct FilePreferencesView: View {
                         .monospaced()
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
-                        .appHelp("This is an example path built from the current folder and filename options.")
+                        .appHelp(tr("This is an example path built from the current folder and filename options."))
                 } else {
-                    Label("Check the folder and filename templates.", systemImage: "exclamationmark.circle")
+                    Label(tr("Check the folder and filename templates."), systemImage: "exclamationmark.circle")
                         .foregroundStyle(.secondary)
                 }
                 Text(ArchiveLayout.tokens.map { "{\($0)}" }.joined(separator: "  "))
                     .font(.callout.monospaced())
                     .foregroundStyle(.secondary)
                     .textSelection(.enabled)
-                    .appHelp("Copy tokens from this list into your folder or filename templates.")
+                    .appHelp(tr("Copy tokens from this list into your folder or filename templates."))
             }
         }
         .formStyle(.grouped)
@@ -444,66 +444,66 @@ private struct JobPreferencesView: View {
 
     var body: some View {
         Form {
-            Section("Concurrency") {
-                NumberPreference("Simultaneous downloads", value: $model.transferPreferences.jobLimit, range: 1...12,
-                                 help: "Limit how many download jobs can run at once.")
-                NumberPreference("Simultaneous conversions", value: $model.transferPreferences.conversionJobLimit, range: 1...12,
-                                 help: "Limit how many audio conversions can run at once.")
+            Section(tr("Concurrency")) {
+                NumberPreference(tr("Simultaneous downloads"), value: $model.transferPreferences.jobLimit, range: 1...12,
+                                 help: tr("Limit how many download jobs can run at once."))
+                NumberPreference(tr("Simultaneous conversions"), value: $model.transferPreferences.conversionJobLimit, range: 1...12,
+                                 help: tr("Limit how many audio conversions can run at once."))
             }
 
-            Section("Network") {
-                NumberPreference("Request timeout", value: $model.apiOptions.timeout, range: 0...600, step: 5, unit: "seconds",
-                                 help: "Set how long to wait for a network request. Set 0 to turn off the timeout.")
+            Section(tr("Network")) {
+                NumberPreference(tr("Request timeout"), value: $model.apiOptions.timeout, range: 0...600, step: 5, unit: tr("seconds"),
+                                 help: tr("Set how long to wait for a network request. Set 0 to turn off the timeout."))
                 DownloadBandwidthPicker(bytesPerSecond: $model.apiOptions.bytesPerSecond)
-                Text("Enter 0 seconds to turn off the request timeout.")
+                Text(tr("Enter 0 seconds to turn off the request timeout."))
                     .foregroundStyle(.secondary)
             }
 
-            Section("Download pacing") {
-                Picker("Daily download limit", selection: $model.downloadPacing.scope) {
+            Section(tr("Download pacing")) {
+                Picker(tr("Daily download limit"), selection: $model.downloadPacing.scope) {
                     ForEach(DownloadPacing.Scope.allCases) { scope in Text(scope.label).tag(scope) }
                 }
-                .appHelp("Limit successful audio downloads over a rolling 24 hours.")
+                .appHelp(tr("Limit successful audio downloads over a rolling 24 hours."))
                 if model.downloadPacing.scope != .off {
-                    NumberPreference("Download limit", value: $model.downloadPacing.limit, range: 1...100_000,
-                                     help: "Set how many books or how much audio data to download in 24 hours.")
-                    Picker("Unit", selection: $model.downloadPacing.unit) {
+                    NumberPreference(tr("Download limit"), value: $model.downloadPacing.limit, range: 1...100_000,
+                                     help: tr("Set how many books or how much audio data to download in 24 hours."))
+                    Picker(tr("Unit"), selection: $model.downloadPacing.unit) {
                         ForEach(DownloadPacing.Unit.allCases) { unit in Text(unit.label).tag(unit) }
                     }
                 }
             }
 
-            Section("Batch behavior") {
-                Toggle("Continue after a job fails", isOn: $model.transferPreferences.continueAfterError)
-                    .appHelp("Start the jobs still waiting in the batch after one job fails.")
-                Toggle("Show detailed transfer progress", isOn: $model.transferPreferences.showProgress)
-                    .appHelp("Show progress bars for each running job and for the batch.")
+            Section(tr("Batch behavior")) {
+                Toggle(tr("Continue after a job fails"), isOn: $model.transferPreferences.continueAfterError)
+                    .appHelp(tr("Start the jobs still waiting in the batch after one job fails."))
+                Toggle(tr("Show detailed transfer progress"), isOn: $model.transferPreferences.showProgress)
+                    .appHelp(tr("Show progress bars for each running job and for the batch."))
             }
 
-            Section("Transfer log") {
-                Picker("Log", selection: $model.transferPreferences.logLevel) {
+            Section(tr("Transfer log")) {
+                Picker(tr("Log"), selection: $model.transferPreferences.logLevel) {
                     ForEach(TransferLogLevel.allCases) { level in
                         Text(level.displayName).tag(level)
                     }
                 }
-                .appHelp("Choose whether the text log records failures, all results, or nothing.")
+                .appHelp(tr("Choose whether the text log records failures, all results, or nothing."))
                 if model.transferPreferences.logLevel != .off {
-                    LabeledContent("Log file") {
+                    LabeledContent(tr("Log file")) {
                         HStack(spacing: 8) {
                             Text(logFile.path(percentEncoded: false))
                                 .lineLimit(1)
                                 .truncationMode(.middle)
                                 .appHelp(logFile.path(percentEncoded: false))
-                            Button("Choose…", action: model.chooseLogFile)
+                            Button(tr("Choose…"), action: model.chooseLogFile)
                                 .keyboardShortcut("g", modifiers: [.control, .shift])
-                                .accessibilityLabel("Choose transfer log file")
-                                .appHelp("Choose a file for logging transfer results.")
+                                .accessibilityLabel(tr("Choose transfer log file"))
+                                .appHelp(tr("Choose a file for logging transfer results."))
                         }
                     }
                     if model.transferPreferences.logFile != nil {
-                        Button("Use Default Location") { model.transferPreferences.logFile = nil }
+                        Button(tr("Use Default Location")) { model.transferPreferences.logFile = nil }
                             .keyboardShortcut("k", modifiers: [.control, .shift])
-                            .appHelp("Save the transfer log in DownAudible’s Application Support folder.")
+                            .appHelp(tr("Save the transfer log in DownAudible’s Application Support folder."))
                     }
                 }
             }
@@ -515,15 +515,15 @@ private struct JobPreferencesView: View {
 }
 
 private struct NumberPreference: View {
-    let title: LocalizedStringKey
+    let title: String
     @Binding var value: Int
     let range: ClosedRange<Int>
     let step: Int
-    let unit: LocalizedStringKey?
+    let unit: String?
     let help: String
 
-    init(_ title: LocalizedStringKey, value: Binding<Int>, range: ClosedRange<Int>, step: Int = 1,
-         unit: LocalizedStringKey? = nil, help: String) {
+    init(_ title: String, value: Binding<Int>, range: ClosedRange<Int>, step: Int = 1,
+         unit: String? = nil, help: String) {
         self.title = title
         _value = value
         self.range = range

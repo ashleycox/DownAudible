@@ -16,7 +16,7 @@ Ashley Cox develops DownAudible. The source is available under version 3 of the 
 
 DownAudible uses Sparkle to check for and install updates. Sparkle is available under the MIT licence. The app includes Sparkle’s licence and third-party notices.
 
-![General settings with automatic update options, Check for Updates, and Show Tooltips.](images/settings-general.png)
+![General settings with App language, automatic update options, Check for Updates, and Show Tooltips.](images/settings-general.png)
 
 [Sparkle project](https://sparkle-project.org/)
 

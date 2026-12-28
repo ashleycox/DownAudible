@@ -13,6 +13,7 @@ from pathlib import Path
 import wx
 import wx.adv
 
+from .localization import tr
 from .desktop import VAULT
 from .audible import (
     LEGACY_MARKETPLACES,
@@ -24,9 +25,9 @@ from .audible import (
 from .audible_captcha import captcha_image_data, valid_image_url
 from .dialog_layout import DialogLayout
 
-NO_ACCOUNTS = "No accounts"
+NO_ACCOUNTS = tr("No accounts")
 WEB_BROWSER, ENTER_CREDENTIALS, ANDROID_BROWSER = range(3)
-SIGN_IN_METHODS = ("Web Browser", "Enter Credentials", "Android Browser (Advanced)")
+SIGN_IN_METHODS = (tr("Web Browser"), tr("Enter Credentials"), tr("Android Browser (Advanced)"))
 
 
 def button(parent, label, action):
@@ -105,31 +106,31 @@ def challenge_bitmap(data):
 
 class VerificationDialog(wx.Dialog):
     def __init__(self, parent, kind, image_url, image_data):
-        super().__init__(parent, title="Verify Audible Sign-In")
+        super().__init__(parent, title=tr("Verify Audible Sign-In"))
         box = wx.BoxSizer(wx.VERTICAL)
         form = wx.BoxSizer(wx.VERTICAL)
         message, label = {
-            "captcha": ("Enter the characters shown in the verification image.", "Verification Characters"),
-            "otp": ("Enter your two-step verification code.", "Verification Code"),
-            "cvf": ("Enter the verification code sent to your email address or phone.", "Verification Code"),
+            "captcha": (tr("Enter the characters shown in the verification image."), tr("Verification Characters")),
+            "otp": (tr("Enter your two-step verification code."), tr("Verification Code")),
+            "cvf": (tr("Enter the verification code sent to your email address or phone."), tr("Verification Code")),
         }[kind]
         form.Add(wx.StaticText(self, label=message), 0, wx.BOTTOM, 8)
         if kind == "captcha":
             bitmap = challenge_bitmap(image_data)
             if bitmap is not None:
-                illustration = wx.StaticBitmap(self, bitmap=bitmap, name="Verification image")
-                accessible_name(illustration, "Verification image")
+                illustration = wx.StaticBitmap(self, bitmap=bitmap, name=tr("Verification image"))
+                accessible_name(illustration, tr("Verification image"))
                 form.Add(illustration, 0, wx.BOTTOM, 8)
             else:
-                form.Add(wx.StaticText(self, label="The verification image could not be loaded."), 0, wx.BOTTOM, 8)
-                link = button(self, "Open Verification Image in Browser", lambda: self.show_image(image_url))
+                form.Add(wx.StaticText(self, label=tr("The verification image could not be loaded.")), 0, wx.BOTTOM, 8)
+                link = button(self, tr("Open Verification Image in Browser"), lambda: self.show_image(image_url))
                 form.Add(link, 0, wx.BOTTOM, 8)
         self.answer = text_field(self, label, style=wx.TE_PASSWORD)
         add_field(form, self, label, self.answer)
         box.Add(form, 0, wx.EXPAND | wx.ALL, 12)
         actions = self.CreateSeparatedButtonSizer(wx.OK | wx.CANCEL)
         submit = self.FindWindowById(wx.ID_OK)
-        submit.SetLabel("Continue")
+        submit.SetLabel(tr("Continue"))
         submit.SetDefault()
         submit.Disable()
         self.answer.Bind(wx.EVT_TEXT, lambda event: submit.Enable(bool(self.answer.GetValue().strip())))
@@ -140,8 +141,8 @@ class VerificationDialog(wx.Dialog):
 
     def show_image(self, url):
         if not open_browser(url):
-            wx.MessageBox("The web browser could not open the verification image.",
-                          "Verify Audible Sign-In", wx.OK | wx.ICON_ERROR, self)
+            wx.MessageBox(tr("The web browser could not open the verification image."),
+                          tr("Verify Audible Sign-In"), wx.OK | wx.ICON_ERROR, self)
 
 
 def run_async(owner, work, success, *, failure=None, done=None, cancel=None):
@@ -174,20 +175,20 @@ def run_async(owner, work, success, *, failure=None, done=None, cancel=None):
 
 class AccountsDialog(wx.Dialog):
     def __init__(self, parent, library):
-        super().__init__(parent, title="Accounts", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        super().__init__(parent, title=tr("Accounts"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.library = library
         self.window_layout = DialogLayout(self, (670, 380), (330, 240))
         body = self.window_layout.body
         gap = self.FromDIP(6)
         section_gap = self.FromDIP(12)
-        self.accounts = wx.ListBox(body, name="Audible accounts")
+        self.accounts = wx.ListBox(body, name=tr("Audible accounts"))
         if wx.Platform == "__WXMSW__":
-            self.accounts.SetLabel("Audible accounts")
+            self.accounts.SetLabel(tr("Audible accounts"))
         self.accounts.Bind(wx.EVT_LISTBOX, lambda event: self.update_actions())
         self.accounts.Bind(wx.EVT_LISTBOX_DCLICK, lambda event: self.switch())
         self.empty_notice = wx.StaticText(body, label=NO_ACCOUNTS)
         panel = wx.BoxSizer(wx.VERTICAL)
-        panel.Add(wx.StaticText(body, label="Audible Accounts"), 0, wx.BOTTOM, section_gap)
+        panel.Add(wx.StaticText(body, label=tr("Audible Accounts")), 0, wx.BOTTOM, section_gap)
         panel.Add(self.accounts, 1, wx.EXPAND | wx.BOTTOM, section_gap)
         empty_section = wx.BoxSizer(wx.VERTICAL)
         empty_section.AddStretchSpacer()
@@ -195,38 +196,38 @@ class AccountsDialog(wx.Dialog):
         empty_section.AddStretchSpacer()
         self.empty_section = panel.Add(empty_section, 1, wx.EXPAND | wx.BOTTOM, section_gap)
         first_row = wx.WrapSizer(wx.HORIZONTAL, wx.REMOVE_LEADING_SPACES)
-        self.add_button = button(body, "Add Account…", self.add)
-        self.add_button.SetToolTip("Connect another Audible account by browser or by entering credentials.")
+        self.add_button = button(body, tr("Add Account…"), self.add)
+        self.add_button.SetToolTip(tr("Connect another Audible account by browser or by entering credentials."))
         first_row.Add(self.add_button, 0, wx.RIGHT, gap)
-        first_row.Add(button(body, "Import Account…", self.import_account), 0, wx.RIGHT, gap)
-        self.widevine_button = button(body, "Widevine Stereo…", self.widevine)
-        self.widevine_button.SetToolTip("Review the provider and manage Widevine for this Audible account.")
+        first_row.Add(button(body, tr("Import Account…"), self.import_account), 0, wx.RIGHT, gap)
+        self.widevine_button = button(body, tr("Widevine Stereo…"), self.widevine)
+        self.widevine_button.SetToolTip(tr("Review the provider and manage Widevine for this Audible account."))
         first_row.Add(self.widevine_button)
         panel.Add(first_row, 0, wx.EXPAND | wx.BOTTOM, section_gap)
         second_row = wx.WrapSizer(wx.HORIZONTAL, wx.REMOVE_LEADING_SPACES)
-        self.switch_button = button(body, "Switch to This Account", self.switch)
-        self.sign_in_button = button(body, "Sign In Again…", self.sign_in)
-        self.sign_out_button = button(body, "Sign Out", self.sign_out)
-        self.rename_button = button(body, "Rename…", self.rename)
-        self.remove_button = button(body, "Remove Account…", self.remove)
+        self.switch_button = button(body, tr("Switch to This Account"), self.switch)
+        self.sign_in_button = button(body, tr("Sign In Again…"), self.sign_in)
+        self.sign_out_button = button(body, tr("Sign Out"), self.sign_out)
+        self.rename_button = button(body, tr("Rename…"), self.rename)
+        self.remove_button = button(body, tr("Remove Account…"), self.remove)
         for control in (self.switch_button, self.sign_in_button, self.sign_out_button,
                         self.rename_button, self.remove_button):
             second_row.Add(control, 0, wx.RIGHT, gap)
         self.account_actions = panel.Add(second_row, 0, wx.EXPAND | wx.BOTTOM, section_gap)
         android_actions = wx.WrapSizer(wx.HORIZONTAL, wx.REMOVE_LEADING_SPACES)
-        self.reconnect_android_button = button(body, "Reconnect as Android (Advanced)…",
+        self.reconnect_android_button = button(body, tr("Reconnect as Android (Advanced)…"),
                                                lambda: self.android_sign_in("reconnect"))
-        self.reconnect_android_button.SetToolTip("Sign in again with the same Audible account and keep this profile and its file matches.")
-        self.separate_android_button = button(body, "Add Separate Android Profile (Advanced)…",
+        self.reconnect_android_button.SetToolTip(tr("Sign in again with the same Audible account and keep this profile and its file matches."))
+        self.separate_android_button = button(body, tr("Add Separate Android Profile (Advanced)…"),
                                               lambda: self.android_sign_in("separate"))
-        self.separate_android_button.SetToolTip("Use the same Audible account in a fresh profile with its own sign-in and file matches.")
+        self.separate_android_button.SetToolTip(tr("Use the same Audible account in a fresh profile with its own sign-in and file matches."))
         android_actions.Add(self.reconnect_android_button, 0, wx.RIGHT, gap)
         android_actions.Add(self.separate_android_button)
         self.android_actions = panel.Add(android_actions, 0, wx.EXPAND | wx.BOTTOM, section_gap)
-        self.device_button = button(body, "Deregister This Device…", self.device_registration)
-        self.device_button.SetToolTip("Review or deregister the Amazon device saved for this Audible profile.")
+        self.device_button = button(body, tr("Deregister This Device…"), self.device_registration)
+        self.device_button.SetToolTip(tr("Review or deregister the Amazon device saved for this Audible profile."))
         self.device_action = panel.Add(self.device_button)
-        close = button(self, "Close", self.Close)
+        close = button(self, tr("Close"), self.Close)
         self.SetEscapeId(close.GetId())
         footer = wx.BoxSizer(wx.VERTICAL)
         footer.Add(close, 0, wx.ALIGN_RIGHT)
@@ -253,7 +254,7 @@ class AccountsDialog(wx.Dialog):
         self.account_actions.Show(bool(items))
         self.android_actions.Show(bool(items))
         self.device_action.Show(bool(items))
-        self.SetTitle("Accounts" if items else f"Accounts - {NO_ACCOUNTS}")
+        self.SetTitle(tr("Accounts") if items else tr("Accounts - {0}", NO_ACCOUNTS))
         self.update_actions()
         self.window_layout.refresh()
         if not items:
@@ -268,9 +269,9 @@ class AccountsDialog(wx.Dialog):
         marketplace = MARKETPLACES.get(item["marketplace"], item["marketplace"])
         state = []
         if item["id"] == self.library.active_account_id:
-            state.append("Active")
+            state.append(tr("Active"))
         if not self.library.is_signed_in(item["id"]):
-            state.append("Signed out")
+            state.append(tr("Signed out"))
         return " · ".join([f'{item["name"]} ({marketplace})', *state])
 
     def update_actions(self):
@@ -333,7 +334,7 @@ class AccountsDialog(wx.Dialog):
     def rename(self):
         if not (account := self.selected()):
             return
-        with wx.TextEntryDialog(self, "Enter the name to show in the account list.", "Rename Account",
+        with wx.TextEntryDialog(self, tr("Enter the name to show in the account list."), tr("Rename Account"),
                                 value=account["name"]) as dialog:
             if dialog.ShowModal() != wx.ID_OK:
                 return
@@ -385,7 +386,7 @@ class AccountsDialog(wx.Dialog):
         account = self.selected()
         if not account or not self.library.can_remove_accounts():
             return
-        confirm = wx.MessageBox(f'Remove {account["name"]}?', "Remove Audible Account",
+        confirm = wx.MessageBox(tr("Remove {0}?", account["name"]), tr("Remove Audible Account"),
                                 wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, self)
         if confirm == wx.YES:
             try:
@@ -397,24 +398,23 @@ class AccountsDialog(wx.Dialog):
 
 class DeviceRegistrationDialog(wx.Dialog):
     def __init__(self, parent, library, account, session, registration):
-        super().__init__(parent, title="Device Registration")
+        super().__init__(parent, title=tr("Device Registration"))
         self.library, self.account_id, self.session = library, account["id"], session
         self.working = False
         fields = {"android": "Android", "iphone": "iPhone"}
-        platform = fields.get(registration.get("kind"), "Unknown")
+        platform = fields.get(registration.get("kind"), tr("Unknown"))
         region = registration["marketplace"]
-        name = registration.get("name") or "Unavailable"
-        suffix = registration.get("serialSuffix") or "Unavailable"
+        name = registration.get("name") or tr("Unavailable")
+        suffix = registration.get("serialSuffix") or tr("Unavailable")
         layout = wx.BoxSizer(wx.VERTICAL)
-        summary = wx.StaticText(self, label=f'{account["name"]}\nDevice type: {platform}\nDevice name: {name}\n'
-                                             f'Marketplace: {MARKETPLACES.get(region, region)}\nSerial ending: {suffix}')
+        summary = wx.StaticText(self, label=tr("{0}\nDevice type: {1}\nDevice name: {2}\nMarketplace: {3}\nSerial ending: {4}", account["name"], platform, name, MARKETPLACES.get(region, region), suffix))
         summary.Wrap(self.FromDIP(400))
         layout.Add(summary, 0, wx.EXPAND | wx.ALL, self.FromDIP(16))
         actions = wx.BoxSizer(wx.HORIZONTAL)
-        self.deregister_button = button(self, "Deregister This Device…", self.deregister)
+        self.deregister_button = button(self, tr("Deregister This Device…"), self.deregister)
         self.deregister_button.Enable(library.can_remove_accounts())
         actions.Add(self.deregister_button, 0, wx.RIGHT, self.FromDIP(8))
-        self.close_button = button(self, "Close", self.Close)
+        self.close_button = button(self, tr("Close"), self.Close)
         self.close_button.SetDefault()
         actions.Add(self.close_button)
         self.SetEscapeId(self.close_button.GetId())
@@ -433,10 +433,10 @@ class DeviceRegistrationDialog(wx.Dialog):
         if self.working or not self.library.can_remove_accounts():
             return
         with wx.MessageDialog(
-            self, "Amazon will deregister the device used by this profile. Sign in again to request downloads. Saved files stay on this PC.",
-            "Deregister This Device", wx.YES_NO | wx.NO_DEFAULT | wx.ICON_WARNING,
+            self, tr("Amazon will deregister the device used by this profile. Sign in again to request downloads. Saved files stay on this PC."),
+            tr("Deregister This Device"), wx.YES_NO | wx.NO_DEFAULT | wx.ICON_WARNING,
         ) as confirmation:
-            confirmation.SetYesNoLabels("Deregister Device", "Cancel")
+            confirmation.SetYesNoLabels(tr("Deregister Device"), tr("Cancel"))
             if confirmation.ShowModal() != wx.ID_YES:
                 return
         self.working = True
@@ -474,7 +474,7 @@ class WidevineDialog(wx.Dialog):
         self.account_id = account["id"]
         self.enabled = account.get("widevine_enabled") is True
         self.working = False
-        status = "Enabled" if self.enabled else "Off"
+        status = tr("Enabled") if self.enabled else tr("Off")
         dialog_layout = DialogLayout(self, (516, 345), (345, 245))
         body = dialog_layout.body
         form = wx.BoxSizer(wx.VERTICAL)
@@ -483,27 +483,24 @@ class WidevineDialog(wx.Dialog):
         dialog_layout.wrap(title)
         form.Add(title, 0, wx.EXPAND | wx.BOTTOM, self.FromDIP(12))
         for wording in (
-            ("Use a compatible Android Audible sign-in to request additional stereo formats with AAX with fallback. "
-             "Choose Android Browser (Advanced) when adding an account, or import a compatible Audible CLI sign-in."),
-            ("Enabling Widevine sends a signed Audible account-information request, including its ADP "
-             "token and signature, to Michael Bucari’s third-party server. The server uses it to "
-             "provision a CDM and keeps a hashed account identifier. DownAudible protects the CDM with "
-             f"your {VAULT} and reuses it for future downloads."),
+            (tr("Use a compatible Android Audible sign-in to request additional stereo formats with AAX with fallback. "
+             "Choose Android Browser (Advanced) when adding an account, or import a compatible Audible CLI sign-in.")),
+            (tr("Enabling Widevine sends a signed Audible account-information request, including its ADP token and signature, to Michael Bucari’s third-party server. The server uses it to provision a CDM and keeps a hashed account identifier. DownAudible protects the CDM with your {0} and reuses it for future downloads.", tr(VAULT))),
         ):
             paragraph = wx.StaticText(body, label=wording)
             dialog_layout.wrap(paragraph)
             form.Add(paragraph, 0, wx.EXPAND | wx.BOTTOM, self.FromDIP(12))
         for label, url in (
-            ("CDM provisioning server", "https://ollj0gz40d.execute-api.us-west-2.amazonaws.com/default/AudibleCdm"),
-            ("Michael Bucari’s provisioning documentation",
+            (tr("CDM provisioning server"), "https://ollj0gz40d.execute-api.us-west-2.amazonaws.com/default/AudibleCdm"),
+            (tr("Michael Bucari’s provisioning documentation"),
              "https://github.com/mkb79/audible-cli/issues/155#issuecomment-2788239962"),
-            ("pywidevine repository", "https://github.com/devine-dl/pywidevine"),
+            (tr("pywidevine repository"), "https://github.com/devine-dl/pywidevine"),
         ):
             form.Add(wx.adv.HyperlinkCtrl(body, label=label, url=url), 0, wx.BOTTOM, self.FromDIP(6))
         actions = self.CreateSeparatedButtonSizer(wx.OK | wx.CANCEL)
         self.action = self.FindWindowById(wx.ID_OK)
         self.cancel = self.FindWindowById(wx.ID_CANCEL)
-        self.action_label = "Turn Off Widevine" if self.enabled else "Enable Widevine"
+        self.action_label = tr("Turn Off Widevine") if self.enabled else tr("Enable Widevine")
         self.action.SetLabel(self.action_label)
         self.action.Bind(wx.EVT_BUTTON, self.change)
         self.cancel.SetDefault()
@@ -542,13 +539,13 @@ class WidevineDialog(wx.Dialog):
         self.working = True
         self.cancel.Disable()
         self.action.Disable()
-        self.action.SetLabel("Preparing…")
+        self.action.SetLabel(tr("Preparing…"))
         run_async(self, lambda: self.library.client.provision_widevine(self.account_id), apply, done=done)
 
 
 class SignInDialog(wx.Dialog):
     def __init__(self, parent, library, account=None, *, android_mode=None):
-        super().__init__(parent, title="Sign In to Audible", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        super().__init__(parent, title=tr("Sign In to Audible"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.dialog_layout = DialogLayout(self, preferred_size=(590, 440), minimum_size=(330, 250))
         body = self.dialog_layout.body
         self.library = library
@@ -562,58 +559,58 @@ class SignInDialog(wx.Dialog):
         self.working = False
         name = account["name"] if account else ""
         if android_mode == "separate":
-            name = f"{name} (Android)"
-        self.name = text_field(body, "Account Name", value=name)
-        self.marketplace = wx.Choice(body, choices=list(MARKETPLACES.values()), name="Audible marketplace")
+            name = tr("{0} (Android)", name)
+        self.name = text_field(body, tr("Account Name"), value=name)
+        self.marketplace = wx.Choice(body, choices=list(MARKETPLACES.values()), name=tr("Audible marketplace"))
         account_market = account["marketplace"] if account else library.sign_in_marketplace
         market = account_market if account_market in MARKETPLACES else "uk"
         self.marketplace.SetSelection(list(MARKETPLACES).index(market))
         self.marketplace.Bind(wx.EVT_CHOICE, self.change_sign_in)
-        self.legacy = wx.CheckBox(body, label="Sign in with a legacy Audible username")
+        self.legacy = wx.CheckBox(body, label=tr("Sign in with a legacy Audible username"))
         self.legacy.Bind(wx.EVT_CHECKBOX, self.change_sign_in)
         choices = SIGN_IN_METHODS if android_mode or not self.reconnecting else SIGN_IN_METHODS[:ANDROID_BROWSER]
-        self.method = wx.Choice(body, choices=choices, name="Sign-in method")
+        self.method = wx.Choice(body, choices=choices, name=tr("Sign-in method"))
         self.method.SetSelection(ANDROID_BROWSER if android_mode else WEB_BROWSER)
         self.method.Bind(wx.EVT_CHOICE, self.change_sign_in)
-        self.marketplace.SetToolTip("Choose the country or region of your Audible account.")
-        self.method.SetToolTip("Choose a browser or credentials. Android browser sign-in prepares a profile for optional Widevine.")
+        self.marketplace.SetToolTip(tr("Choose the country or region of your Audible account."))
+        self.method.SetToolTip(tr("Choose a browser or credentials. Android browser sign-in prepares a profile for optional Widevine."))
         form = wx.BoxSizer(wx.VERTICAL)
-        add_field(form, body, "Account" if self.reconnecting else "Account Name (optional)", self.name)
-        add_field(form, body, "Marketplace", self.marketplace)
+        add_field(form, body, tr("Account") if self.reconnecting else tr("Account Name (optional)"), self.name)
+        add_field(form, body, tr("Marketplace"), self.marketplace)
         form.Add(self.legacy, 0, wx.BOTTOM, body.FromDIP(12))
-        add_field(form, body, "Sign-in Method", self.method)
+        add_field(form, body, tr("Sign-in Method"), self.method)
         android_description = {
-            "reconnect": "Sign in with the same Amazon account to keep this profile and its file matches.",
-            "separate": "Sign in with the same Amazon account to add a separate DownAudible profile.",
-        }.get(android_mode, "Use your existing Amazon account to register an Android sign-in.")
-        self.android_notice = wx.StaticText(body, label=f"{android_description}\nEnable Widevine separately in Accounts.")
+            "reconnect": tr("Sign in with the same Amazon account to keep this profile and its file matches."),
+            "separate": tr("Sign in with the same Amazon account to add a separate DownAudible profile."),
+        }.get(android_mode, tr("Use your existing Amazon account to register an Android sign-in."))
+        self.android_notice = wx.StaticText(body, label=tr("{0}\nEnable Widevine separately in Accounts.", android_description))
         self.dialog_layout.wrap(self.android_notice)
         form.Add(self.android_notice, 0, wx.EXPAND | wx.BOTTOM, body.FromDIP(10))
         self.browser_controls = wx.BoxSizer(wx.VERTICAL)
         instruction = wx.StaticText(
             body,
             label=(
-                "A blank page or “Page Not Found” is expected at the end of sign-in.\n"
-                "Copy its full address and paste it into Browser Address below."
+                tr("A blank page or “Page Not Found” is expected at the end of sign-in.\n"
+                "Copy its full address and paste it into Browser Address below.")
             ),
         )
         self.dialog_layout.wrap(instruction)
         self.browser_controls.Add(instruction, 0, wx.EXPAND | wx.BOTTOM, body.FromDIP(8))
-        self.open_page = button(body, "Open Sign-In Page", self.open_browser)
-        self.restart = button(body, "Start Again", self.reset_browser)
+        self.open_page = button(body, tr("Open Sign-In Page"), self.open_browser)
+        self.restart = button(body, tr("Start Again"), self.reset_browser)
         browser_actions = wx.WrapSizer(wx.HORIZONTAL, wx.REMOVE_LEADING_SPACES)
         browser_actions.Add(self.open_page, 0, wx.RIGHT, body.FromDIP(6))
         browser_actions.Add(self.restart)
         self.browser_controls.Add(browser_actions, 0, wx.EXPAND | wx.BOTTOM, body.FromDIP(8))
-        self.redirect = text_field(body, "Browser Address", style=wx.TE_PASSWORD | wx.TE_PROCESS_ENTER)
-        self.redirect.SetToolTip("Paste the complete address from the last page your browser opens after sign-in.")
-        add_field(self.browser_controls, body, "Browser Address", self.redirect)
+        self.redirect = text_field(body, tr("Browser Address"), style=wx.TE_PASSWORD | wx.TE_PROCESS_ENTER)
+        self.redirect.SetToolTip(tr("Paste the complete address from the last page your browser opens after sign-in."))
+        add_field(self.browser_controls, body, tr("Browser Address"), self.redirect)
         form.Add(self.browser_controls, 0, wx.EXPAND)
         self.credentials_controls = wx.BoxSizer(wx.VERTICAL)
-        self.user = text_field(body, "Amazon Email Address or Phone Number", style=wx.TE_PROCESS_ENTER)
-        self.password = text_field(body, "Password", style=wx.TE_PASSWORD | wx.TE_PROCESS_ENTER)
-        self.user_label = add_field(self.credentials_controls, body, "Amazon Email Address or Phone Number", self.user)
-        add_field(self.credentials_controls, body, "Password", self.password)
+        self.user = text_field(body, tr("Amazon Email Address or Phone Number"), style=wx.TE_PROCESS_ENTER)
+        self.password = text_field(body, tr("Password"), style=wx.TE_PASSWORD | wx.TE_PROCESS_ENTER)
+        self.user_label = add_field(self.credentials_controls, body, tr("Amazon Email Address or Phone Number"), self.user)
+        add_field(self.credentials_controls, body, tr("Password"), self.password)
         form.Add(self.credentials_controls, 0, wx.EXPAND)
         if self.library.frame.demo:
             self.user.SetValue("email@example.com")
@@ -623,9 +620,9 @@ class SignInDialog(wx.Dialog):
         form.Add(self.status, 0, wx.EXPAND | wx.BOTTOM, body.FromDIP(6))
         footer = wx.BoxSizer(wx.HORIZONTAL)
         footer.AddStretchSpacer()
-        cancel = button(self, "Cancel", self.Close)
+        cancel = button(self, tr("Cancel"), self.Close)
         self.SetEscapeId(cancel.GetId())
-        self.submit = button(self, "Sign In", self.sign_in)
+        self.submit = button(self, tr("Sign In"), self.sign_in)
         self.submit.SetDefault()
         footer.Add(cancel, 0, wx.RIGHT, self.FromDIP(6))
         footer.Add(self.submit)
@@ -656,7 +653,7 @@ class SignInDialog(wx.Dialog):
         self.method.Enable(self.android_source_id is None and not self.working)
         self.marketplace.Enable(not self.fixed_marketplace and not self.working)
         self.name.Enable(not self.reconnecting and not self.working)
-        caption = "Audible Username" if self.legacy.GetValue() else "Amazon Email Address or Phone Number"
+        caption = tr("Audible Username") if self.legacy.GetValue() else tr("Amazon Email Address or Phone Number")
         if self.user_label.GetLabel() != caption:
             self.user_label.SetLabel(caption)
             accessible_name(self.user, caption)
@@ -697,7 +694,7 @@ class SignInDialog(wx.Dialog):
 
     def busy(self, value):
         self.working = value
-        self.set_status("Contacting Audible…" if value else " ")
+        self.set_status(tr("Contacting Audible…") if value else " ")
         self.update_actions()
 
     def open_browser(self):
@@ -729,12 +726,12 @@ class SignInDialog(wx.Dialog):
                   opened, done=lambda: self.busy(False), cancel=self.cancel)
 
     def offer_to_copy_sign_in_link(self, url):
-        self.set_status("The default web browser could not open.")
+        self.set_status(tr("The default web browser could not open."))
         with wx.MessageDialog(
-            self, "Copy the sign-in link and paste it into your browser.",
-            "Could Not Open Web Browser", wx.YES_NO | wx.NO_DEFAULT | wx.ICON_WARNING,
+            self, tr("Copy the sign-in link and paste it into your browser."),
+            tr("Could Not Open Web Browser"), wx.YES_NO | wx.NO_DEFAULT | wx.ICON_WARNING,
         ) as dialog:
-            dialog.SetYesNoLabels("Copy Sign-In Link", "Cancel")
+            dialog.SetYesNoLabels(tr("Copy Sign-In Link"), tr("Cancel"))
             if dialog.ShowModal() != wx.ID_YES:
                 return
         clipboard = wx.TheClipboard
@@ -745,9 +742,9 @@ class SignInDialog(wx.Dialog):
             finally:
                 clipboard.Close()
         if copied:
-            self.set_status("Sign-in link copied. Paste it into your browser.")
+            self.set_status(tr("Sign-in link copied. Paste it into your browser."))
         else:
-            self.set_status("The sign-in link could not be copied. Try again.")
+            self.set_status(tr("The sign-in link could not be copied. Try again."))
 
     def sign_in(self):
         if self.working or not self.submit.IsEnabled():
@@ -772,7 +769,7 @@ class SignInDialog(wx.Dialog):
         else:
             fields = {"username": self.user.GetValue().strip(), "password": self.password.GetValue()}
             if not all(fields.values()):
-                wx.MessageBox("Enter your Audible sign-in and password.", "Sign In to Audible", wx.OK, self)
+                wx.MessageBox(tr("Enter your Audible sign-in and password."), tr("Sign In to Audible"), wx.OK, self)
                 return
             self.password.Clear()
             command = "credentialSignIn"
@@ -823,8 +820,8 @@ class SignInDialog(wx.Dialog):
                 return
             try:
                 if kind == "approval":
-                    answer = wx.MessageBox("Approve the Audible sign-in request, then choose OK.",
-                                           "Approve Sign-In", wx.OK | wx.CANCEL, self)
+                    answer = wx.MessageBox(tr("Approve the Audible sign-in request, then choose OK."),
+                                           tr("Approve Sign-In"), wx.OK | wx.CANCEL, self)
                     if answer == wx.OK:
                         response.append("")
                     return
@@ -855,7 +852,7 @@ class ImportAccountDialog(wx.Dialog):
     CLI_PROFILE, AUTH_FILE, OPEN_AUDIBLE = range(3)
 
     def __init__(self, parent, library):
-        super().__init__(parent, title="Import Account", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        super().__init__(parent, title=tr("Import Account"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.library = library
         self.client = library.client
         self.account_id = uuid.uuid4().hex
@@ -869,51 +866,52 @@ class ImportAccountDialog(wx.Dialog):
         self.window_layout = DialogLayout(self, (615, 460), (330, 250))
         body = self.window_layout.body
         gap = self.FromDIP(6)
-        self.mode = wx.Choice(body, choices=["CLI Profile", "Auth File", "OpenAudible"], name="Import source")
+        self.mode = wx.Choice(body, choices=[tr("CLI Profile"), tr("Auth File"), "OpenAudible"], name=tr("Import source"))
         self.mode.SetSelection(self.CLI_PROFILE)
         self.mode.Bind(wx.EVT_CHOICE, lambda event: self.sync_mode())
-        self.default_path = r"C:\Demo\.audible\config.toml" if library.frame.demo else str(cli_config_path())
-        self.path = text_field(body, "Configuration or Auth File", value=self.default_path)
+        demo_path = "/home/demo/.audible/config.toml" if wx.Platform == "__WXGTK__" else r"C:\Demo\.audible\config.toml"
+        self.default_path = demo_path if library.frame.demo else str(cli_config_path())
+        self.path = text_field(body, tr("Configuration or Auth File"), value=self.default_path)
         self.path.Bind(wx.EVT_TEXT, self.path_changed)
-        self.profile = wx.Choice(body, name="Profile")
+        self.profile = wx.Choice(body, name=tr("Profile"))
         self.profile.Bind(wx.EVT_CHOICE, lambda event: self.sync_profile())
-        self.name = text_field(body, "Account Name")
-        self.marketplace = wx.Choice(body, choices=["Use Marketplace in File", *MARKETPLACES.values()], name="Marketplace")
+        self.name = text_field(body, tr("Account Name"))
+        self.marketplace = wx.Choice(body, choices=[tr("Use Marketplace in File"), *MARKETPLACES.values()], name=tr("Marketplace"))
         self.marketplace.SetSelection(0)
-        self.password = text_field(body, "Audible CLI Password", style=wx.TE_PASSWORD)
+        self.password = text_field(body, tr("Audible CLI Password"), style=wx.TE_PASSWORD)
         self.password.Bind(wx.EVT_TEXT, lambda event: self.update_actions())
         form = wx.BoxSizer(wx.VERTICAL)
-        add_field(form, body, "Import Source", self.mode)
-        self.path_caption = wx.StaticText(body, label="Configuration or Auth File")
+        add_field(form, body, tr("Import Source"), self.mode)
+        self.path_caption = wx.StaticText(body, label=tr("Configuration or Auth File"))
         form.Add(self.path_caption, 0, wx.BOTTOM, self.FromDIP(4))
         path_row = wx.BoxSizer(wx.HORIZONTAL)
         path_row.Add(self.path, 1, wx.RIGHT, gap)
-        self.choose_button = button(body, "Choose…", self.choose)
+        self.choose_button = button(body, tr("Choose…"), self.choose)
         path_row.Add(self.choose_button, 0)
         form.Add(path_row, 0, wx.EXPAND | wx.BOTTOM, self.FromDIP(10))
         self.profile_row = wx.BoxSizer(wx.VERTICAL)
-        add_field(self.profile_row, body, "Profile", self.profile)
-        self.load = button(body, "Load Profiles", self.load_profiles)
+        add_field(self.profile_row, body, tr("Profile"), self.profile)
+        self.load = button(body, tr("Load Profiles"), self.load_profiles)
         self.profile_row.Add(self.load, 0, wx.BOTTOM, self.FromDIP(10))
         form.Add(self.profile_row, 0, wx.EXPAND)
-        add_field(form, body, "Account Name (optional)", self.name)
-        self.marketplace_caption = wx.StaticText(body, label="Marketplace")
+        add_field(form, body, tr("Account Name (optional)"), self.name)
+        self.marketplace_caption = wx.StaticText(body, label=tr("Marketplace"))
         form.Add(self.marketplace_caption, 0, wx.BOTTOM, self.FromDIP(4))
-        accessible_name(self.marketplace, "Marketplace")
+        accessible_name(self.marketplace, tr("Marketplace"))
         form.Add(self.marketplace, 0, wx.EXPAND | wx.BOTTOM, self.FromDIP(10))
         self.open_audible_marketplace = wx.StaticText(body, label=" ")
         form.Add(self.open_audible_marketplace, 0, wx.BOTTOM, self.FromDIP(10))
         self.password_row = wx.BoxSizer(wx.VERTICAL)
-        add_field(self.password_row, body, "Audible CLI Password (if encrypted)", self.password)
+        add_field(self.password_row, body, tr("Audible CLI Password (if encrypted)"), self.password)
         form.Add(self.password_row, 0, wx.EXPAND)
         self.status = wx.StaticText(body, label=" ")
         self.window_layout.wrap(self.status)
         form.Add(self.status, 0, wx.EXPAND | wx.BOTTOM, gap)
         row = wx.BoxSizer(wx.HORIZONTAL)
         row.AddStretchSpacer()
-        self.submit = button(self, "Import Account", self.import_account)
+        self.submit = button(self, tr("Import Account"), self.import_account)
         self.submit.SetDefault()
-        cancel = button(self, "Cancel", self.Close)
+        cancel = button(self, tr("Cancel"), self.Close)
         self.SetEscapeId(cancel.GetId())
         row.Add(cancel, 0, wx.RIGHT, gap)
         row.Add(self.submit)
@@ -935,7 +933,7 @@ class ImportAccountDialog(wx.Dialog):
     def sync_mode(self):
         source = self.mode.GetSelection()
         self.path.ChangeValue(self.default_path if source == self.CLI_PROFILE else "")
-        label = "Credentials File" if source == self.OPEN_AUDIBLE else "Configuration or Auth File"
+        label = tr("Credentials File") if source == self.OPEN_AUDIBLE else tr("Configuration or Auth File")
         self.path_caption.SetLabel(label)
         accessible_name(self.path, label)
         self.invalidate_source()
@@ -946,9 +944,9 @@ class ImportAccountDialog(wx.Dialog):
     def choose(self):
         source = self.mode.GetSelection()
         title, wildcard = {
-            self.CLI_PROFILE: ("Choose Audible CLI Configuration", "TOML files (*.toml)|*.toml|All files (*.*)|*.*"),
-            self.AUTH_FILE: ("Choose Auth File", "All files (*.*)|*.*"),
-            self.OPEN_AUDIBLE: ("Choose OpenAudible Credentials", "JSON files (*.json)|*.json|All files (*.*)|*.*"),
+            self.CLI_PROFILE: (tr("Choose Audible CLI Configuration"), tr("TOML files") + " (*.toml)|*.toml|" + tr("All files") + " (*.*)|*.*"),
+            self.AUTH_FILE: (tr("Choose Auth File"), tr("All files") + " (*.*)|*.*"),
+            self.OPEN_AUDIBLE: (tr("Choose OpenAudible Credentials"), tr("JSON files") + " (*.json)|*.json|" + tr("All files") + " (*.*)|*.*"),
         }[source]
         with wx.FileDialog(self, title, wildcard=wildcard, style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST) as dialog:
             if dialog.ShowModal() == wx.ID_OK:
@@ -999,7 +997,7 @@ class ImportAccountDialog(wx.Dialog):
                 if source == self.OPEN_AUDIBLE:
                     self.profile.Set([f'{item["name"]} ({MARKETPLACES[item["marketplace"]]})' for item in result])
                 else:
-                    self.profile.Set([item["name"] + (" (Default)" if item.get("isDefault") else "") for item in result])
+                    self.profile.Set([item["name"] + (tr(" (Default)") if item.get("isDefault") else "") for item in result])
                 if self.profiles:
                     primary = next((index for index, item in enumerate(result) if item.get("isDefault")), 0)
                     self.profile.SetSelection(primary)
@@ -1015,7 +1013,7 @@ class ImportAccountDialog(wx.Dialog):
                 self.status.SetLabel(str(error))
                 self.update_actions()
 
-        self.status.SetLabel("Reading account file…")
+        self.status.SetLabel(tr("Reading account file…"))
         self.update_actions()
         run_async(self, lambda: self.client.run(command, file=expanduser(path), cancel=reading),
                   loaded, failure=failed, cancel=reading)
@@ -1078,7 +1076,7 @@ class ImportAccountDialog(wx.Dialog):
         name = self.name.GetValue().strip()
         self.password.ChangeValue("")
         self.importing = True
-        self.status.SetLabel("Importing Audible account…")
+        self.status.SetLabel(tr("Importing Audible account…"))
         self.update_actions()
 
         def done():

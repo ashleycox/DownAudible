@@ -5,6 +5,7 @@ import tempfile
 from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 from pathlib import Path
 
+from .localization import tr
 from .archive import available_path
 from .media import (
     OUTPUT_FORMATS,
@@ -34,15 +35,15 @@ def _cue_text(value):
 def cue_sheet_data(path, probe):
     path = Path(path)
     if not supports_cue(path) or any(character in path.name for character in '\r\n"'):
-        raise MediaError('Choose an M4B, M4A, or MP3 file with a name that can be used in a CUE sheet.')
+        raise MediaError(tr('Choose an M4B, M4A, or MP3 file with a name that can be used in a CUE sheet.'))
     markers = probe.payload.get('chapters', ())
     if not markers:
-        raise MediaError('This audio file has no embedded chapter markers.')
+        raise MediaError(tr('This audio file has no embedded chapter markers.'))
     if len(markers) > 99:
-        raise MediaError('A CUE sheet can contain at most 99 chapters.')
+        raise MediaError(tr('A CUE sheet can contain at most 99 chapters.'))
     duration = _seconds(probe.audio.get('duration')) or _seconds(probe.payload.get('format', {}).get('duration'))
     if not duration:
-        raise MediaError('The audio file has no usable duration for a CUE sheet.')
+        raise MediaError(tr('The audio file has no usable duration for a CUE sheet.'))
 
     lines = []
     for tag, value in (('TITLE', probe.tags.get('title')),
@@ -55,10 +56,10 @@ def cue_sheet_data(path, probe):
     for number, marker in enumerate(markers, 1):
         start = _seconds(marker.get('start_time'))
         if start is None or start >= duration:
-            raise MediaError('A chapter starts outside the audio timeline.')
+            raise MediaError(tr('A chapter starts outside the audio timeline.'))
         frames = int((start * 75).to_integral_value(rounding=ROUND_HALF_UP))
         if frames <= previous or Decimal(frames) >= duration * 75:
-            raise MediaError('The chapter starts cannot be represented as distinct CUE indexes.')
+            raise MediaError(tr('The chapter starts cannot be represented as distinct CUE indexes.'))
         previous = frames
         minutes, remainder = divmod(frames, 60 * 75)
         seconds, frames = divmod(remainder, 75)
@@ -71,7 +72,7 @@ def cue_sheet_data(path, probe):
 def write_cue_sheet(path, tools, *, cancel=None):
     path = Path(path).absolute()
     if not supports_cue(path):
-        raise MediaError('Choose one M4B, M4A, or MP3 audio file.')
+        raise MediaError(tr('Choose one M4B, M4A, or MP3 audio file.'))
     revision = source_revision(path)
     data = cue_sheet_data(path, tools.probe(path, cancel=cancel))
     temporary = None
@@ -93,7 +94,7 @@ def write_cue_sheet(path, tools, *, cancel=None):
             except FileExistsError:
                 continue
             return target
-        raise MediaError('DownAudible could not save the CUE sheet to an unused filename.')
+        raise MediaError(tr('DownAudible could not save the CUE sheet to an unused filename.'))
     finally:
         if temporary is not None:
             temporary.unlink(missing_ok=True)

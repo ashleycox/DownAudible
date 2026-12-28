@@ -39,7 +39,7 @@ extension WorkspaceModel {
             if saved.revision == plan.nextRevision {
                 try plan.document.write(old.storage, replacing: saved.revision, mediaRoot: old.root)
             } else if saved.revision != plan.document.revision {
-                throw LiveLibrary.Failure("The library changed during recovery. Check the original drive.")
+                throw LiveLibrary.Failure(tr("The library changed during recovery. Check the original drive."))
             }
         } else if let saved = try? LiveLibrary.read(plan.target.storage, expecting: old.id),
                   saved.revision == plan.nextRevision {
@@ -86,7 +86,7 @@ extension WorkspaceModel {
                 // File checks retry the save. Report a continuing failure only once.
                 guard self.lastLibrarySaveError != error.localizedDescription else { return }
                 self.lastLibrarySaveError = error.localizedDescription
-                self.show("Couldn’t save the library", error: error)
+                self.show(tr("Couldn’t save the library"), error: error)
             }
         }
         #endif
@@ -153,11 +153,11 @@ extension WorkspaceModel {
                         defer { withExtendedLifetime(lock) {} }
                         try await restoreMove(plan, live: false)
                     } else { try FileManager.default.removeItem(at: recovery) }
-                    notice = Notice(title: "Interrupted Library Move",
-                                    message: "Review both folders before removing any duplicate files. The last saved location is \(saved.root.path).")
+                    notice = Notice(title: tr("Interrupted Library Move"),
+                                    message: tr("Review both folders before removing any duplicate files. The last saved location is {0}.", saved.root.path))
                 } catch {
                     let prompt = NSAlert(error: error)
-                    prompt.informativeText = "Reconnect the library drive and reopen DownAudible to recover the interrupted move."
+                    prompt.informativeText = tr("Reconnect the library drive and reopen DownAudible to recover the interrupted move.")
                     prompt.runModal()
                     NSApp.terminate(nil)
                     return false
@@ -171,9 +171,9 @@ extension WorkspaceModel {
                     return true
                 } catch {
                     let prompt = NSAlert()
-                    prompt.messageText = "Can’t Open Library"
+                    prompt.messageText = tr("Can’t Open Library")
                     prompt.informativeText = "\(target.root.path)\n\(error.localizedDescription)"
-                    for title in ["Retry", "Locate…", "Choose Library…", "Quit"] { prompt.addButton(withTitle: title) }
+                    for title in [tr("Retry"), tr("Locate…"), tr("Choose Library…"), tr("Quit")] { prompt.addButton(withTitle: title) }
                     switch prompt.runModal().rawValue {
                     case 1000: continue
                     case 1001:
@@ -192,7 +192,7 @@ extension WorkspaceModel {
             do {
                 try await flushLibrary()
                 if await chooseLibrary(starting: true) { return true }
-            } catch { show("Couldn’t prepare the local library", error: error) }
+            } catch { show(tr("Couldn’t prepare the local library"), error: error) }
         }
         return true
     }
@@ -200,15 +200,15 @@ extension WorkspaceModel {
     @discardableResult
     func chooseLibrary(starting: Bool = false) async -> Bool {
         guard starting || (canRemoveAccounts && !changingLibrary && shelfTask == nil && !hasPendingQueueWrite) else {
-            notice = Notice(title: "Library Busy", message: "Wait for current transfers and uploads to finish.")
+            notice = Notice(title: tr("Library Busy"), message: tr("Wait for current transfers and uploads to finish."))
             return false
         }
         let prompt = NSAlert()
-        prompt.messageText = "Choose Library"
-        prompt.informativeText = "Choose the folder containing DownAudible Library, or create a library in a new folder."
-        for title in ["Open Library…", "Create Library…", "Cancel"] { prompt.addButton(withTitle: title) }
+        prompt.messageText = tr("Choose Library")
+        prompt.informativeText = tr("Choose the folder containing DownAudible Library, or create a library in a new folder.")
+        for title in [tr("Open Library…"), tr("Create Library…"), tr("Cancel")] { prompt.addButton(withTitle: title) }
         let local: Location? = Self.load("LocalLibrary", from: defaults)
-        if local != nil { prompt.addButton(withTitle: "Open Local Library") }
+        if local != nil { prompt.addButton(withTitle: tr("Open Local Library")) }
         let answer = prompt.runModal().rawValue
         do {
             let chosen: Location
@@ -231,7 +231,7 @@ extension WorkspaceModel {
             }
             try await loadLibrary(chosen, starting: starting)
             return true
-        } catch { show("Couldn’t open the library", error: error); return false }
+        } catch { show(tr("Couldn’t open the library"), error: error); return false }
     }
 
     func loadLibrary(_ target: Location, starting: Bool) async throws {
@@ -240,10 +240,10 @@ extension WorkspaceModel {
         catch {
             guard LiveLibrary.exists(target.storage) else { throw error }
             let alert = NSAlert()
-            alert.messageText = "Open Library Read Only?"
+            alert.messageText = tr("Open Library Read Only?")
             alert.informativeText = error.localizedDescription
-            alert.addButton(withTitle: "Open Read Only")
-            alert.addButton(withTitle: "Cancel")
+            alert.addButton(withTitle: tr("Open Read Only"))
+            alert.addButton(withTitle: tr("Cancel"))
             guard alert.runModal() == .alertFirstButtonReturn else { throw error }
         }
         let recovering = FileManager.default.fileExists(atPath: target.pendingArchive.path)
@@ -361,21 +361,21 @@ extension WorkspaceModel {
         guard relocating || target.portable != old.portable else { return true }
         guard !changingLibrary, !isTransferring, !isRefreshing, !isScanning, !accountBusy, !readOnlyLibrary, !hasPendingQueueWrite,
               shelfTask == nil, libraryAvailable else {
-            notice = Notice(title: "Library Busy or Unavailable", message: "Check the library location and wait for active jobs to finish.")
+            notice = Notice(title: tr("Library Busy or Unavailable"), message: tr("Check the library location and wait for active jobs to finish."))
             return false
         }
         if (relocating || target.portable) && LiveLibrary.exists(destination) {
             let prompt = NSAlert()
-            prompt.messageText = "Open the library in this folder?"
-            prompt.informativeText = "This folder already has a DownAudible library. The libraries will stay separate."
-            prompt.addButton(withTitle: "Open Library")
-            prompt.addButton(withTitle: "Cancel")
+            prompt.messageText = tr("Open the library in this folder?")
+            prompt.informativeText = tr("This folder already has a DownAudible library. The libraries will stay separate.")
+            prompt.addButton(withTitle: tr("Open Library"))
+            prompt.addButton(withTitle: tr("Cancel"))
             if prompt.runModal() == .alertFirstButtonReturn {
                 do {
                     let document = try LiveLibrary.open(destination, mediaRoot: destination)
                     try await flushLibrary()
                     try await loadLibrary(.init(id: document.libraryID, root: destination, portable: true), starting: false)
-                } catch { show("Couldn’t open the library", error: error) }
+                } catch { show(tr("Couldn’t open the library"), error: error) }
             }
             return false
         }
@@ -405,13 +405,14 @@ extension WorkspaceModel {
             if relocating && (!files.isEmpty || old.portable) {
                 let bytes = managed.flatMap(\.sizes).reduce(Int64(0)) { $0 + Int64($1) }
                 let prompt = NSAlert()
-                prompt.messageText = "Move Library Files?"
-                prompt.informativeText = """
-                \(files.count) managed files (\(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))) to \(destination.path).
-                \(groups.count - managed.count) linked or unowned groups stay in place. Using the new folder for new files only leaves existing books dependent on the old drive.
-                \(target.portable ? "The catalogue moves to the new folder." : "The catalogue stays on this Mac.")
-                """
-                for title in ["Move Files", "Use for New Files Only", "Cancel"] { prompt.addButton(withTitle: title) }
+                prompt.messageText = tr("Move Library Files?")
+                prompt.informativeText = tr(
+                    "{0} managed files ({1}) to {2}.\n{3} linked or unowned groups stay in place. Using the new folder for new files only leaves existing books dependent on the old drive.\n{4}",
+                    files.count, ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file), destination.path,
+                    groups.count - managed.count, target.portable ? tr("The catalogue moves to the new folder.")
+                        : tr("The catalogue stays on this Mac.")
+                )
+                for title in [tr("Move Files"), tr("Use for New Files Only"), tr("Cancel")] { prompt.addButton(withTitle: title) }
                 switch prompt.runModal() {
                 case .alertFirstButtonReturn: move = true
                 case .alertSecondButtonReturn: break
@@ -488,11 +489,11 @@ extension WorkspaceModel {
                 do { try await restoreMove(recovery, live: true) }
                 catch {
                     readOnlyLibrary = true
-                    show("Reconnect the drive and reopen DownAudible to finish recovery", error: error)
+                    show(tr("Reconnect the drive and reopen DownAudible to finish recovery"), error: error)
                     return false
                 }
             }
-            show("Check the library location and remaining files", error: error)
+            show(tr("Check the library location and remaining files"), error: error)
             return false
         }
     }

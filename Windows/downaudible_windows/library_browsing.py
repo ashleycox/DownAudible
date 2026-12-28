@@ -3,6 +3,7 @@ from datetime import date, datetime, time, timezone
 import re
 import unicodedata
 
+from .localization import tr
 from .library_catalog import access_label, progress_label
 
 
@@ -35,7 +36,7 @@ def display_time(seconds):
     if seconds is None:
         return ""
     hours, minutes = divmod(int(seconds) // 60, 60)
-    return f"{hours} hr {minutes} min" if hours else f"{minutes} min"
+    return tr("{0} hr {1} min", hours, minutes) if hours else tr("{0} min", minutes)
 
 
 def display_cell(book, field, status_for):
@@ -65,10 +66,10 @@ def filter_value(field, text):
     value = text.strip()
     if field == "releaseYear" and value:
         if not re.fullmatch(r"\+?[0-9]+", value):
-            raise ValueError("Enter a release year from 1 through 9999.")
+            raise ValueError(tr("Enter a release year from 1 through 9999."))
         year = value.lstrip("+").lstrip("0")
         if not 1 <= len(year) <= 4:
-            raise ValueError("Enter a release year from 1 through 9999.")
+            raise ValueError(tr("Enter a release year from 1 through 9999."))
         return year
     return value
 

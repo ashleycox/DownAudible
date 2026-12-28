@@ -31,10 +31,10 @@ final class WorkspaceModel {
 
         var description: String {
             switch self {
-            case .missing: "Missing audio across the loaded library."
-            case .entireLibrary: "Eligible titles across the loaded library."
-            case .visibleResults: "Only the titles currently shown in the library table."
-            case .selectedBooks: "Only the selected titles."
+            case .missing: tr("Missing audio across the loaded library.")
+            case .entireLibrary: tr("Eligible titles across the loaded library.")
+            case .visibleResults: tr("Only the titles currently shown in the library table.")
+            case .selectedBooks: tr("Only the selected titles.")
             }
         }
     }
@@ -47,11 +47,11 @@ final class WorkspaceModel {
     private enum AccountError: LocalizedError {
         case busy
 
-        var errorDescription: String? { "Wait for the current account operation to finish, then try again." }
+        var errorDescription: String? { tr("Wait for the current account operation to finish, then try again.") }
     }
 
     private struct IgnoredDownloadsError: LocalizedError {
-        var errorDescription: String? { "Untick Ignore Downloads for the titles you want to download." }
+        var errorDescription: String? { tr("Untick Ignore Downloads for the titles you want to download.") }
     }
 
     var automation: AutomationPreferences {
@@ -67,7 +67,7 @@ final class WorkspaceModel {
     var organiseUndo = false
     var metadataBook: AudibleBook?
     var maintenanceBusy = false
-    var automationSummary = "Ready"
+    var automationSummary = tr("Ready")
     var showApplet = false { didSet { defaults.set(showApplet, forKey: "ShowApplet") } }
     @ObservationIgnored var automationTask: Task<Void, Never>?
     @ObservationIgnored var nextAutomation = Date.now
@@ -254,7 +254,7 @@ final class WorkspaceModel {
     var isFinishingForQuit = false
     var acceptingDownloadRunID: UUID?
 
-    static let legacyBooksImportError = "The files were saved. Books couldn’t open them."
+    static let legacyBooksImportError = tr("The files were saved. Books couldn’t open them.")
 
     let defaults: UserDefaults
     let audible: AudibleClient
@@ -482,7 +482,7 @@ final class WorkspaceModel {
                 try await activate(account)
             }
         } catch {
-            show("Couldn’t open the saved session", error: error)
+            show(tr("Couldn’t open the saved session"), error: error)
         }
         startBackgroundLibraryRefresh()
         startAutomation()
@@ -498,7 +498,7 @@ final class WorkspaceModel {
     ) async {
         guard canSwitchAccounts, signIn == nil else { return }
         if let existing, !canChangeAndroidSignIn(for: existing) {
-            show("Couldn’t start sign-in", error: AccountError.busy)
+            show(tr("Couldn’t start sign-in"), error: AccountError.busy)
             return
         }
         signInBusy = true
@@ -511,7 +511,7 @@ final class WorkspaceModel {
             )
             pendingAccount = (account, existing)
         } catch {
-            show("Couldn’t start sign-in", error: error)
+            show(tr("Couldn’t start sign-in"), error: error)
         }
     }
 
@@ -520,11 +520,11 @@ final class WorkspaceModel {
         guard !signInBusy, signIn?.url == attempt.url, let pendingAccount else { return false }
         guard let url = URL(string: redirect.trimmingCharacters(in: .whitespacesAndNewlines)),
               url.scheme?.lowercased() == "https", url.host() != nil else {
-            show("Check the address", error: AudibleError.invalidRedirect)
+            show(tr("Check the address"), error: AudibleError.invalidRedirect)
             return false
         }
         if let existing = pendingAccount.matching, !canChangeAndroidSignIn(for: existing) {
-            show("Couldn’t finish sign-in", error: AccountError.busy)
+            show(tr("Couldn’t finish sign-in"), error: AccountError.busy)
             return false
         }
         signInBusy = true
@@ -543,7 +543,7 @@ final class WorkspaceModel {
                [.accountMismatch, .accountVerification, .signInFailed].contains(failure) {
                 cancelBrowserSignIn(attempt)
             }
-            show("Couldn’t sign in", error: error)
+            show(tr("Couldn’t sign in"), error: error)
             return false
         }
     }
@@ -597,7 +597,7 @@ final class WorkspaceModel {
         do {
             try await activate(account)
         } catch {
-            show("Couldn’t open this account", error: error)
+            show(tr("Couldn’t open this account"), error: error)
         }
     }
 
@@ -607,7 +607,7 @@ final class WorkspaceModel {
             try client(for: account).signOut()
             finishSigningOut(account)
         } catch {
-            show("Couldn’t sign out", error: error)
+            show(tr("Couldn’t sign out"), error: error)
         }
     }
 
@@ -677,7 +677,7 @@ final class WorkspaceModel {
             }
             try await catalogStore.save(catalogSnapshots)
         } catch {
-            show("Couldn’t remove the account", error: error)
+            show(tr("Couldn’t remove the account"), error: error)
         }
     }
 
@@ -756,19 +756,19 @@ final class WorkspaceModel {
 
     static func titleRuleConfirmation(_ rule: LibraryTitlePreferences.Rule, titles: [LibraryTitlePreferences.Title]) -> NSAlert {
         let alert = NSAlert()
-        let title = titles.count == 1 ? "“\(titles[0].name)”" : "\(titles.count.formatted()) books"
+        let title = titles.count == 1 ? "“\(titles[0].name)”" : tr("{0} books", titles.count.formatted())
         switch rule {
         case .hidden:
-            alert.messageText = "Hide \(title) from the library?"
-            alert.informativeText = "Hidden titles stay eligible for whole-library downloads. Use the Hidden Titles filter to find and unhide them."
+            alert.messageText = tr("Hide {0} from the library?", title)
+            alert.informativeText = tr("Hidden titles stay eligible for whole-library downloads. Use the Hidden Titles filter to find and unhide them.")
         case .ignored:
-            alert.messageText = "Ignore downloads for \(title)?"
-            alert.informativeText = "DownAudible skips these titles for new audio downloads. Untick Ignore Downloads to include them again."
+            alert.messageText = tr("Ignore downloads for {0}?", title)
+            alert.informativeText = tr("DownAudible skips these titles for new audio downloads. Untick Ignore Downloads to include them again.")
         }
         alert.addButton(withTitle: rule.enableLabel(for: titles.count))
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: tr("Cancel"))
         alert.showsSuppressionButton = true
-        alert.suppressionButton?.title = "Don’t ask again"
+        alert.suppressionButton?.title = tr("Don’t ask again")
         return alert
     }
 
@@ -967,7 +967,7 @@ final class WorkspaceModel {
         guard !targets.isEmpty, !readOnlyLibrary, libraryAvailable else { return }
         if let start = apiOptions.purchaseStart, let end = apiOptions.purchaseEnd,
            Calendar.current.compare(start, to: end, toGranularity: .day) == .orderedDescending {
-            let message = "Choose a purchase end date on or after the start date in Settings > Library."
+            let message = tr("Choose a purchase end date on or after the start date in Settings > Library.")
             for account in targets { catalogRefreshFailed(message, for: account.id) }
             return
         }
@@ -1012,7 +1012,7 @@ final class WorkspaceModel {
             do {
                 try await catalogStore.save(catalogSnapshots)
             } catch {
-                show("Couldn’t save the offline library", error: error)
+                show(tr("Couldn’t save the offline library"), error: error)
             }
         }
         if !Task.isCancelled, let activeAccountID, targets.contains(where: { $0.id == activeAccountID }) {
@@ -1152,7 +1152,7 @@ final class WorkspaceModel {
         } catch is CancellationError {
             return
         } catch {
-            show("Couldn’t scan the folder", error: error)
+            show(tr("Couldn’t scan the folder"), error: error)
         }
     }
 
@@ -1213,13 +1213,13 @@ final class WorkspaceModel {
             var added = Set<LocalAudioFile.ID>()
             localFiles += new.filter { !existing.contains($0.id) && added.insert($0.id).inserted }
             if let first = failed.first {
-                let title = failed.count == 1 ? "Couldn’t open \(first.url.lastPathComponent)" : "Couldn’t open some items"
+                let title = failed.count == 1 ? tr("Couldn’t open {0}", first.url.lastPathComponent) : tr("Couldn’t open some items")
                 show(title, error: first.error)
             }
         } catch is CancellationError {
             return
         } catch {
-            show("Couldn’t open the audio files", error: error)
+            show(tr("Couldn’t open the audio files"), error: error)
         }
     }
 
@@ -1237,7 +1237,7 @@ final class WorkspaceModel {
                   !isRefreshing, !isScanning, !isCheckingFiles else { return }
             let missing = missingBooks
             guard !missing.isEmpty else {
-                notice = Notice(title: "Library is up to date", message: "Every eligible title has a saved or matched audio file.")
+                notice = Notice(title: tr("Library is up to date"), message: tr("Every eligible title has a saved or matched audio file."))
                 return
             }
             if customizing {
@@ -1256,9 +1256,9 @@ final class WorkspaceModel {
             return
         }
         let ignored = books.count - eligible.count
-        var message = "\(scope.description) The batch uses your saved download options."
+        var message = tr("{0} The batch uses your saved download options.", scope.description)
         if ignored > 0 {
-            message += ignored == 1 ? " One ignored title will be skipped." : " \(ignored.formatted()) ignored titles will be skipped."
+            message += ignored == 1 ? tr(" One ignored title will be skipped.") : tr(" {0} ignored titles will be skipped.", ignored.formatted())
         }
         guard confirmLibraryDownload(
             count: eligible.count, message: message
@@ -1266,7 +1266,7 @@ final class WorkspaceModel {
         let loadedIDs = Set(self.books.map(\.id))
         guard activeAccountID == accountID, canRequestDownloads,
               eligible.allSatisfy({ loadedIDs.contains($0.id) }) else {
-            notice = Notice(title: "The batch could not start", message: "The library or download queue changed. Review your titles and choose the download again.")
+            notice = Notice(title: tr("The batch could not start"), message: tr("The library or download queue changed. Review your titles and choose the download again."))
             return
         }
         requestDownloads(eligible, ensureAudio: ensureAudio)
@@ -1284,11 +1284,11 @@ final class WorkspaceModel {
         guard let accountID = activeAccountID, let runID = acceptingDownloadRunID else { return }
         let additions = downloadQueueAdditions(from: books)
         guard !additions.isEmpty, confirmLibraryDownload(
-            count: additions.count, message: "These audiobooks use the running batch’s destination and options.", appending: true
+            count: additions.count, message: tr("These audiobooks use the running batch’s destination and options."), appending: true
         ) else { return }
         guard activeAccountID == accountID, acceptingDownloadRunID == runID,
               downloadQueueAdditions(from: additions).count == additions.count else {
-            notice = Notice(title: "Couldn’t add the audiobooks", message: "The running batch changed or finished. Review your titles and choose a download again.")
+            notice = Notice(title: tr("Couldn’t add the audiobooks"), message: tr("The running batch changed or finished. Review your titles and choose a download again."))
             return
         }
         addToDownloadQueue(additions)
@@ -1296,11 +1296,11 @@ final class WorkspaceModel {
 
     private func confirmLibraryDownload(count: Int, message: String, appending: Bool = false) -> Bool {
         let alert = NSAlert()
-        let titles = count == 1 ? "1 Audiobook" : "\(count.formatted()) Audiobooks"
-        alert.messageText = appending ? "Add \(titles) to Queue?" : "Download \(titles)?"
+        let titles = count == 1 ? tr("1 Audiobook") : tr("{0} Audiobooks", count.formatted())
+        alert.messageText = appending ? tr("Add {0} to Queue?", titles) : tr("Download {0}?", titles)
         alert.informativeText = message
-        alert.addButton(withTitle: appending ? "Add to Queue" : "Download")
-        alert.addButton(withTitle: "Cancel")
+        alert.addButton(withTitle: appending ? tr("Add to Queue") : tr("Download"))
+        alert.addButton(withTitle: tr("Cancel"))
         return alert.runModal() == .alertFirstButtonReturn
     }
 
@@ -1323,7 +1323,7 @@ final class WorkspaceModel {
         var options = downloadOptions
         if ensureAudio { options.downloadAudio = true }
         guard options.hasSelection else {
-            notice = Notice(title: "Choose What to Download", message: "Use a Download As command or choose what to save in Downloads settings.")
+            notice = Notice(title: tr("Choose What to Download"), message: tr("Use a Download As command or choose what to save in Downloads settings."))
             return
         }
         startDownloads(for: books, options: options)
@@ -1339,7 +1339,7 @@ final class WorkspaceModel {
               let account = activeAccount else { return }
         let books = eligibleDownloads(books, includesAudio: options.downloadAudio)
         guard !books.isEmpty else {
-            show("Downloads Ignored", error: IgnoredDownloadsError())
+            show(tr("Downloads Ignored"), error: IgnoredDownloadsError())
             return
         }
         let work = books.map { book in
@@ -1353,7 +1353,7 @@ final class WorkspaceModel {
         let destination = archiveLayout ?? layout
         let conversion = conversion ?? conversionPreferences
         if options.makesConversion, let issue = shelfSettings.autoUpload ? conversion.presetError : conversion.configurationError {
-            notice = Notice(title: "Check Conversion Settings", message: issue)
+            notice = Notice(title: tr("Check Conversion Settings"), message: issue)
             return
         }
         if rememberOptions, destination.root.standardizedFileURL != outputDirectory.standardizedFileURL {
@@ -1389,14 +1389,14 @@ final class WorkspaceModel {
         let missing = candidates.filter { saved[$0.id]?.hasPDF != true }
         guard !Task.isCancelled, canRequestDownloads, activeAccount?.id == account.id, layout == destination else { return }
         guard !missing.isEmpty else {
-            notice = Notice(title: "No Missing PDFs", message: "The loaded library has no unsaved companion PDFs in this archive.")
+            notice = Notice(title: tr("No Missing PDFs"), message: tr("The loaded library has no unsaved companion PDFs in this archive."))
             return
         }
         let alert = NSAlert()
-        alert.messageText = missing.count == 1 ? "Download 1 Missing PDF?" : "Download \(missing.count.formatted()) Missing PDFs?"
-        alert.informativeText = "DownAudible will save the companion PDFs and keep existing audio files."
-        alert.addButton(withTitle: "Download PDFs")
-        alert.addButton(withTitle: "Cancel")
+        alert.messageText = missing.count == 1 ? tr("Download 1 Missing PDF?") : tr("Download {0} Missing PDFs?", missing.count.formatted())
+        alert.informativeText = tr("DownAudible will save the companion PDFs and keep existing audio files.")
+        alert.addButton(withTitle: tr("Download PDFs"))
+        alert.addButton(withTitle: tr("Cancel"))
         guard alert.runModal() == .alertFirstButtonReturn, canRequestDownloads,
               activeAccount?.id == account.id, layout == destination else { return }
         var options = DownloadOptions()
@@ -1421,7 +1421,7 @@ final class WorkspaceModel {
     func startConversion(_ files: [LocalAudioFile]) async {
         let needsActivationBytes = files.contains { $0.format == "aax" }
         guard !needsActivationBytes || hasValidActivationBytes else {
-            show("Check the activation bytes", error: ArchiveError.invalidActivation)
+            show(tr("Check the activation bytes"), error: ArchiveError.invalidActivation)
             return
         }
         let account = activeAccount
@@ -1466,7 +1466,7 @@ final class WorkspaceModel {
         guard let first = ordered.first else { return }
         let usesActivation = ordered.contains { $0.format == "aax" }
         guard !usesActivation || hasValidActivationBytes else {
-            show("Check the activation bytes", error: ArchiveError.invalidActivation)
+            show(tr("Check the activation bytes"), error: ArchiveError.invalidActivation)
             return
         }
         let firstTitle = ArchiveTitle(first)
@@ -1657,7 +1657,7 @@ final class WorkspaceModel {
         do {
             try await AppleBooks.open(files, activate: true)
         } catch {
-            show("Couldn’t open files in Books", error: error)
+            show(tr("Couldn’t open files in Books"), error: error)
         }
     }
 
@@ -1665,19 +1665,11 @@ final class WorkspaceModel {
 
     static func retryFolderAlert(_ folders: [URL], current: URL) -> NSAlert {
         let prompt = NSAlert()
-        prompt.messageText = "Where should DownAudible save these downloads?"
-        prompt.informativeText = """
-        Current folder
-        \(current.path)
-
-        Saved for these downloads
-        \(folders.map(\.path).joined(separator: "\n"))
-
-        Switching folders leaves the original partial audio in place and resumes any partial audio in the current folder.
-        """
-        prompt.addButton(withTitle: "Use Current Folder")
-        prompt.addButton(withTitle: folders.count == 1 ? "Use Original Folder" : "Use Original Folders")
-        prompt.addButton(withTitle: "Cancel")
+        prompt.messageText = tr("Where should DownAudible save these downloads?")
+        prompt.informativeText = tr("Current folder\n{0}\n\nSaved for these downloads\n{1}\n\nSwitching folders leaves the original partial audio in place and resumes any partial audio in the current folder.", current.path, folders.map(\.path).joined(separator: "\n"))
+        prompt.addButton(withTitle: tr("Use Current Folder"))
+        prompt.addButton(withTitle: folders.count == 1 ? tr("Use Original Folder") : tr("Use Original Folders"))
+        prompt.addButton(withTitle: tr("Cancel"))
         return prompt
     }
 
@@ -1697,11 +1689,11 @@ final class WorkspaceModel {
         let retained = redirected.isEmpty ? folders : folders.filter { !different.contains($0) }
         if restart && !retained.isEmpty {
             let prompt = NSAlert()
-            prompt.messageText = "Restart the downloads staying in their original folder?"
-            prompt.informativeText = "This removes their partial audio. Files already saved stay available.\n\n"
+            prompt.messageText = tr("Restart the downloads staying in their original folder?")
+            prompt.informativeText = tr("This removes their partial audio. Files already saved stay available.\n\n")
                 + retained.map(\.path).joined(separator: "\n")
-            prompt.addButton(withTitle: "Restart Downloads").hasDestructiveAction = true
-            prompt.addButton(withTitle: "Cancel")
+            prompt.addButton(withTitle: tr("Restart Downloads")).hasDestructiveAction = true
+            prompt.addButton(withTitle: tr("Cancel"))
             guard prompt.runModal() == .alertFirstButtonReturn else { return nil }
         }
         return redirected
@@ -1719,7 +1711,7 @@ final class WorkspaceModel {
         }
         guard !selected.isEmpty else { return }
         guard batch.layout.isValid else {
-            show("Check the folder and filename templates", error: ArchiveError.invalidTemplate)
+            show(tr("Check the folder and filename templates"), error: ArchiveError.invalidTemplate)
             return
         }
         let current = outputDirectory
@@ -1739,7 +1731,7 @@ final class WorkspaceModel {
         }
         if selected.contains(where: { batch.work[$0].acceptsEnteredActivation }) {
             guard hasValidActivationBytes else {
-                show("Check the activation bytes", error: ArchiveError.invalidActivation)
+                show(tr("Check the activation bytes"), error: ArchiveError.invalidActivation)
                 return
             }
             batch.activation = enteredActivationBytes
@@ -1792,7 +1784,7 @@ final class WorkspaceModel {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [.plainText]
         panel.nameFieldStringValue = "DownAudible Transfers.txt"
-        panel.prompt = "Choose"
+        panel.prompt = tr("Choose")
         if panel.runModal() == .OK { transferPreferences.logFile = panel.url }
     }
 
@@ -1803,15 +1795,15 @@ final class WorkspaceModel {
         let name = visibleBooks == nil ? "Audible Library" : "Audible Library Results"
         panel.nameFieldStringValue = "\(name).\(format.rawValue)"
         if visibleBooks != nil {
-            panel.message = titles.count == 1 ? "Export the visible audiobook."
-                : "Export the \(titles.count.formatted()) visible audiobooks."
+            panel.message = titles.count == 1 ? tr("Export the visible audiobook.")
+                : tr("Export the {0} visible audiobooks.", titles.count.formatted())
         }
-        panel.prompt = "Export"
+        panel.prompt = tr("Export")
         guard panel.runModal() == .OK, let path = panel.url else { return }
         do {
             try await format.write(titles, to: path)
         } catch {
-            show("Couldn’t export the library", error: error)
+            show(tr("Couldn’t export the library"), error: error)
         }
     }
 
@@ -1992,7 +1984,7 @@ final class WorkspaceModel {
             let sheet = try await CueSheet.write(for: url)
             NSWorkspace.shared.activateFileViewerSelecting([sheet])
         } catch {
-            show("Couldn’t export the CUE sheet", error: error)
+            show(tr("Couldn’t export the CUE sheet"), error: error)
         }
     }
 
@@ -2039,8 +2031,8 @@ final class WorkspaceModel {
 
     func showShelfChoiceWarning() {
         let alert = NSAlert()
-        alert.messageText = "Choose a conversion in Audiobookshelf settings"
-        alert.informativeText = "The selected conversion was removed. No substitute was uploaded."
+        alert.messageText = tr("Choose a conversion in Audiobookshelf settings")
+        alert.informativeText = tr("The selected conversion was removed. No substitute was uploaded.")
         alert.runModal()
     }
 
@@ -2051,15 +2043,15 @@ final class WorkspaceModel {
             var output: ConversionPreferences?
             if conversionPreferences.outputs.count > 1 || conversionPreferences.uploadOutput == nil {
                 let choice = NSAlert()
-                choice.messageText = "Choose a conversion to upload"
+                choice.messageText = tr("Choose a conversion to upload")
                 let picker = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 320, height: 26))
                 let settings = conversionPreferences
                 picker.addItems(withTitles: settings.outputs.indices.map { settings.label(at: $0) })
                 picker.selectItem(at: settings.outputs.firstIndex { $0.outputID == settings.uploadID } ?? 0)
-                picker.setAccessibilityLabel("Conversion to upload")
+                picker.setAccessibilityLabel(tr("Conversion to upload"))
                 choice.accessoryView = picker
-                choice.addButton(withTitle: "Upload")
-                choice.addButton(withTitle: "Cancel")
+                choice.addButton(withTitle: tr("Upload"))
+                choice.addButton(withTitle: tr("Cancel"))
                 guard choice.runModal() == .alertFirstButtonReturn else { return }
                 output = settings.outputs[picker.indexOfSelectedItem]
             }
@@ -2076,13 +2068,13 @@ final class WorkspaceModel {
             showShelfUploads = true
             sendShelfUploads()
         } catch {
-            show("Couldn’t queue Audiobookshelf uploads", error: error)
+            show(tr("Couldn’t queue Audiobookshelf uploads"), error: error)
         }
     }
 
     func refreshShelfUploads() async {
         do { shelfUploads = try await shelfQueue.list() } catch {
-            show("Couldn’t read the Audiobookshelf queue", error: error)
+            show(tr("Couldn’t read the Audiobookshelf queue"), error: error)
         }
     }
 
@@ -2093,7 +2085,7 @@ final class WorkspaceModel {
             await refreshShelfUploads()
             sendShelfUploads()
         } catch {
-            show("Couldn’t retry Audiobookshelf uploads", error: error)
+            show(tr("Couldn’t retry Audiobookshelf uploads"), error: error)
         }
     }
 
@@ -2102,7 +2094,7 @@ final class WorkspaceModel {
             try await shelfQueue.clearSent()
             await refreshShelfUploads()
         } catch {
-            show("Couldn’t clear completed Audiobookshelf uploads", error: error)
+            show(tr("Couldn’t clear completed Audiobookshelf uploads"), error: error)
         }
     }
 
@@ -2123,7 +2115,7 @@ final class WorkspaceModel {
                     await refreshShelfUploads()
                 }
             } catch {
-                show("Couldn’t send Audiobookshelf uploads", error: error)
+                show(tr("Couldn’t send Audiobookshelf uploads"), error: error)
             }
             await refreshShelfUploads()
         }
@@ -2176,7 +2168,7 @@ extension WorkspaceModel {
             guard current == layout, account.id == activeAccountID, !Task.isCancelled, !isTransferring,
                   audioImport == nil, !automatic || canRemoveAccounts else { return }
             guard !choices.isEmpty else {
-                if !automatic { notice = Notice(title: "Scan Complete", message: "No unrecognised audiobook files were found.") }
+                if !automatic { notice = Notice(title: tr("Scan Complete"), message: tr("No unrecognised audiobook files were found.")) }
                 return
             }
             var reviewed = dismissed
@@ -2186,13 +2178,13 @@ extension WorkspaceModel {
             save(reviewed, as: key)
             audioImport = AudioImport(directory: folder, account: account.id, layout: current, choices: choices)
         } catch {
-            if !automatic { show("Couldn’t scan the folder", error: error) }
+            if !automatic { show(tr("Couldn’t scan the folder"), error: error) }
         }
     }
 
     func applyImport(_ request: AudioImport, action: AudioImport.Action) async {
         guard canRemoveAccounts, let account = activeAccount, account.id == request.account,
-              layout == request.layout else { show("Review the files again", error: BookFilesError.stale); return }
+              layout == request.layout else { show(tr("Review the files again"), error: BookFilesError.stale); return }
         isScanning = true
         defer { isScanning = false }
         do {
@@ -2207,8 +2199,8 @@ extension WorkspaceModel {
                 }
                 count += choice.files.count
             }
-            notice = Notice(title: "Import Complete", message: "\(count) files matched.")
-        } catch { show("Import stopped. Check remaining source files.", error: error) }
+            notice = Notice(title: tr("Import Complete"), message: tr("{0} files matched.", count))
+        } catch { show(tr("Import stopped. Check remaining source files."), error: error) }
         await recheckFiles()
     }
 }

@@ -2,14 +2,14 @@
 
 import wx
 
+from .localization import tr
 from .download_presets import BUILT_IN_PRESETS, available_name, matching_preset, preset_values, resolve_preset, stored_presets
 
 
 def restore_download_defaults_dialog(parent, *, batch=True):
-    scope = "this batch and future downloads" if batch else "future downloads"
-    return confirmation_dialog(parent, "Restore Download Defaults?", "Restore Defaults",
-                               f"Reset the audio, companion files, and conversion options for {scope}. "
-                               "Your saved presets, destination, and folder template will stay in place.")
+    scope = tr("this batch and future downloads") if batch else tr("future downloads")
+    return confirmation_dialog(parent, tr("Restore Download Defaults?"), tr("Restore Defaults"),
+                               tr("Reset the audio, companion files, and conversion options for {0}. Your saved presets, destination, and folder template will stay in place.", scope))
 
 
 def confirmation_dialog(parent, title, action, text):
@@ -41,12 +41,12 @@ class PresetActions:
         self.presets_changed = False
         self.preset_name = self.settings.get("default_download_preset")
         actions = wx.WrapSizer(wx.HORIZONTAL, wx.REMOVE_LEADING_SPACES)
-        buttons = [("Apply Preset" if batch else "Set Default Preset", self.show_presets,
-                    "Choose the audio, companion files and conversions to use."),
-                   ("Manage Presets", self.manage_presets, "Save, edit, rename or remove a preset or restore defaults.")]
+        buttons = [(tr("Apply Preset") if batch else tr("Set Default Preset"), self.show_presets,
+                    tr("Choose the audio, companion files and conversions to use.")),
+                   (tr("Manage Presets"), self.manage_presets, tr("Save, edit, rename or remove a preset or restore defaults."))]
         if batch:
-            buttons.append(("Apply Defaults", self.apply_defaults,
-                            "Use your current download settings, destination and folder template for this batch."))
+            buttons.append((tr("Apply Defaults"), self.apply_defaults,
+                            tr("Use your current download settings, destination and folder template for this batch.")))
         for label, action, tip in buttons:
             button = wx.Button(form, label=label)
             button.Bind(wx.EVT_BUTTON, action)
@@ -70,9 +70,9 @@ class PresetActions:
         try:
             preset = preset_values(*self.current_values())
         except ValueError as error:
-            wx.MessageBox(str(error), "Check Download Options", wx.OK | wx.ICON_ERROR, self)
+            wx.MessageBox(str(error), tr("Check Download Options"), wx.OK | wx.ICON_ERROR, self)
             return
-        name = self.ask_preset_name("Save Download Preset")
+        name = self.ask_preset_name(tr("Save Download Preset"))
         if name and self.write_presets({**self.presets, name: preset}) and self.batch:
             self.preset_name = name
 
@@ -86,7 +86,7 @@ class PresetActions:
         menu = wx.Menu()
         try:
             for name in BUILT_IN_PRESETS:
-                choice = menu.Append(wx.ID_ANY, name)
+                choice = menu.Append(wx.ID_ANY, tr(name))
                 menu.Bind(wx.EVT_MENU, lambda _event, title=name: self.apply_preset(title), choice)
             if self.presets:
                 menu.AppendSeparator()
@@ -100,42 +100,42 @@ class PresetActions:
     def manage_presets(self, event):
         menu = wx.Menu()
         try:
-            save = menu.Append(wx.ID_ANY, "Save as Preset…")
+            save = menu.Append(wx.ID_ANY, tr("Save as Preset…"))
             menu.Bind(wx.EVT_MENU, self.save_preset, save)
             if self.presets:
-                for label, action in (("Edit Preset…", self.edit_preset), ("Rename Preset…", self.rename_preset),
-                                      ("Remove Preset", self.remove_preset)):
+                for label, action in ((tr("Edit Preset…"), self.edit_preset), (tr("Rename Preset…"), self.rename_preset),
+                                      (tr("Remove Preset"), self.remove_preset)):
                     submenu = wx.Menu()
                     menu.AppendSubMenu(submenu, label)
                     for name in self.presets:
                         choice = submenu.Append(wx.ID_ANY, name.replace("&", "&&"))
                         menu.Bind(wx.EVT_MENU, lambda _event, title=name, run=action: run(title), choice)
             menu.AppendSeparator()
-            restore = menu.Append(wx.ID_ANY, "Restore Defaults…")
+            restore = menu.Append(wx.ID_ANY, tr("Restore Defaults…"))
             menu.Bind(wx.EVT_MENU, self.restore_defaults, restore)
             event.GetEventObject().PopupMenu(menu)
         finally:
             menu.Destroy()
 
     def ask_preset_name(self, title, current=None):
-        prompt = "Enter a unique name for these download options, conversions and Audiobookshelf choice."
+        prompt = tr("Enter a unique name for these download options, conversions and Audiobookshelf choice.")
         with wx.TextEntryDialog(self, prompt, title, value=current or "") as dialog:
             while dialog.ShowModal() == wx.ID_OK:
                 name = available_name(dialog.GetValue(), self.presets, excluding=current)
                 if name:
                     return name
-                wx.MessageBox("Use a unique name with up to 80 characters.", title, wx.OK | wx.ICON_WARNING, self)
+                wx.MessageBox(tr("Use a unique name with up to 80 characters."), title, wx.OK | wx.ICON_WARNING, self)
 
     def rename_preset(self, current):
-        name = self.ask_preset_name("Rename Download Preset", current)
+        name = self.ask_preset_name(tr("Rename Download Preset"), current)
         if name and name != current:
             self.write_presets({(name if key == current else key): preset for key, preset in self.presets.items()},
                                changed=current, renamed=name)
 
     def remove_preset(self, name):
-        prompt = f"Remove the download preset “{name}”? Your download settings and files will stay in place."
-        with wx.MessageDialog(self, prompt, "Remove Download Preset",
+        prompt = tr("Remove the download preset “{0}”? Your download settings and files will stay in place.", name)
+        with wx.MessageDialog(self, prompt, tr("Remove Download Preset"),
                               wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION) as dialog:
-            dialog.SetYesNoLabels("Remove", "Cancel")
+            dialog.SetYesNoLabels(tr("Remove"), tr("Cancel"))
             if dialog.ShowModal() == wx.ID_YES:
                 self.write_presets({key: preset for key, preset in self.presets.items() if key != name}, changed=name)

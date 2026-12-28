@@ -37,12 +37,12 @@ struct TransferFeedbackSettingsView: View {
         Form {
             notificationPermissions
 
-            Section("Transfer Events") {
+            Section(tr("Transfer Events")) {
                 eventList
             }
 
             Section(event.displayName) {
-                Picker("Delivery", selection: Binding {
+                Picker(tr("Delivery"), selection: Binding {
                     selection.wrappedValue.delivery
                 } set: { delivery in
                     model.setTransferDelivery(delivery, for: event)
@@ -54,13 +54,13 @@ struct TransferFeedbackSettingsView: View {
                     }
                 }
                 .appHelp(event == .queueFinished
-                    ? "Play a sound when the whole queue finishes, or keep it silent."
-                    : "Choose a sound, a silent macOS notification, both, or neither for this event.")
+                    ? tr("Play a sound when the whole queue finishes, or keep it silent.")
+                    : tr("Choose a sound, a silent macOS notification, both, or neither for this event."))
             }
             .disabled(importingFile)
 
             if selection.wrappedValue.delivery.playsSound {
-                Section("Sound") {
+                Section(tr("Sound")) {
                     soundControls(selection.sound)
                 }
                 .disabled(importingFile)
@@ -79,9 +79,9 @@ struct TransferFeedbackSettingsView: View {
         } onCancellation: {
             choosingFileFor = nil
         }
-        .alert("Transfer Alert", isPresented: $showingProblem) {
+        .alert(tr("Transfer Alert"), isPresented: $showingProblem) {
             Button("OK", role: .cancel) {}
-                .appHelp("Close this transfer alert message.")
+                .appHelp(tr("Close this transfer alert message."))
         } message: {
             Text(problem)
         }
@@ -108,36 +108,36 @@ struct TransferFeedbackSettingsView: View {
         }
         .listStyle(.inset)
         .frame(height: 140)
-        .accessibilityLabel("Transfer Events")
-        .appHelp("Select a transfer event to change its delivery or sound.")
+        .accessibilityLabel(tr("Transfer Events"))
+        .appHelp(tr("Select a transfer event to change its delivery or sound."))
     }
 
     private var notificationPermissions: some View {
-        Section("macOS Notifications") {
-            permissionRow("Permission", value: permissionDescription,
-                          help: "Shows whether macOS lets DownAudible send notifications.")
-            permissionRow("Notification Center", value: settingDescription(notificationStatus?.appearsInNotificationCenter),
-                          help: "Shows whether DownAudible notifications can appear in Notification Center.")
-            permissionRow("Banners and Alerts", value: settingDescription(notificationStatus?.showsBanners),
-                          help: "Shows whether macOS can show DownAudible banners or alerts on screen.")
+        Section(tr("macOS Notifications")) {
+            permissionRow(tr("Permission"), value: permissionDescription,
+                          help: tr("Shows whether macOS lets DownAudible send notifications."))
+            permissionRow(tr("Notification Center"), value: settingDescription(notificationStatus?.appearsInNotificationCenter),
+                          help: tr("Shows whether DownAudible notifications can appear in Notification Center."))
+            permissionRow(tr("Banners and Alerts"), value: settingDescription(notificationStatus?.showsBanners),
+                          help: tr("Shows whether macOS can show DownAudible banners or alerts on screen."))
 
             HStack {
                 if notificationStatus?.authorization == .notRequested {
-                    Button("Enable Notifications", action: enableNotifications)
-                        .appHelp("Ask macOS to allow notifications from DownAudible.")
+                    Button(tr("Enable Notifications"), action: enableNotifications)
+                        .appHelp(tr("Ask macOS to allow notifications from DownAudible."))
                 }
-                Button("Open Notification Settings", action: openNotificationSettings)
-                    .appHelp("Manage DownAudible’s notification permission in System Settings.")
-                Button("Send Test Notification", action: sendTestNotification)
+                Button(tr("Open Notification Settings"), action: openNotificationSettings)
+                    .appHelp(tr("Manage DownAudible’s notification permission in System Settings."))
+                Button(tr("Send Test Notification"), action: sendTestNotification)
                     .disabled(notificationStatus?.canSendTest != true)
-                    .appHelp("Send a silent test to confirm notifications appear in Notification Center.")
+                    .appHelp(tr("Send a silent test to confirm notifications appear in Notification Center."))
             }
             .disabled(notificationActionRunning)
 
             if sentTest {
-                Text("Test notification sent. Check Notification Center.")
+                Text(tr("Test notification sent. Check Notification Center."))
                     .foregroundStyle(.secondary)
-                    .appHelp("Click the clock in the menu bar to open Notification Center and find the test.")
+                    .appHelp(tr("Click the clock in the menu bar to open Notification Center and find the test."))
             }
         }
     }
@@ -152,15 +152,15 @@ struct TransferFeedbackSettingsView: View {
 
     private var permissionDescription: String {
         switch notificationStatus?.authorization {
-        case .notRequested: "Permission not requested"
-        case .blocked: "Blocked by macOS"
-        case .allowed: "Allowed"
-        case nil: "Checking…"
+        case .notRequested: tr("Permission not requested")
+        case .blocked: tr("Blocked by macOS")
+        case .allowed: tr("Allowed")
+        case nil: tr("Checking…")
         }
     }
 
     private func settingDescription(_ enabled: Bool?) -> String {
-        enabled.map { $0 ? "On" : "Off" } ?? "Checking…"
+        enabled.map { $0 ? tr("On") : tr("Off") } ?? tr("Checking…")
     }
 
     @ViewBuilder
@@ -172,44 +172,44 @@ struct TransferFeedbackSettingsView: View {
             .sorted { $0.localizedStandardCompare($1) == .orderedAscending }
         ScrollViewReader { proxy in
             List(selection: soundSelection(sound, for: event)) {
-                Section("Built-in Chimes") {
+                Section(tr("Built-in Chimes")) {
                     ForEach(QueueCompletionSound.Chime.allCases) { chime in
                         soundRow(chime.displayName, choice: .chime(chime))
                     }
                 }
                 if !systemSounds.isEmpty {
-                    Section("macOS Sounds") {
+                    Section(tr("macOS Sounds")) {
                         ForEach(systemSounds, id: \.self) { name in
                             soundRow(name, choice: .system(name))
                         }
                     }
                 }
                 if let file = selected.customFile {
-                    Section("Custom Sound") {
+                    Section(tr("Custom Sound")) {
                         soundRow(file.name, choice: .custom)
                     }
                 }
             }
             .listStyle(.inset)
             .frame(height: 184)
-            .accessibilityLabel("Sound")
-            .appHelp("Use the Up and Down Arrow keys to select and preview sounds.")
+            .accessibilityLabel(tr("Sound"))
+            .appHelp(tr("Use the Up and Down Arrow keys to select and preview sounds."))
             .onChange(of: selectedChoice, initial: true) { _, choice in
                 if let choice { proxy.scrollTo(choice) }
             }
         }
 
         if selected.source == .system && !systemSounds.contains(selected.systemName) {
-            Text("Saved sound unavailable: \(selected.systemName)")
+            Text(tr("Saved sound unavailable: {0}", selected.systemName))
                 .foregroundStyle(.secondary)
-                .appHelp("Select another sound from the list.")
+                .appHelp(tr("Select another sound from the list."))
         }
         HStack {
-            Button("Choose Sound File…") { chooseSoundFile(for: event) }
-                .appHelp("Open and preview an audio file. DownAudible keeps a copy so it stays available if the original moves.")
-            Button("Play Sound", systemImage: "play") { preview(event) }
+            Button(tr("Choose Sound File…")) { chooseSoundFile(for: event) }
+                .appHelp(tr("Open and preview an audio file. DownAudible keeps a copy so it stays available if the original moves."))
+            Button(tr("Play Sound"), systemImage: "play") { preview(event) }
                 .disabled(selectedChoice == nil || (selected.source == .system && !systemSounds.contains(selected.systemName)))
-                .appHelp("Listen again to the sound for this event.")
+                .appHelp(tr("Listen again to the sound for this event."))
         }
     }
 
@@ -304,7 +304,7 @@ struct TransferFeedbackSettingsView: View {
     private func openNotificationSettings() {
         guard let url = TransferNotifications.systemSettingsURL,
               NSWorkspace.shared.open(url) else {
-            show("Open System Settings and choose Notifications to manage DownAudible’s permissions.")
+            show(tr("Open System Settings and choose Notifications to manage DownAudible’s permissions."))
             return
         }
     }

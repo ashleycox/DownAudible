@@ -24,17 +24,17 @@ struct LibraryBrowseCommands: View {
     var body: some View {
         if let actions {
             Divider()
-            Menu(LibraryBrowseMenu.sort.rawValue) { LibrarySortItems(actions: actions) }
-                .appHelp("Choose the field and direction used to order the library.")
-            Menu(LibraryBrowseMenu.filter.rawValue) { LibraryFilterItems(actions: actions) }
-                .appHelp("Choose what to show in the library without changing its contents.")
-            Menu("Saved Views") { LibrarySavedViewItems(actions: actions) }
-            Button("Open Sort Menu", action: LibraryBrowseMenu.sort.open)
+            Menu(tr(LibraryBrowseMenu.sort.rawValue)) { LibrarySortItems(actions: actions) }
+                .appHelp(tr("Choose the field and direction used to order the library."))
+            Menu(tr(LibraryBrowseMenu.filter.rawValue)) { LibraryFilterItems(actions: actions) }
+                .appHelp(tr("Choose what to show in the library without changing its contents."))
+            Menu(tr("Saved Views")) { LibrarySavedViewItems(actions: actions) }
+            Button(tr("Open Sort Menu"), action: LibraryBrowseMenu.sort.open)
                 .keyboardShortcut("s", modifiers: [.command, .shift])
-                .appHelp("Open the menu for choosing a library sort field and direction.")
-            Button("Open Filter Menu", action: LibraryBrowseMenu.filter.open)
+                .appHelp(tr("Open the menu for choosing a library sort field and direction."))
+            Button(tr("Open Filter Menu"), action: LibraryBrowseMenu.filter.open)
                 .keyboardShortcut("f", modifiers: [.command, .shift])
-                .appHelp("Open the menu for setting or clearing library filters.")
+                .appHelp(tr("Open the menu for setting or clearing library filters."))
         }
     }
 }
@@ -49,7 +49,7 @@ enum LibraryBrowseMenu: String {
             guard let window = NSApp.keyWindow, window.attachedSheet == nil, window.sheetParent == nil,
                   let view = window.contentView,
                   let menu = NSApp.mainMenu?.items.lazy.compactMap({
-                      $0.submenu?.item(withTitle: rawValue)?.submenu
+                      $0.submenu?.item(withTitle: tr(rawValue))?.submenu
                   }).first else { return }
             let top = view.isFlipped ? view.bounds.minY + 16 : view.bounds.maxY - 16
             menu.popUp(positioning: nil, at: NSPoint(x: view.bounds.minX + 16, y: top), in: view)
@@ -61,32 +61,32 @@ struct LibrarySortItems: View {
     let actions: LibraryBrowseActions
 
     var body: some View {
-        Picker("Sort by", selection: actions.field) {
+        Picker(tr("Sort by"), selection: actions.field) {
             ForEach(LibrarySortField.allCases) { field in
                 Text(field.displayName).tag(field)
             }
         }
         .pickerStyle(.inline)
-        .appHelp("Choose which book detail determines the order.")
+        .appHelp(tr("Choose which book detail determines the order."))
 
         Divider()
 
         let field = actions.field.wrappedValue
-        Picker("Order", selection: actions.direction) {
+        Picker(tr("Order"), selection: actions.direction) {
             ForEach(LibrarySortDirection.allCases) { direction in
                 Text(field.orderName(direction)).tag(direction)
             }
         }
         .pickerStyle(.inline)
-        .appHelp("Choose the direction of the current sort.")
+        .appHelp(tr("Choose the direction of the current sort."))
 
         Divider()
 
-        Button("Reverse Sort Order") {
+        Button(tr("Reverse Sort Order")) {
             actions.direction.wrappedValue = actions.direction.wrappedValue == .ascending ? .descending : .ascending
         }
         .keyboardShortcut("s", modifiers: [.command, .option, .shift])
-        .appHelp("Change the current sort to the opposite direction.")
+        .appHelp(tr("Change the current sort to the opposite direction."))
     }
 }
 
@@ -105,52 +105,52 @@ struct LibraryFilterItems: View {
                     Text("\(field.displayName)…")
                 }
             }
-            .appHelp("Enter a filter value for this book detail.")
+            .appHelp(tr("Enter a filter value for this book detail."))
         }
 
-        Menu("Download Status") {
-            Picker("Download Status", selection: actions.filters.status) {
-                Text("Any Status").tag(nil as LibraryDownloadStatus?)
+        Menu(tr("Download Status")) {
+            Picker(tr("Download Status"), selection: actions.filters.status) {
+                Text(tr("Any Status")).tag(nil as LibraryDownloadStatus?)
                 ForEach(LibraryDownloadStatus.allCases) { status in
                     Text(status.displayName).tag(Optional(status))
                 }
             }
             .pickerStyle(.inline)
-            .appHelp("Show books with a particular download status.")
+            .appHelp(tr("Show books with a particular download status."))
         }
-        .appHelp("Show books with a particular download status.")
+        .appHelp(tr("Show books with a particular download status."))
 
-        Menu("Visibility") {
-            Picker("Visibility", selection: actions.filters.visibility) {
-                Text("Visible Titles").tag(nil as LibraryFilters.Visibility?)
+        Menu(tr("Visibility")) {
+            Picker(tr("Visibility"), selection: actions.filters.visibility) {
+                Text(tr("Visible Titles")).tag(nil as LibraryFilters.Visibility?)
                 ForEach(LibraryFilters.Visibility.allCases) { value in
-                    Text(value.rawValue).tag(Optional(value))
+                    Text(tr(value.rawValue)).tag(Optional(value))
                 }
             }
             .pickerStyle(.inline)
         }
-        .appHelp("Show visible, hidden, or ignored titles, or the entire library.")
+        .appHelp(tr("Show visible, hidden, or ignored titles, or the entire library."))
 
-        Menu("Access") {
-            Picker("Access", selection: actions.filters.access) {
-                Text("Any Access").tag(nil as LibraryFilters.Access?)
-                ForEach(LibraryFilters.Access.allCases) { value in Text(value.rawValue).tag(Optional(value)) }
+        Menu(tr("Access")) {
+            Picker(tr("Access"), selection: actions.filters.access) {
+                Text(tr("Any Access")).tag(nil as LibraryFilters.Access?)
+                ForEach(LibraryFilters.Access.allCases) { value in Text(tr(value.rawValue)).tag(Optional(value)) }
             }
             .pickerStyle(.inline)
         }
 
-        Menu("Listening Progress") {
-            Picker("Listening Progress", selection: actions.filters.listening) {
-                Text("Any Progress").tag(nil as LibraryFilters.Listening?)
-                ForEach(LibraryFilters.Listening.allCases) { value in Text(value.rawValue).tag(Optional(value)) }
+        Menu(tr("Listening Progress")) {
+            Picker(tr("Listening Progress"), selection: actions.filters.listening) {
+                Text(tr("Any Progress")).tag(nil as LibraryFilters.Listening?)
+                ForEach(LibraryFilters.Listening.allCases) { value in Text(tr(value.rawValue)).tag(Optional(value)) }
             }
             .pickerStyle(.inline)
         }
 
         if !actions.tags.isEmpty {
-            Menu("Tags") {
-                Picker("Tag", selection: actions.filters.tag) {
-                    Text("Any Tag").tag(nil as String?)
+            Menu(tr("Tags")) {
+                Picker(tr("Tag"), selection: actions.filters.tag) {
+                    Text(tr("Any Tag")).tag(nil as String?)
                     ForEach(actions.tags, id: \.self) { tag in Text(tag).tag(Optional(tag)) }
                 }
                 .pickerStyle(.inline)
@@ -159,10 +159,10 @@ struct LibraryFilterItems: View {
 
         Divider()
 
-        Button("Clear Filters") { actions.filters.wrappedValue = LibraryFilters() }
+        Button(tr("Clear Filters")) { actions.filters.wrappedValue = LibraryFilters() }
             .keyboardShortcut("f", modifiers: [.command, .option, .shift])
             .disabled(actions.filters.wrappedValue.isEmpty)
-            .appHelp("Remove all filters from the library table.")
+            .appHelp(tr("Remove all filters from the library table."))
     }
 }
 
@@ -174,8 +174,8 @@ struct LibrarySavedViewItems: View {
             Button(view.name) { actions.applyView(view) }
         }
         if !actions.savedViews.isEmpty { Divider() }
-        Button("Save Current View…", action: actions.saveView)
-        Button("Manage Saved Views…", action: actions.manageViews)
+        Button(tr("Save Current View…"), action: actions.saveView)
+        Button(tr("Manage Saved Views…"), action: actions.manageViews)
             .disabled(actions.savedViews.isEmpty)
     }
 }
@@ -201,7 +201,7 @@ struct LibraryTextFilterView: View {
     var body: some View {
         let matches = suggestions?.matching(text) ?? []
         VStack(alignment: .leading, spacing: 16) {
-            Text("Filter by \(field.displayName)")
+            Text(tr("Filter by {0}", field.displayName))
                 .font(.title2.bold())
                 .accessibilityAddTraits(.isHeader)
 
@@ -218,12 +218,12 @@ struct LibraryTextFilterView: View {
                     return .handled
                 }
                 .onSubmit(applyFilter)
-                .accessibilityHint(suggestions == nil ? "" : "Use the Up and Down Arrow keys to choose a suggestion.")
-                .appHelp("Enter part of a matching book detail or choose a suggestion.")
+                .accessibilityHint(suggestions == nil ? "" : tr("Use the Up and Down Arrow keys to choose a suggestion."))
+                .appHelp(tr("Enter part of a matching book detail or choose a suggestion."))
 
             if !matches.isEmpty {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text("Suggestions")
+                    Text(tr("Suggestions"))
                         .font(.callout)
                         .foregroundStyle(.secondary)
                         .accessibilityAddTraits(.isHeader)
@@ -235,17 +235,17 @@ struct LibraryTextFilterView: View {
 
             HStack {
                 if hasFilter {
-                    Button("Remove Filter") { finish(with: "") }
-                        .appHelp("Remove this filter and keep the other active filters.")
+                    Button(tr("Remove Filter")) { finish(with: "") }
+                        .appHelp(tr("Remove this filter and keep the other active filters."))
                 }
                 Spacer()
-                Button("Cancel") { dismiss() }
+                Button(tr("Cancel")) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                    .appHelp("Close the sheet without changing this filter.")
-                Button("Apply Filter", action: applyFilter)
+                    .appHelp(tr("Close the sheet without changing this filter."))
+                Button(tr("Apply Filter"), action: applyFilter)
                     .keyboardShortcut(.defaultAction)
                     .disabled(!canApply(highlighted ?? text))
-                    .appHelp("Filter the library using the entered value or highlighted suggestion.")
+                    .appHelp(tr("Filter the library using the entered value or highlighted suggestion."))
             }
         }
         .padding(24)

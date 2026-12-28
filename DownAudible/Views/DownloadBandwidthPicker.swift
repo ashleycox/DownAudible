@@ -14,23 +14,23 @@ struct DownloadBandwidthPicker: View {
     private static let bytesPerKilobit = 125
 
     var body: some View {
-        Picker("Bandwidth per download (kbps)", selection: selection) {
-            Text("Unlimited").tag(Limit.unlimited)
+        Picker(tr("Bandwidth per download (kbps)"), selection: selection) {
+            Text(tr("Unlimited")).tag(Limit.unlimited)
             ForEach(Self.presets, id: \.self) { rate in
                 Text("\(rate, format: .number) kbps").tag(Limit.preset(rate))
             }
-            Text("Custom").tag(Limit.custom)
+            Text(tr("Custom")).tag(Limit.custom)
         }
-        .appHelp("Limit the network speed used by each active download.")
+        .appHelp(tr("Limit the network speed used by each active download."))
         if selection.wrappedValue == .custom {
-            LabeledContent("Custom bandwidth (kbps)") {
-                TextField("Custom bandwidth (kbps)", value: customRate,
+            LabeledContent(tr("Custom bandwidth (kbps)")) {
+                TextField(tr("Custom bandwidth (kbps)"), value: customRate,
                           format: .number.precision(.fractionLength(0...3)))
                     .labelsHidden()
                     .monospacedDigit()
                     .multilineTextAlignment(.trailing)
                     .frame(width: 128)
-                    .appHelp("Enter a custom per-download speed in kilobits per second.")
+                    .appHelp(tr("Enter a custom per-download speed in kilobits per second."))
             }
         }
     }

@@ -36,11 +36,11 @@ nonisolated struct AudibleAudioOffer: Decodable, Identifiable, Sendable {
 
         var label: String {
             switch self {
-            case .available: "Available"
-            case .notOffered: "Unavailable"
-            case .notChecked: "Not checked"
-            case .denied: "Refused by Audible"
-            case .error: "Couldn’t check"
+            case .available: tr("Available")
+            case .notOffered: tr("Unavailable")
+            case .notChecked: tr("Not checked")
+            case .denied: tr("Refused by Audible")
+            case .error: tr("Couldn’t check")
             }
         }
     }
@@ -72,7 +72,7 @@ nonisolated struct AudibleDeviceRegistration: Decodable, Equatable, Sendable {
         switch kind {
         case "android": "Android"
         case "iphone": "iPhone"
-        default: "Unknown registration"
+        default: tr("Unknown registration")
         }
     }
 }

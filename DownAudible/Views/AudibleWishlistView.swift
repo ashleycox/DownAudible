@@ -18,31 +18,31 @@ struct AudibleWishlistView: View {
     var body: some View {
         VStack(spacing: 12) {
             HStack {
-                TextField("Filter Wish List", text: $search)
+                TextField(tr("Filter Wish List"), text: $search)
                     .textFieldStyle(.roundedBorder)
                     .focused($filterFocused)
-                    .appHelp("Show wish list titles that match a title, author, series or ASIN.")
-                Button("Refresh", systemImage: "arrow.clockwise") {
+                    .appHelp(tr("Show wish list titles that match a title, author, series or ASIN."))
+                Button(tr("Refresh"), systemImage: "arrow.clockwise") {
                     run { try await load() }
                 }
                 .keyboardShortcut("r", modifiers: [.control, .shift])
                 .disabled(isBusy)
-                .appHelp("Fetch this account’s latest wish list from Audible.")
+                .appHelp(tr("Fetch this account’s latest wish list from Audible."))
                 if isBusy && hasLoaded {
                     ProgressView()
                         .controlSize(.small)
-                        .accessibilityLabel("Working on the wish list")
-                        .appHelp("The Wish List is being updated.")
+                        .accessibilityLabel(tr("Working on the wish list"))
+                        .appHelp(tr("The Wish List is being updated."))
                 }
             }
             AudibleCatalogTable(books: visibleBooks, selection: $selection)
                 .overlay {
                     if loading && !hasLoaded {
-                        ProgressView("Loading Wish List")
-                            .appHelp("DownAudible is fetching your Wish List from Audible.")
+                        ProgressView(tr("Loading Wish List"))
+                            .appHelp(tr("DownAudible is fetching your Wish List from Audible."))
                     } else if hasLoaded && visibleBooks.isEmpty && issue == nil {
                         if search.isEmpty {
-                            ContentUnavailableView("Your Wish List Is Empty", systemImage: "bookmark")
+                            ContentUnavailableView(tr("Your Wish List Is Empty"), systemImage: "bookmark")
                         } else {
                             ContentUnavailableView.search(text: search)
                         }
@@ -54,20 +54,20 @@ struct AudibleWishlistView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             HStack {
-                Button("Add Titles…", systemImage: "plus") { showingCatalog = true }
+                Button(tr("Add Titles…"), systemImage: "plus") { showingCatalog = true }
                     .keyboardShortcut("a", modifiers: [.control, .shift])
                     .disabled(isBusy)
-                    .appHelp("Search the Audible catalogue for titles to add to the wish list.")
-                Button("Remove", systemImage: "minus") { confirmingRemoval = true }
+                    .appHelp(tr("Search the Audible catalogue for titles to add to the wish list."))
+                Button(tr("Remove"), systemImage: "minus") { confirmingRemoval = true }
                     .keyboardShortcut(.delete, modifiers: [.control, .shift])
                     .disabled(selection.isEmpty || isBusy)
-                    .appHelp("Review removing the selected titles from this account’s wish list.")
+                    .appHelp(tr("Review removing the selected titles from this account’s wish list."))
                 Spacer()
-                Menu("Export", systemImage: "square.and.arrow.up") {
+                Menu(tr("Export"), systemImage: "square.and.arrow.up") {
                     WishlistExportActions(state: exportState)
                 }
                 .disabled(!exportState.canExport)
-                .appHelp("Choose a file format for exporting the complete wish list.")
+                .appHelp(tr("Choose a file format for exporting the complete wish list."))
             }
         }
         .focusedSceneValue(\.wishListCommands, exportState)
@@ -88,9 +88,9 @@ struct AudibleWishlistView: View {
                 update(added, removing: false)
             }
         }
-        .confirmationDialog("Remove selected titles from your wish list?", isPresented: $confirmingRemoval) {
-            Button("Remove", role: .destructive) { update(selection, removing: true) }
-                .appHelp("Remove the selected titles from this account’s Audible wish list.")
+        .confirmationDialog(tr("Remove selected titles from your wish list?"), isPresented: $confirmingRemoval) {
+            Button(tr("Remove"), role: .destructive) { update(selection, removing: true) }
+                .appHelp(tr("Remove the selected titles from this account’s Audible wish list."))
         }
     }
 
@@ -143,15 +143,15 @@ struct AudibleWishlistView: View {
             var problems: [String] = []
             if !failed.isEmpty {
                 let action = removing ? "remove" : "add"
-                let titles = failed.count == 1 ? "the selected title" : "\(failed.count) selected titles"
-                problems.append("Couldn’t \(action) \(titles).")
+                let titles = failed.count == 1 ? tr("the selected title") : tr("{0} selected titles", failed.count)
+                problems.append(tr("Couldn’t {0} {1}.", action, titles))
                 problems += Set(failed.values.map(\.localizedDescription)).sorted()
             }
             do {
                 try await load()
             } catch {
                 try Task.checkCancellation()
-                problems.append("Couldn’t refresh the Wish List. \(error.localizedDescription)")
+                problems.append(tr("Couldn’t refresh the Wish List. {0}", error.localizedDescription))
             }
             issue = problems.isEmpty ? nil : problems.joined(separator: " ")
         }
@@ -177,14 +177,14 @@ struct WishlistExportCommands: View {
 
     var body: some View {
         if let state {
-            Button("Find in Wish List", action: state.find)
+            Button(tr("Find in Wish List"), action: state.find)
                 .keyboardShortcut("f")
-                .appHelp("Move keyboard focus to the Wish List filter.")
-            Menu("Export Wish List") {
+                .appHelp(tr("Move keyboard focus to the Wish List filter."))
+            Menu(tr("Export Wish List")) {
                 WishlistExportActions(state: state, inMenuBar: true)
             }
             .disabled(!state.canExport)
-            .appHelp("Choose a file format for exporting the complete wish list.")
+            .appHelp(tr("Choose a file format for exporting the complete wish list."))
         }
     }
 }
@@ -204,7 +204,7 @@ private struct WishlistExportActions: View {
             Button(format.rawValue.uppercased()) { state.export(format) }
                 .keyboardShortcut(inMenuBar ? shortcut(for: format).map { KeyboardShortcut($0, modifiers: [.control, .shift]) } : nil)
                 .disabled(!state.canExport)
-                .appHelp("Save the complete wish list as \(format.rawValue.uppercased()).")
+                .appHelp(tr("Save the complete wish list as {0}.", format.rawValue.uppercased()))
         }
     }
 
@@ -236,7 +236,7 @@ private struct AudibleCatalogSearchView: View {
         self.client = client
         self.existing = existing
         self.add = add
-        _query = State(initialValue: "Demo Book")
+        _query = State(initialValue: tr("Demo Book"))
         _books = State(initialValue: demoResults)
         _selection = State(initialValue: Set(demoResults.prefix(1).map(\.id)))
         _hasSearched = State(initialValue: true)
@@ -246,24 +246,24 @@ private struct AudibleCatalogSearchView: View {
     var body: some View {
         VStack(spacing: 12) {
             HStack {
-                TextField("Title or ASIN", text: $query)
+                TextField(tr("Title or ASIN"), text: $query)
                     .textFieldStyle(.roundedBorder)
                     .onSubmit(search)
-                    .appHelp("Enter a book title or its Audible identifier to search the catalogue.")
-                Button("Search", systemImage: "magnifyingglass", action: search)
+                    .appHelp(tr("Enter a book title or its Audible identifier to search the catalogue."))
+                Button(tr("Search"), systemImage: "magnifyingglass", action: search)
                     .keyboardShortcut("f", modifiers: [.control, .shift])
                     .disabled(!canSearch)
-                    .appHelp("Find matching Audible titles that you haven’t already added to the wish list.")
+                    .appHelp(tr("Find matching Audible titles that you haven’t already added to the wish list."))
             }
             AudibleCatalogTable(books: books, selection: $selection)
                 .overlay {
                     if work != nil {
-                        ProgressView("Searching Audible")
-                            .appHelp("Audible is searching its catalogue.")
+                        ProgressView(tr("Searching Audible"))
+                            .appHelp(tr("Audible is searching its catalogue."))
                     } else if books.isEmpty && hasSearched && issue == nil {
                         ContentUnavailableView(
-                            "No New Titles Found", systemImage: "magnifyingglass",
-                            description: Text("Try a different title or ASIN.")
+                            tr("No New Titles Found"), systemImage: "magnifyingglass",
+                            description: Text(tr("Try a different title or ASIN."))
                         )
                     }
                 }
@@ -274,16 +274,16 @@ private struct AudibleCatalogSearchView: View {
             }
             HStack {
                 Spacer()
-                Button("Cancel") { dismiss() }
+                Button(tr("Cancel")) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                    .appHelp("Close the catalogue search without adding titles.")
-                Button("Add to Wish List") {
+                    .appHelp(tr("Close the catalogue search without adding titles."))
+                Button(tr("Add to Wish List")) {
                     add(selection)
                     dismiss()
                 }
                 .keyboardShortcut("a", modifiers: [.control, .shift])
                 .disabled(selection.isEmpty || work != nil)
-                .appHelp("Add the selected search results to this account’s wish list.")
+                .appHelp(tr("Add the selected search results to this account’s wish list."))
             }
         }
         .padding(16)
@@ -327,21 +327,21 @@ private struct AudibleCatalogTable: View {
 
     var body: some View {
         Table(books, selection: $selection) {
-            TableColumn("Title") { book in
+            TableColumn(tr("Title")) { book in
                 Text(book.title).appHelp(book.title)
             }
             .width(min: 140, ideal: 148)
-            TableColumn("Author") { book in
+            TableColumn(tr("Author")) { book in
                 let authors = book.authors.formatted(.list(type: .and))
                 Text(authors).appHelp(authors)
             }
             .width(min: 84, ideal: 92)
-            TableColumn("Series") { book in
+            TableColumn(tr("Series")) { book in
                 Text(book.series ?? "").appHelp(book.series ?? "")
             }
             .width(min: 60, ideal: 64)
             TableColumn("ASIN") { book in
-                Text(book.asin).appHelp("Audible identifies this edition as \(book.asin).")
+                Text(book.asin).appHelp(tr("Audible identifies this edition as {0}.", book.asin))
             }
             .width(min: 78, ideal: 82)
         }

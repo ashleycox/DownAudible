@@ -159,7 +159,7 @@ extension ArchiveWorker {
 
     func stageMove(_ groups: [LiveLibrary.Group], from old: URL, to new: URL) throws -> [VerifiedCopy] {
         guard !new.pathComponents.starts(with: old.pathComponents), !old.pathComponents.starts(with: new.pathComponents)
-        else { throw LiveLibrary.Failure("Choose folders that aren’t inside each other.") }
+        else { throw LiveLibrary.Failure(tr("Choose folders that aren’t inside each other.")) }
         let protected = Set(groups.filter { !$0.managed }.flatMap(\.paths))
         var entries = [String: FileRevision]()
         var names = Set<String>()
@@ -170,14 +170,14 @@ extension ArchiveWorker {
                 guard !protected.contains(path), let revision = FileRevision(source), revision.size == size,
                       names.insert(path.precomposedStringWithCanonicalMapping.lowercased()).inserted,
                       !FileManager.default.fileExists(atPath: target.path) else {
-                    throw LiveLibrary.Failure("A file is missing, linked, changed or already exists at the destination. Check \(path).")
+                    throw LiveLibrary.Failure(tr("A file is missing, linked, changed or already exists at the destination. Check {0}.", path))
                 }
                 entries[path] = revision
             }
         }
         let capacity = try new.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
         if let free = capacity.volumeAvailableCapacityForImportantUsage,
-           entries.values.reduce(UInt64(0), { $0 + $1.size }) > free { throw LiveLibrary.Failure("There isn’t enough space.") }
+           entries.values.reduce(UInt64(0), { $0 + $1.size }) > free { throw LiveLibrary.Failure(tr("There isn’t enough space.")) }
         var copies: [VerifiedCopy] = []
         do {
             for (path, revision) in entries.sorted(by: { $0.key < $1.key }) {

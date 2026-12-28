@@ -208,14 +208,14 @@ enum BookEditError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unknownDuration: "DownAudible couldn’t determine the duration of the source audio."
-        case .sourceChanged: "The source audio or its chapters have changed. Open Edit Book again to update your choices."
-        case .emptySelection: "Keep at least one section to convert the book."
-        case .unsupportedConversion: "Book edits require a single M4B file."
-        case .chapterRepairDuration: "The chapter runtime does not match this audio. Choose chapter data for this edition and make sure every part is present."
-        case .chapterRepairNeedsCompleteAudio: "Chapter repair needs the complete audiobook. Open the original or an unabridged copy before repairing it."
-        case .chapterRepairWrongEdition: "The chapter data belongs to a different Audible edition."
-        case .chapterRepairMetadata: "The chapter data has invalid or overlapping time ranges."
+        case .unknownDuration: tr("DownAudible couldn’t determine the duration of the source audio.")
+        case .sourceChanged: tr("The source audio or its chapters have changed. Open Edit Book again to update your choices.")
+        case .emptySelection: tr("Keep at least one section to convert the book.")
+        case .unsupportedConversion: tr("Book edits require a single M4B file.")
+        case .chapterRepairDuration: tr("The chapter runtime does not match this audio. Choose chapter data for this edition and make sure every part is present.")
+        case .chapterRepairNeedsCompleteAudio: tr("Chapter repair needs the complete audiobook. Open the original or an unabridged copy before repairing it.")
+        case .chapterRepairWrongEdition: tr("The chapter data belongs to a different Audible edition.")
+        case .chapterRepairMetadata: tr("The chapter data has invalid or overlapping time ranges.")
         }
     }
 }

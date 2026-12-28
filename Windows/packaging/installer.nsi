@@ -33,27 +33,36 @@ Var DesktopShortcut
 Var DesktopCheckbox
 Var OwnedDesktopLink
 
-!define MUI_WELCOMEPAGE_TITLE "Install DownAudible"
-!define MUI_WELCOMEPAGE_TEXT "This wizard installs DownAudible for your Windows account.$\r$\n$\r$\nChoose Next to review the installation folder and shortcut options."
+!define MUI_WELCOMEPAGE_TITLE "$(DA_WelcomeTitle)"
+!define MUI_WELCOMEPAGE_TEXT "$(DA_WelcomeText)"
 !insertmacro MUI_PAGE_WELCOME
 !define MUI_PAGE_CUSTOMFUNCTION_LEAVE ConfirmInstallDirectory
 !insertmacro MUI_PAGE_DIRECTORY
 Page custom DesktopOptionsPage DesktopOptionsLeave
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$INSTDIR\DownAudible.exe"
-!define MUI_FINISHPAGE_RUN_TEXT "&Launch DownAudible"
+!define MUI_FINISHPAGE_RUN_TEXT "$(DA_Launch)"
 !define MUI_FINISHPAGE_RUN_NOTCHECKED
 !define MUI_FINISHPAGE_SHOWREADME
-!define MUI_FINISHPAGE_SHOWREADME_TEXT "Open DownAudible &Help"
+!define MUI_FINISHPAGE_SHOWREADME_TEXT "$(DA_OpenHelp)"
 !define MUI_FINISHPAGE_SHOWREADME_FUNCTION OpenOfflineHelp
 !define MUI_FINISHPAGE_SHOWREADME_NOTCHECKED
-!define MUI_FINISHPAGE_LINK "DownAudible on GitHub"
+!define MUI_FINISHPAGE_LINK "$(DA_GitHub)"
 !define MUI_FINISHPAGE_LINK_LOCATION "https://github.com/ashleycox/DownAudible"
 !define MUI_FINISHPAGE_NOREBOOTSUPPORT
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
+!define MUI_LANGDLL_REGISTRY_ROOT HKCU
+!define MUI_LANGDLL_REGISTRY_KEY "${UNINSTALL_KEY}"
+!define MUI_LANGDLL_REGISTRY_VALUENAME "InstallerLanguage"
+!define MUI_LANGDLL_ALWAYSSHOW
 !insertmacro MUI_LANGUAGE "English"
+!insertmacro MUI_LANGUAGE "French"
+!insertmacro MUI_LANGUAGE "Spanish"
+!insertmacro MUI_LANGUAGE "German"
+!insertmacro MUI_LANGUAGE "Italian"
+!include "languages.nsh"
 
 !macro TakeSetupLock
     System::Call 'kernel32::CreateMutexW(p 0, i 0, w "Local\DownAudibleSetup") p.r0 ?e'
@@ -62,19 +71,20 @@ Page custom DesktopOptionsPage DesktopOptionsLeave
     StrCmp $SetupMutex 0 setup_busy
     IntCmp $1 183 setup_busy setup_ready setup_ready
     setup_busy:
-        MessageBox MB_OK|MB_ICONEXCLAMATION "Another DownAudible installer or uninstaller is running." /SD IDOK
+        MessageBox MB_OK|MB_ICONEXCLAMATION "$(DA_Busy)" /SD IDOK
         SetErrorLevel 1
         Abort
     setup_ready:
 !macroend
 
 Function .onInit
+    !insertmacro MUI_LANGDLL_DISPLAY
     ${GetNativeMachineArchitecture} $0
     IntCmp $0 43620 architecture_ok
     !if "${ARCH}" == "x64"
         IntCmp $0 34404 architecture_ok
     !endif
-        MessageBox MB_OK|MB_ICONEXCLAMATION "This DownAudible installer is for Windows ${ARCH}. Choose the installer that matches your computer." /SD IDOK
+        MessageBox MB_OK|MB_ICONEXCLAMATION "$(DA_WrongCPU)" /SD IDOK
         SetErrorLevel 1
         Abort
     architecture_ok:
@@ -97,6 +107,7 @@ Function .onInit
 FunctionEnd
 
 Function un.onInit
+    !insertmacro MUI_UNGETLANGUAGE
     !insertmacro TakeSetupLock
     SetShellVarContext current
     ReadRegStr $0 HKCU "${UNINSTALL_KEY}" "DisplayIcon"
@@ -107,7 +118,7 @@ Function un.onInit
     ${EndIf}
     ${If} $0 == ""
     ${OrIf} $0 != $INSTDIR
-        MessageBox MB_OK|MB_ICONEXCLAMATION "Open the DownAudible uninstaller from Windows Settings." /SD IDOK
+        MessageBox MB_OK|MB_ICONEXCLAMATION "$(DA_UninstallViaSettings)" /SD IDOK
         SetErrorLevel 1
         Abort
     ${EndIf}
@@ -115,7 +126,7 @@ Function un.onInit
 FunctionEnd
 
 Function ValidateInstallDirectory
-    StrCpy $DirectoryProblem "Choose an absolute path to an installation folder."
+    StrCpy $DirectoryProblem "$(DA_AbsolutePath)"
     ${GetRoot} "$INSTDIR" $0
     StrLen $1 "$0"
     StrCpy $2 "$INSTDIR" 1 $1
@@ -144,14 +155,14 @@ Function ValidateInstallDirectory
     StrCpy $InstallParent "$0"
     ${If} $RegisteredInstall != ""
     ${AndIf} $RegisteredInstall != $INSTDIR
-        StrCpy $DirectoryProblem "Updates use the current folder at $RegisteredInstall. To move DownAudible, uninstall it and run Setup again."
+        StrCpy $DirectoryProblem "$(DA_UpdatePath)"
         Return
     ${EndIf}
     StrCpy $0 "$LOCALAPPDATA\DownAudible\"
     StrLen $1 "$0"
     StrCpy $2 "$INSTDIR\" $1
     ${If} $0 == $2
-        StrCpy $DirectoryProblem "Choose a folder outside DownAudible’s app data folder."
+        StrCpy $DirectoryProblem "$(DA_OutsideData)"
         Return
     ${EndIf}
     StrCpy $DirectoryProblem ""
@@ -161,7 +172,7 @@ Function ValidateInstallDirectory
     ${EndIf}
     IntOp $0 $0 & 0x410
     ${If} $0 <> 0x10
-        StrCpy $DirectoryProblem "Choose a folder. Setup cannot use an existing file or a folder link."
+        StrCpy $DirectoryProblem "$(DA_FolderOnly)"
         Return
     ${EndIf}
     ${If} $RegisteredInstall == $INSTDIR
@@ -172,7 +183,7 @@ Function ValidateInstallDirectory
     ${While} $1 != ""
         ${If} $1 != "."
         ${AndIf} $1 != ".."
-            StrCpy $DirectoryProblem "Choose a new or empty folder for DownAudible."
+            StrCpy $DirectoryProblem "$(DA_EmptyFolder)"
             ${Break}
         ${EndIf}
         FindNext $0 $1
@@ -189,15 +200,15 @@ Function ConfirmInstallDirectory
 FunctionEnd
 
 Function DesktopOptionsPage
-    !insertmacro MUI_HEADER_TEXT "Shortcuts" "Choose whether to add a desktop shortcut."
+    !insertmacro MUI_HEADER_TEXT "$(DA_Shortcuts)" "$(DA_ShortcutChoice)"
     nsDialogs::Create 1018
     Pop $0
     ${If} $0 == error
         Abort
     ${EndIf}
-    ${NSD_CreateLabel} 0 0 100% 18u "Setup adds DownAudible to the Start menu."
+    ${NSD_CreateLabel} 0 0 100% 18u "$(DA_StartMenu)"
     Pop $0
-    ${NSD_CreateCheckbox} 0 22u 100% 14u "&Create a desktop shortcut"
+    ${NSD_CreateCheckbox} 0 22u 100% 14u "$(DA_CreateShortcut)"
     Pop $DesktopCheckbox
     ${NSD_SetState} $DesktopCheckbox $DesktopShortcut
     nsDialogs::Show
@@ -255,10 +266,10 @@ Function ConfigureDesktopShortcut
                 ${EndIf}
                 WriteRegStr HKCU "${UNINSTALL_KEY}" "DesktopShortcutPath" "$DESKTOP\DownAudible.lnk"
             ${Else}
-                DetailPrint "The desktop shortcut could not be created. DownAudible is available from the Start menu."
+                DetailPrint "$(DA_NoShortcut)"
             ${EndIf}
         ${ElseIf} $OwnedDesktopLink != "$DESKTOP\DownAudible.lnk"
-            DetailPrint "A desktop shortcut named DownAudible already exists. Setup kept it."
+            DetailPrint "$(DA_KeptShortcut)"
         ${EndIf}
     ${Else}
         Call RemoveOwnedDesktopShortcut
@@ -335,7 +346,7 @@ Section "DownAudible"
         ClearErrors
         RMDir "$PreviousInstall"
         IfErrors 0 register
-        DetailPrint "Other files were kept in $PreviousInstall."
+        DetailPrint "$(DA_KeptFiles)"
     register:
         SetOutPath "$INSTDIR"
         CreateShortcut "$SMPROGRAMS\DownAudible.lnk" "$INSTDIR\DownAudible.exe"
@@ -357,11 +368,11 @@ Section "DownAudible"
         SetOutPath "$InstallParent"
         RMDir /r "$StagedInstall"
     install_failed:
-        MessageBox MB_OK|MB_ICONEXCLAMATION "DownAudible could not be installed. Quit DownAudible and try again." /SD IDOK
+        MessageBox MB_OK|MB_ICONEXCLAMATION "$(DA_InstallFailed)" /SD IDOK
         SetErrorLevel 1
         Abort
     restore_failed:
-        MessageBox MB_OK|MB_ICONEXCLAMATION "DownAudible could not be installed. The previous installation is in $PreviousInstall." /SD IDOK
+        MessageBox MB_OK|MB_ICONEXCLAMATION "$(DA_PreviousInstall)" /SD IDOK
         SetErrorLevel 1
         Abort
     install_done:
@@ -383,7 +394,7 @@ Section "Uninstall"
     RMDir "$INSTDIR"
     Goto uninstall_done
     uninstall_running:
-        MessageBox MB_OK|MB_ICONEXCLAMATION "Quit DownAudible and run the uninstaller again." /SD IDOK
+        MessageBox MB_OK|MB_ICONEXCLAMATION "$(DA_UninstallRunning)" /SD IDOK
         SetErrorLevel 1
         Abort
     uninstall_done:

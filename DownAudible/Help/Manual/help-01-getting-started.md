@@ -4,6 +4,8 @@ DownAudible keeps a copy of your Audible books on your Mac. You can save the aud
 
 ## Set up DownAudible
 
+On **General**, use **App language** to follow the system language or choose another language. Quit and reopen DownAudible to apply your choice.
+
 ![Setup welcome page with Continue and Skip Setup.](images/setup-welcome.png)
 
 DownAudible opens setup on first launch. Click **Continue** to step through General, Accounts, Library, Downloads, Conversion, Files, Jobs, Notifications, Audiobookshelf, Automation and Storage. On the Accounts page, choose **Add Account…**, then choose **Web Browser** or **Enter Credentials** to sign in. Choose **Import Account…** to use a saved profile or authentication file. For local conversion, choose **Continue Without an Account**. For optional Android sign-in, see [Widevine Stereo](help-13-widevine.md).
@@ -24,7 +26,7 @@ Choose **DownAudible > Check for Updates…** to check GitHub for a new release.
 
 Turn on **Check for updates automatically** in General to let DownAudible check while it’s open. If you haven’t chosen a setting, DownAudible asks the next time you launch it after setup. Turn on **Install updates automatically** to download updates in the background and install them when you quit.
 
-![General settings with automatic update options, Check for Updates, and Show Tooltips.](images/settings-general.png)
+![General settings with App language, automatic update options, Check for Updates, and Show Tooltips.](images/settings-general.png)
 
 Use **General** to start at login or keep DownAudible running in the background. **Restore All Settings…** asks for confirmation before removing custom presets and resetting preferences. Your accounts, books and library location stay in place. Choose **Automation** to schedule new downloads and missing conversions. **Storage** controls which files appear for cleanup. [Review the settings](help-12-settings.md).
 

@@ -5,6 +5,7 @@ from hashlib import sha256
 from pathlib import Path
 from uuid import UUID, uuid4
 
+from .localization import tr
 from .book_files import archive_receipts, receipt_rows
 from .library_catalog import Catalogue
 from .portable_archive import AUDIO, EXTRAS, LIBRARY_DIRECTORY, contained_path
@@ -27,44 +28,44 @@ def _strings(values):
 def _validate_profile(profile):
     for key in ("name", "marketplace"):
         if not isinstance(profile[key], str) or not profile[key].strip():
-            raise ValueError("Invalid library account.")
+            raise ValueError(tr("Invalid library account."))
     for key in ("hidden", "ignored", "pending", "excluded"):
         if not _strings(profile[key]):
-            raise ValueError(f"Invalid {key} list.")
+            raise ValueError(tr("Invalid {0} list.", key))
     for mapping in (profile["tags"], profile.get("collections", {})):
         if not isinstance(mapping, dict) or not all(_strings(items) for items in mapping.values()):
-            raise ValueError("Invalid tags or smart collections.")
+            raise ValueError(tr("Invalid tags or smart collections."))
     for fields in profile.get("edits", {}).values():
         if not isinstance(fields, dict) or not all(isinstance(v, str) for v in fields.values()):
-            raise ValueError("Invalid metadata edits.")
+            raise ValueError(tr("Invalid metadata edits."))
     for view in profile.get("views", {}).values():
         if (not isinstance(view, dict) or not isinstance(view.get("filters"), dict)
                 or not all(isinstance(value, str) for value in view["filters"].values())
                 or not all(isinstance(view.get(key), str) for key in ("search", "sort"))
                 or not isinstance(view.get("reverse"), bool)):
-            raise ValueError("Invalid saved view.")
+            raise ValueError(tr("Invalid saved view."))
         if view.get("id") is not None:
             UUID(view["id"])
     titles = set()
     for books in (profile["books"], profile.get("retired", [])):
         if not isinstance(books, list):
-            raise ValueError("Invalid book list.")
+            raise ValueError(tr("Invalid book list."))
         for book in books:
             asin = book["asin"]
             if (not isinstance(asin, str) or not asin or asin in titles or not isinstance(book["title"], str)
                     or not _strings(book["authors"]) or not _strings(book["narrators"])
                     or not isinstance(book["isDownloadable"], bool) or not isinstance(book["hasPDF"], bool)):
-                raise ValueError("Invalid or duplicate library title.")
+                raise ValueError(tr("Invalid or duplicate library title."))
             titles.add(asin)
     if not isinstance(profile["groups"], list):
-        raise ValueError("Invalid file groups.")
+        raise ValueError(tr("Invalid file groups."))
 
 
 def _validate_paths(root, kind, paths):
     extensions = EXTRAS.get(kind, AUDIO)
     for path in paths:
         if path.partition("/")[0].casefold() == LIBRARY_DIRECTORY.casefold() or Path(path).suffix.lower() not in extensions:
-            raise ValueError("Invalid audiobook location.")
+            raise ValueError(tr("Invalid audiobook location."))
         contained_path(root, path)
 
 
@@ -72,7 +73,7 @@ def validate(document, root, *, recover_paths=False):
     profiles = []
     try:
         if document["version"] != 1 or not isinstance(document["profiles"], list):
-            raise ValueError("Unsupported DownAudible library version.")
+            raise ValueError(tr("Unsupported DownAudible library version."))
         UUID(document["libraryID"])
         UUID(document["revision"])
         seen = set()
@@ -80,7 +81,7 @@ def validate(document, root, *, recover_paths=False):
             key = UUID(profile["id"])
             _validate_profile(profile)
             if key in seen:
-                raise ValueError("Duplicate account or title in the library.")
+                raise ValueError(tr("Duplicate account or title in the library."))
             seen.add(key)
             groups = set()
             safe = []
@@ -89,15 +90,15 @@ def validate(document, root, *, recover_paths=False):
                         or any(group.get(field) is not None and not isinstance(group[field], str)
                                for field in ("settings", "recipe", "outputID"))
                         or group["id"] in groups or not isinstance(group["sizes"], list)):
-                    raise ValueError("Invalid or duplicate file group.")
+                    raise ValueError(tr("Invalid or duplicate file group."))
                 groups.add(group["id"])
                 paths = group["paths"]
                 if (not _strings(paths) or not paths or group["kind"] not in LOCAL_KINDS or len(paths) != len(group["sizes"])
                         or any(type(n) is not int or n < 0 for n in group["sizes"])):
-                    raise ValueError("Invalid audiobook file group.")
+                    raise ValueError(tr("Invalid audiobook file group."))
                 if (type(group["managed"]) is not bool or type(group["complete"]) is not bool
                         or (group["managed"] and group["kind"] == "linked")):
-                    raise ValueError("Invalid audiobook location.")
+                    raise ValueError(tr("Invalid audiobook location."))
                 try:
                     _validate_paths(root, group["kind"], paths)
                 except ValueError:
@@ -108,7 +109,7 @@ def validate(document, root, *, recover_paths=False):
             if recover_paths:
                 profiles.append(profile if len(safe) == len(groups) else dict(profile, groups=safe))
     except (KeyError, TypeError, AttributeError) as exc:
-        raise ValueError("Invalid DownAudible library.") from exc
+        raise ValueError(tr("Invalid DownAudible library.")) from exc
     return dict(document, profiles=profiles) if recover_paths else document
 
 

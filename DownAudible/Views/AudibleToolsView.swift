@@ -25,25 +25,25 @@ struct AudibleToolsView: View {
                 Tab(value: Pane.wishList) {
                     AudibleWishlistView(client: client)
                 } label: {
-                    Label("Wish List", systemImage: "bookmark")
-                        .appHelp("Browse and manage this account’s Audible wish list.")
+                    Label(tr("Wish List"), systemImage: "bookmark")
+                        .appHelp(tr("Browse and manage this account’s Audible wish list."))
                 }
                 Tab(value: Pane.account) {
                     AudibleAccountToolsView(client: client)
                 } label: {
-                    Label("Account", systemImage: "person.crop.circle")
-                        .appHelp("Show activation bytes and export an encrypted account file.")
+                    Label(tr("Account"), systemImage: "person.crop.circle")
+                        .appHelp(tr("Show activation bytes and export an encrypted account file."))
                 }
             }
             HStack {
                 Label(accountName, systemImage: "person.crop.circle")
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                    .appHelp("These tools are using the \(accountName) account.")
+                    .appHelp(tr("These tools are using the {0} account.", accountName))
                 Spacer()
-                Button("Done") { dismiss() }
+                Button(tr("Done")) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                    .appHelp("Close Audible Tools.")
+                    .appHelp(tr("Close Audible Tools."))
             }
         }
         .padding(20)
@@ -70,47 +70,47 @@ private struct AudibleAccountToolsView: View {
 
     var body: some View {
         Form {
-            Section("Activation Bytes") {
-                LabeledContent("Activation bytes") {
+            Section(tr("Activation Bytes")) {
+                LabeledContent(tr("Activation bytes")) {
                     if let bytes {
                         Text(bytes)
                             .monospaced()
                             .textSelection(.enabled)
-                            .appHelp("Use these activation bytes to convert an AAX file downloaded by this account.")
+                            .appHelp(tr("Use these activation bytes to convert an AAX file downloaded by this account."))
                     } else {
-                        Text("Hidden")
+                        Text(tr("Hidden"))
                             .foregroundStyle(.secondary)
                     }
                 }
                 HStack(spacing: 8) {
                     if bytes == nil {
-                        Button("Show", systemImage: "eye") { load() }
+                        Button(tr("Show"), systemImage: "eye") { load() }
                             .keyboardShortcut("h", modifiers: [.control, .shift])
-                            .appHelp("Display the activation bytes for this Audible account.")
+                            .appHelp(tr("Display the activation bytes for this Audible account."))
                     } else {
-                        Button("Hide", systemImage: "eye.slash") {
+                        Button(tr("Hide"), systemImage: "eye.slash") {
                             bytes = nil
                             isCopied = false
                         }
                         .keyboardShortcut("h", modifiers: [.control, .shift])
-                        .appHelp("Hide your activation bytes from view.")
-                        Button("Copy", systemImage: "doc.on.doc", action: copyBytes)
+                        .appHelp(tr("Hide your activation bytes from view."))
+                        Button(tr("Copy"), systemImage: "doc.on.doc", action: copyBytes)
                             .keyboardShortcut("c", modifiers: [.control, .shift])
-                            .appHelp("Copy the activation bytes to the clipboard for use with an AAX file.")
+                            .appHelp(tr("Copy the activation bytes to the clipboard for use with an AAX file."))
                     }
-                    Button("Reload from Audible", systemImage: "arrow.clockwise") { load(refresh: true) }
+                    Button(tr("Reload from Audible"), systemImage: "arrow.clockwise") { load(refresh: true) }
                         .keyboardShortcut("l", modifiers: [.control, .shift])
-                        .appHelp("Ask Audible for fresh activation bytes for this account.")
+                        .appHelp(tr("Ask Audible for fresh activation bytes for this account."))
                     if work != nil {
                         ProgressView()
                             .controlSize(.small)
-                            .accessibilityLabel("Getting activation bytes")
-                            .appHelp("DownAudible is requesting the account’s activation bytes.")
+                            .accessibilityLabel(tr("Getting activation bytes"))
+                            .appHelp(tr("DownAudible is requesting the account’s activation bytes."))
                     }
                 }
                 .disabled(work != nil)
                 if isCopied {
-                    Label("Copied", systemImage: "checkmark.circle")
+                    Label(tr("Copied"), systemImage: "checkmark.circle")
                         .foregroundStyle(.secondary)
                 }
                 if let issue {
@@ -118,18 +118,18 @@ private struct AudibleAccountToolsView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            Section("Account File") {
-                Button("Export Encrypted Account File…", systemImage: "lock.doc") {
+            Section(tr("Account File")) {
+                Button(tr("Export Encrypted Account File…"), systemImage: "lock.doc") {
                     showingExport = true
                     didExport = false
                 }
                 .keyboardShortcut("e", modifiers: [.control, .shift])
-                .appHelp("Save a password-protected account file that Audible CLI or DownAudible can import.")
+                .appHelp(tr("Save a password-protected account file that Audible CLI or DownAudible can import."))
                 if didExport {
-                    Label("Account file saved.", systemImage: "checkmark.circle")
+                    Label(tr("Account file saved."), systemImage: "checkmark.circle")
                         .foregroundStyle(.secondary)
                 } else {
-                    Text("Save a password-protected file for use with Audible CLI or another copy of DownAudible.")
+                    Text(tr("Save a password-protected file for use with Audible CLI or another copy of DownAudible."))
                         .foregroundStyle(.secondary)
                 }
             }
@@ -191,16 +191,16 @@ private struct AudibleAuthExportView: View {
     var body: some View {
         VStack(alignment: .trailing, spacing: 12) {
             Form {
-                Section("Export Encrypted Account File") {
-                    SecureField("Password", text: $password)
-                        .appHelp("Set a password to protect the exported account file.")
-                    SecureField("Confirm password", text: $confirmation)
-                        .appHelp("Enter the same password again.")
+                Section(tr("Export Encrypted Account File")) {
+                    SecureField(tr("Password"), text: $password)
+                        .appHelp(tr("Set a password to protect the exported account file."))
+                    SecureField(tr("Confirm password"), text: $confirmation)
+                        .appHelp(tr("Enter the same password again."))
                     if !confirmation.isEmpty && password != confirmation {
-                        Text("The passwords don’t match.")
+                        Text(tr("The passwords don’t match."))
                             .foregroundStyle(.secondary)
                     }
-                    Text("Keep this file and its password private. Together, they can give access to your Audible account.")
+                    Text(tr("Keep this file and its password private. Together, they can give access to your Audible account."))
                         .foregroundStyle(.secondary)
                     if let issue {
                         Text(issue)
@@ -214,17 +214,17 @@ private struct AudibleAuthExportView: View {
                 if work != nil {
                     ProgressView()
                         .controlSize(.small)
-                        .accessibilityLabel("Encrypting account file")
-                        .appHelp("DownAudible is saving the encrypted account file.")
+                        .accessibilityLabel(tr("Encrypting account file"))
+                        .appHelp(tr("DownAudible is saving the encrypted account file."))
                 }
                 Spacer()
-                Button("Cancel") { dismiss() }
+                Button(tr("Cancel")) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                    .appHelp("Close this sheet and discard the password you entered.")
-                Button("Save Encrypted File…") { save() }
+                    .appHelp(tr("Close this sheet and discard the password you entered."))
+                Button(tr("Save Encrypted File…")) { save() }
                     .keyboardShortcut(.defaultAction)
                     .disabled(password.isEmpty || password != confirmation || work != nil)
-                    .appHelp("Choose where to save this password-protected account file.")
+                    .appHelp(tr("Choose where to save this password-protected account file."))
             }
             .padding(.horizontal, 20)
             .padding(.bottom, 20)

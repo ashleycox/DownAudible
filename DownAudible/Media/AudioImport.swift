@@ -68,8 +68,8 @@ struct AudioImport: Identifiable, Sendable {
             let asin = matches.keys.first
             let known = asin.map(claimed.contains) == true
             if let asin, !incomplete { claimed.insert(asin) }
-            let reason = incomplete ? "Edited or incomplete set" : known ? "Another copy is saved"
-                : asin == nil ? "Choose a book or skip" : first.asin == nil ? "Title and book details" : "Audible identifier"
+            let reason = incomplete ? tr("Edited or incomplete set") : known ? tr("Another copy is saved")
+                : asin == nil ? tr("Choose a book or skip") : first.asin == nil ? tr("Title and book details") : tr("Audible identifier")
             results.append(Choice(files: ordered, revisions: revisions, reason: reason, incomplete: incomplete,
                                   asin: incomplete ? nil : asin, selected: !incomplete && asin != nil && !known))
         }

@@ -20,19 +20,19 @@ struct BookFileConversionView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Convert Book Copy").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
-            Text("The new files appear under this book in Manage Book Files.")
+            Text(tr("Convert Book Copy")).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+            Text(tr("The new files appear under this book in Manage Book Files."))
                 .foregroundStyle(.secondary)
             Form {
                 if model.conversionPreferences.outputs.count > 1 {
-                    Toggle("Use all configured conversions", isOn: $configured)
+                    Toggle(tr("Use all configured conversions"), isOn: $configured)
                     if configured { Text(model.conversionPreferences.formats) }
                 }
                 if !configured || model.conversionPreferences.outputs.count == 1 {
-                    Picker("Output format", selection: $format) {
+                    Picker(tr("Output format"), selection: $format) {
                         ForEach(ConversionFormat.allCases) { Text($0.displayName).tag($0) }
                     }
-                    Picker("Chapters", selection: $chapters) {
+                    Picker(tr("Chapters"), selection: $chapters) {
                         ForEach(ConversionChapterMode.allCases) { Text($0.displayName).tag($0) }
                     }
                 }
@@ -43,8 +43,8 @@ struct BookFileConversionView: View {
             }
             HStack {
                 Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Convert") { start() }.keyboardShortcut(.defaultAction)
+                Button(tr("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(tr("Convert")) { start() }.keyboardShortcut(.defaultAction)
             }
         }
         .padding(20)

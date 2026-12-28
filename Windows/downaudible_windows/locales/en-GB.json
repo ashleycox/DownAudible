@@ -1,0 +1,17 @@
+{
+  "Audible did not supply a usable Widevine license for this title.": "Audible did not supply a usable Widevine licence for this title.",
+  "Audible is limiting download licenses for this account. Wait before retrying. If it continues on individual titles, sign out and sign in again.": "Audible is limiting download licences for this account. Wait before retrying. If it continues on individual titles, sign out and sign in again.",
+  "Audible is limiting download licenses.": "Audible is limiting download licences.",
+  "Audible refused the download license. Check that the title is still available to this account in the Audible app.": "Audible refused the download licence. Check that the title is still available to this account in the Audible app.",
+  "Audible returned an unreadable download license. Try again later.": "Audible returned an unreadable download licence. Try again later.",
+  "Batch behavior": "Batch behaviour",
+  "Choose how the app capitalizes letters in saved filenames.": "Choose how the app capitalises letters in saved filenames.",
+  "Click the clock in the menu bar to open Notification Center and find the test.": "Click the clock in the menu bar to open Notification Centre and find the test.",
+  "DownAudible can deliver alerts to Notification Center.": "DownAudible can deliver alerts to Notification Centre.",
+  "DownAudible could not find a license for this AAXC file. Keep its .voucher file beside it or match it to your Audible library.": "DownAudible could not find a licence for this AAXC file. Keep its .voucher file beside it or match it to your Audible library.",
+  "Notification Center": "Notification Centre",
+  "Send a silent test to confirm notifications appear in Notification Center.": "Send a silent test to confirm notifications appear in Notification Centre.",
+  "Shows whether DownAudible notifications can appear in Notification Center.": "Shows whether DownAudible notifications can appear in Notification Centre.",
+  "Test notification sent. Check Notification Center.": "Test notification sent. Check Notification Centre.",
+  "Turn on Show in Notification Center for DownAudible in System Settings > Notifications, then try again.": "Turn on Show in Notification Centre for DownAudible in System Settings > Notifications, then try again."
+}

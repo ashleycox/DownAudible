@@ -89,14 +89,14 @@ enum CueSheet {
 
         var errorDescription: String? {
             switch self {
-            case .unsupportedFile: "Choose an M4B, M4A, or MP3 file with a name that can be used in a CUE sheet."
-            case .sourceChanged: "The source audio changed while DownAudible was reading it. Try exporting again."
-            case .unusedName: "DownAudible could not save the CUE sheet to an unused filename."
-            case .noChapters: "This audio file has no embedded chapter markers."
-            case .tooManyChapters: "A CUE sheet can contain at most 99 chapters."
-            case .duration: "The audio file has no usable duration for a CUE sheet."
-            case .chapterStart: "A chapter starts outside the audio timeline."
-            case .cueIndex: "The chapter starts cannot be represented as distinct CUE indexes."
+            case .unsupportedFile: tr("Choose an M4B, M4A, or MP3 file with a name that can be used in a CUE sheet.")
+            case .sourceChanged: tr("The source audio changed while DownAudible was reading it. Try exporting again.")
+            case .unusedName: tr("DownAudible could not save the CUE sheet to an unused filename.")
+            case .noChapters: tr("This audio file has no embedded chapter markers.")
+            case .tooManyChapters: tr("A CUE sheet can contain at most 99 chapters.")
+            case .duration: tr("The audio file has no usable duration for a CUE sheet.")
+            case .chapterStart: tr("A chapter starts outside the audio timeline.")
+            case .cueIndex: tr("The chapter starts cannot be represented as distinct CUE indexes.")
             }
         }
     }

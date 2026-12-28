@@ -7,8 +7,8 @@ enum AppleBooksDestination: String, Codable, CaseIterable, Identifiable, Sendabl
 
     var displayName: String {
         switch self {
-        case .off: "Off"
-        case .original: "Original Audible file"
+        case .off: tr("Off")
+        case .original: tr("Original Audible file")
         case .m4b: "M4B"
         }
     }
@@ -45,10 +45,10 @@ enum AppleBooks {
 
         var errorDescription: String? {
             switch self {
-            case .unsupportedFiles: "Choose a supported audio file or convert it to M4B before sending it to Books."
-            case .missingFiles: "The audio files are missing. Reconnect their drive or locate the files in Finder."
-            case .unavailable: "DownAudible couldn’t find the Books app on this Mac."
-            case .openFailed: "DownAudible couldn’t open the files in Books. Open Books and try importing the audio from Finder."
+            case .unsupportedFiles: tr("Choose a supported audio file or convert it to M4B before sending it to Books.")
+            case .missingFiles: tr("The audio files are missing. Reconnect their drive or locate the files in Finder.")
+            case .unavailable: tr("DownAudible couldn’t find the Books app on this Mac.")
+            case .openFailed: tr("DownAudible couldn’t open the files in Books. Open Books and try importing the audio from Finder.")
             }
         }
     }

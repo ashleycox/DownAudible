@@ -8,11 +8,11 @@ nonisolated enum TransferFeedbackEvent: String, Codable, CaseIterable, Identifia
 
     var displayName: String {
         switch self {
-        case .downloadCompleted: "Download Completed"
-        case .conversionCompleted: "Conversion Completed"
-        case .downloadFailed: "Download Failed"
-        case .conversionFailed: "Conversion Failed"
-        case .queueFinished: "Queue Finished"
+        case .downloadCompleted: tr("Download Completed")
+        case .conversionCompleted: tr("Conversion Completed")
+        case .downloadFailed: tr("Download Failed")
+        case .conversionFailed: tr("Conversion Failed")
+        case .queueFinished: tr("Queue Finished")
         }
     }
 }
@@ -27,10 +27,10 @@ nonisolated struct TransferFeedbackPreferences: Codable, Sendable {
 
         var displayName: String {
             switch self {
-            case .off: "Off"
-            case .notificationOnly: "Notification Only"
-            case .soundOnly: "Sound Only"
-            case .both: "Both"
+            case .off: tr("Off")
+            case .notificationOnly: tr("Notification Only")
+            case .soundOnly: tr("Sound Only")
+            case .both: tr("Both")
             }
         }
     }
@@ -158,15 +158,15 @@ nonisolated enum TransferNotificationContent {
         guard let firstJob = jobs.first, event != .queueFinished else { return nil }
         return make(
             title: event.displayName,
-            body: jobs.count == 1 ? firstJob.title : "\(jobs.count.formatted()) jobs. Open Downloads for details.",
+            body: jobs.count == 1 ? firstJob.title : tr("{0} jobs. Open Downloads for details.", jobs.count.formatted()),
             transferIDs: jobs.map(\.id)
         )
     }
 
     static func test() -> UNMutableNotificationContent {
         make(
-            title: "DownAudible Test Notification",
-            body: "DownAudible can deliver alerts to Notification Center.",
+            title: tr("DownAudible Test Notification"),
+            body: tr("DownAudible can deliver alerts to Notification Center."),
             transferIDs: []
         )
     }
@@ -263,13 +263,13 @@ nonisolated private enum TransferNotificationError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .notRequested:
-            "Choose Enable Notifications in DownAudible Settings before sending a test."
+            tr("Choose Enable Notifications in DownAudible Settings before sending a test.")
         case .blocked:
-            "Allow notifications for DownAudible in System Settings > Notifications, then try again."
+            tr("Allow notifications for DownAudible in System Settings > Notifications, then try again.")
         case .hiddenFromNotificationCenter:
-            "Turn on Show in Notification Center for DownAudible in System Settings > Notifications, then try again."
+            tr("Turn on Show in Notification Center for DownAudible in System Settings > Notifications, then try again.")
         case .testDeliveryFailed:
-            "macOS could not schedule the test notification. Check that notifications are allowed for DownAudible in System Settings > Notifications and try again."
+            tr("macOS could not schedule the test notification. Check that notifications are allowed for DownAudible in System Settings > Notifications and try again.")
         }
     }
 }

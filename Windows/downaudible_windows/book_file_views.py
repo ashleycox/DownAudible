@@ -3,6 +3,7 @@
 
 import wx
 
+from .localization import tr
 from .desktop import FILE_MANAGER, TRASH
 from .audible_dialogs import button
 from .book_files import (
@@ -19,10 +20,9 @@ from .settings_views import save_settings_changes
 from .state import read_json
 
 FILE_FILTER = (
-    "Supported book files|*.m4b;*.m4a;*.mp3;*.aax;*.aaxc;*.aa;*.pdf;*.jpg;*.jpeg;*.png;*.webp;*.json|"
-    "All files|*.*"
+    tr("Supported book files") + "|*.m4b;*.m4a;*.mp3;*.aax;*.aaxc;*.aa;*.pdf;*.jpg;*.jpeg;*.png;*.webp;*.json|" + tr("All files") + "|*.*"
 )
-CHAPTER_MODES = (("single", "One file"), ("separate", "Separate chapter files"))
+CHAPTER_MODES = (("single", tr("One file")), ("separate", tr("Separate chapter files")))
 
 
 def format_size(size):
@@ -63,7 +63,7 @@ class BookFiles:
 
     def ensure_idle(self):
         if self.frame.queue.pending:
-            raise ValueError("Wait for the current transfers to finish before changing book file records.")
+            raise ValueError(tr("Wait for the current transfers to finish before changing book file records."))
 
     def unlink(self, book, group):
         self.ensure_idle()
@@ -72,12 +72,12 @@ class BookFiles:
         if group.receipt:
             value = read_json(group.receipt)
             if not value or value.get("origin") != "linked":
-                raise ValueError("This link has changed. Refresh the list and try again.")
+                raise ValueError(tr("This link has changed. Refresh the list and try again."))
             group.receipt.unlink()
         else:
             with save_settings_changes(self.frame):
                 self.frame.settings["matches"].setdefault(self.owner(book), {})[book["asin"]] = []
-        self.changed("File link removed.")
+        self.changed(tr("File link removed."))
 
     def changed(self, status):
         self.frame._load_receipts()
@@ -98,11 +98,11 @@ class BookFiles:
             elif suffix == ".json":
                 kind = "json"
             else:
-                raise ValueError(f"{path.name} is not a supported book file.")
+                raise ValueError(tr("{0} is not a supported book file.", path.name))
             by_kind.setdefault(kind, []).append(path)
         for kind, files in by_kind.items():
             link_group(self.frame.data_dir, self.owner(book), book["asin"], files, kind)
-        self.changed("Files linked to the book.")
+        self.changed(tr("Files linked to the book."))
 
     def locate(self, book, group, selected):
         self.ensure_idle()
@@ -113,16 +113,16 @@ class BookFiles:
         else:
             replacements = {path.name.casefold(): path for path in chosen}
         if len(replacements) != len(selected):
-            raise ValueError("Choose one replacement for each missing filename.")
+            raise ValueError(tr("Choose one replacement for each missing filename."))
         files = []
         for path in group.files:
             candidate = path if group.available(path) else replacements.pop(path.name.casefold(), None)
             expected = group.sizes.get(str(path))
             if not candidate or not candidate.is_file() or (expected is not None and candidate.stat().st_size != expected):
-                raise ValueError(f"Choose a matching file for {path.name}.")
+                raise ValueError(tr("Choose a matching file for {0}.", path.name))
             files.append(candidate)
         if replacements or len(set(files)) != len(files):
-            raise ValueError("Choose only the missing files for this copy.")
+            raise ValueError(tr("Choose only the missing files for this copy."))
         owner, asin = self.owner(book), book["asin"]
         if group.receipt is None:
             with save_settings_changes(self.frame):
@@ -133,7 +133,7 @@ class BookFiles:
                 link_group(self.frame.data_dir, owner, asin, files, group.kind, complete=group.counts_as_backup)
                 files = ()
             replace_group_references(self.frame.data_dir, owner, asin, group, files)
-        self.changed("Located the book files.")
+        self.changed(tr("Located the book files."))
 
     def remove_missing(self, book, group):
         self.ensure_idle()
@@ -149,14 +149,14 @@ class BookFiles:
                 self.frame.settings["matches"].setdefault(owner, {})[asin] = []
         elif not remove_missing_references(self.frame.data_dir, owner, asin, group):
             return False
-        self.changed("Missing file entries removed.")
+        self.changed(tr("Missing file entries removed."))
         return True
 
     def restore(self, book, group, parent):
         tools = self.frame.archive_tools
         if group.root is None or not tools.idle():
             return
-        backup = tools.choose_folder("Choose Backup Archive", parent=parent)
+        backup = tools.choose_folder(tr("Choose Backup Archive"), parent=parent)
         if backup is None:
             return
         account = next((row for row in self.frame.settings["audible_accounts"] if row["id"] == self.owner(book)), {})
@@ -167,35 +167,35 @@ class BookFiles:
                        and title.marketplace == account.get("marketplace", book.get("marketplace"))]
             indexed = {member.path.casefold() for title in matches for member in title.members}
             if not expected & indexed:
-                raise ValueError("The backup index has no matching files for the selected copy.")
+                raise ValueError(tr("The backup index has no matching files for the selected copy."))
             copies, skipped = prepare_repair(backup, group.root, matches, cancel, paths=expected)
-            skipped.extend(f"No backup entry for {name}" for name in sorted(expected - indexed))
+            skipped.extend(tr("No backup entry for {0}", name) for name in sorted(expected - indexed))
             return copies, skipped
 
-        copies = tools.run("Check Book Backup", plan, parent=parent)
+        copies = tools.run(tr("Check Book Backup"), plan, parent=parent)
         if copies is not None:
-            tools.confirm_copies("Restore Book Files", "Restore Files", group.root, copies, repair=True, parent=parent)
+            tools.confirm_copies(tr("Restore Book Files"), tr("Restore Files"), group.root, copies, repair=True, parent=parent)
 
 
 class BookCopyConversionDialog(wx.Dialog):
     def __init__(self, parent, frame):
-        super().__init__(parent, title="Convert Book Copy", style=wx.DEFAULT_DIALOG_STYLE)
+        super().__init__(parent, title=tr("Convert Book Copy"), style=wx.DEFAULT_DIALOG_STYLE)
         self.options = dict(frame.settings["conversion"], move_aax_to_trash=False)
         gap = self.FromDIP(8)
         layout = wx.BoxSizer(wx.VERTICAL)
-        note = wx.StaticText(self, label="Save a new copy and track it with this book.")
+        note = wx.StaticText(self, label=tr("Save a new copy and track it with this book."))
         layout.Add(note, 0, wx.EXPAND | wx.ALL, gap)
-        self.use_all = wx.CheckBox(self, label="Use all configured conversions")
+        self.use_all = wx.CheckBox(self, label=tr("Use all configured conversions"))
         self.use_all.SetValue(bool(self.options.get("additional")))
         self.use_all.Show(self.use_all.IsChecked())
         layout.Add(self.use_all, 0, wx.ALL, gap)
         choices = wx.FlexGridSizer(cols=2, vgap=gap, hgap=gap)
         choices.AddGrowableCol(1)
-        self.format = wx.Choice(self, choices=[name.upper() for name in sorted(OUTPUT_FORMATS)], name="Output format")
+        self.format = wx.Choice(self, choices=[name.upper() for name in sorted(OUTPUT_FORMATS)], name=tr("Output format"))
         self.format.SetStringSelection(self.options["format"].upper())
-        self.chapters = wx.Choice(self, choices=[name for _, name in CHAPTER_MODES], name="Chapters")
+        self.chapters = wx.Choice(self, choices=[name for _, name in CHAPTER_MODES], name=tr("Chapters"))
         self.chapters.SetSelection(1 if self.options["chapter_mode"] == "separate" else 0)
-        for name, control in (("Output format", self.format), ("Chapters", self.chapters)):
+        for name, control in ((tr("Output format"), self.format), (tr("Chapters"), self.chapters)):
             choices.Add(wx.StaticText(self, label=name), 0, wx.ALIGN_CENTER_VERTICAL)
             if wx.Platform == "__WXMSW__":
                 control.SetAccessibleName(name)
@@ -209,7 +209,7 @@ class BookCopyConversionDialog(wx.Dialog):
         layout.Add(choices, 0, wx.EXPAND | wx.ALL, gap)
         controls = self.CreateStdDialogButtonSizer(wx.OK | wx.CANCEL)
         accept = self.FindWindowById(wx.ID_OK)
-        accept.SetLabel("Convert")
+        accept.SetLabel(tr("Convert"))
         accept.Bind(wx.EVT_BUTTON, self.accept)
         self.SetEscapeId(wx.ID_CANCEL)
         layout.Add(controls, 0, wx.EXPAND | wx.ALL, gap)
@@ -225,37 +225,37 @@ class BookCopyConversionDialog(wx.Dialog):
         try:
             ConversionOptions.read(self.options).validate()
         except ValueError as error:
-            wx.MessageBox(str(error), "Check Conversion Options", wx.OK | wx.ICON_WARNING, self)
+            wx.MessageBox(str(error), tr("Check Conversion Options"), wx.OK | wx.ICON_WARNING, self)
             return
         self.EndModal(wx.ID_OK)
 
 
 class BookFilesMissingDialog(wx.Dialog):
     def __init__(self, parent, groups):
-        super().__init__(parent, title="Book Files Are Missing", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        super().__init__(parent, title=tr("Book Files Are Missing"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.groups = groups
         self.remove_id = wx.NewIdRef()
         gap = self.FromDIP(10)
         layout = wx.BoxSizer(wx.VERTICAL)
         message = wx.StaticText(self, label=(
-            "DownAudible could not find some files at their saved locations. "
+            tr("DownAudible could not find some files at their saved locations. "
             "Choose a copy to browse for its files or remove its missing entries. "
-            "Removing entries keeps the files on disk."
+            "Removing entries keeps the files on disk.")
         ))
         message.Wrap(self.FromDIP(450))
         layout.Add(message, 0, wx.EXPAND | wx.ALL, gap)
         self.copies = wx.ListBox(self, choices=[
-            f"{group.label} ({group.format}) · {len(group.missing_files)} missing · {group.location}" for group in groups
-        ], name="Copies with missing files", style=wx.LB_SINGLE | wx.LB_HSCROLL)
+            tr("{0} ({1}) · {2} missing · {3}", group.label, group.format, len(group.missing_files), group.location) for group in groups
+        ], name=tr("Copies with missing files"), style=wx.LB_SINGLE | wx.LB_HSCROLL)
         if wx.Platform == "__WXMSW__":
-            self.copies.SetAccessibleName("Copies with missing files")
+            self.copies.SetAccessibleName(tr("Copies with missing files"))
         self.copies.SetSelection(0)
         layout.Add(self.copies, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, gap)
         actions = wx.WrapSizer(wx.HORIZONTAL, flags=wx.REMOVE_LEADING_SPACES)
-        locate = wx.Button(self, wx.ID_OK, label="Locate Files…")
-        remove = wx.Button(self, self.remove_id, label="Remove Missing Entries")
+        locate = wx.Button(self, wx.ID_OK, label=tr("Locate Files…"))
+        remove = wx.Button(self, self.remove_id, label=tr("Remove Missing Entries"))
         remove.Bind(wx.EVT_BUTTON, lambda _event: self.EndModal(int(self.remove_id)))
-        keep = wx.Button(self, wx.ID_CANCEL, label="Keep for Later")
+        keep = wx.Button(self, wx.ID_CANCEL, label=tr("Keep for Later"))
         keep.SetDefault()
         self.SetEscapeId(wx.ID_CANCEL)
         for control in (locate, remove, keep):
@@ -273,7 +273,7 @@ class BookFilesMissingDialog(wx.Dialog):
 
 class BookFilesDialog(wx.Dialog):
     def __init__(self, frame, book):
-        super().__init__(frame, title="Manage Book Files", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        super().__init__(frame, title=tr("Manage Book Files"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.frame, self.book, self.tools = frame, book, frame.book_files
         self.groups = []
         self.missing_review_open = False
@@ -285,17 +285,17 @@ class BookFilesDialog(wx.Dialog):
         title.SetFont(title.GetFont().Bold())
         title.SetToolTip(book["title"])
         layout.Add(title, 0, wx.EXPAND | wx.ALL, gap)
-        self.copies = report_list(self, "Saved copies and companion files",
-                                  (("Copy", 146), ("Format", 70), ("Status", 84), ("Size", 75), ("Folder", 130)),
+        self.copies = report_list(self, tr("Saved copies and companion files"),
+                                  ((tr("Copy"), 146), (tr("Format"), 70), (tr("Status"), 84), (tr("Size"), 75), (tr("Folder"), 130)),
                                   fill=4, style=wx.LC_SINGLE_SEL)
         self.copies.Bind(wx.EVT_LIST_ITEM_SELECTED, self.show_group)
         self.copies.Bind(wx.EVT_LIST_ITEM_DESELECTED, self.show_group)
         self.copies.Bind(wx.EVT_CONTEXT_MENU, self.action_menu)
         layout.Add(self.copies, 5, wx.EXPAND | wx.LEFT | wx.RIGHT, gap)
-        self.summary = wx.StaticText(self, label="Files in the selected copy")
+        self.summary = wx.StaticText(self, label=tr("Files in the selected copy"))
         layout.Add(self.summary, 0, wx.EXPAND | wx.ALL, gap)
-        self.files = report_list(self, "Files in the selected copy, in playback order",
-                                  (("File", 130), ("Status", 84), ("Size", 75), ("Modified", 150)),
+        self.files = report_list(self, tr("Files in the selected copy, in playback order"),
+                                  ((tr("File"), 130), (tr("Status"), 84), (tr("Size"), 75), (tr("Modified"), 150)),
                                   fill=0, style=wx.LC_SINGLE_SEL)
         self.files.Bind(wx.EVT_LIST_ITEM_SELECTED, self.refresh_actions)
         self.files.Bind(wx.EVT_LIST_ITEM_DESELECTED, self.refresh_actions)
@@ -303,13 +303,13 @@ class BookFilesDialog(wx.Dialog):
         self.files.Bind(wx.EVT_CONTEXT_MENU, self.action_menu)
         layout.Add(self.files, 3, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, gap)
         actions = wx.WrapSizer(wx.HORIZONTAL, flags=wx.REMOVE_LEADING_SPACES)
-        self.open_button = button(self, "Open File", lambda: self.frame.guard(self.open_file))
-        self.reveal = button(self, f"Show in {FILE_MANAGER}", lambda: self.frame.guard(self.reveal_file))
-        self.device = button(self, "Copy to Device or Drive…", lambda: self.frame.guard(self.copy_device))
-        self.more = wx.Button(self, label="File Actions")
+        self.open_button = button(self, tr("Open File"), lambda: self.frame.guard(self.open_file))
+        self.reveal = button(self, tr("Show in {0}", tr(FILE_MANAGER)), lambda: self.frame.guard(self.reveal_file))
+        self.device = button(self, tr("Copy to Device or Drive…"), lambda: self.frame.guard(self.copy_device))
+        self.more = wx.Button(self, label=tr("File Actions"))
         self.more.Bind(wx.EVT_BUTTON, self.action_menu)
-        self.link_button = button(self, "Link Files…", lambda: self.frame.guard(self.link))
-        close = wx.Button(self, wx.ID_CANCEL, label="Close")
+        self.link_button = button(self, tr("Link Files…"), lambda: self.frame.guard(self.link))
+        close = wx.Button(self, wx.ID_CANCEL, label=tr("Close"))
         self.SetEscapeId(wx.ID_CANCEL)
         for control in (self.open_button, self.reveal, self.device, self.link_button, self.more, close):
             actions.Add(control, 0, wx.RIGHT | wx.BOTTOM, self.FromDIP(5))
@@ -358,22 +358,22 @@ class BookFilesDialog(wx.Dialog):
         group = self.selected
         self.files.DeleteAllItems()
         if group is None:
-            self.summary.SetLabel("Select a copy to see its files." if self.groups else "No known files for this book.")
+            self.summary.SetLabel(tr("Select a copy to see its files.") if self.groups else tr("No known files for this book."))
         else:
-            summary = f"{group.label} · {len(group.files)} {'file' if len(group.files) == 1 else 'files'}"
+            summary = f"{group.label} · {len(group.files)} {tr('file') if len(group.files) == 1 else tr('files')}"
             if group.saved:
-                summary += f" · Saved {group.saved}"
+                summary += tr(" · Saved {0}", group.saved)
             self.summary.SetLabel(summary)
             missing = set(group.missing_files)
             for item, path in enumerate(group.files):
                 size, date = details((path,), group.sizes)
                 index = self.files.InsertItem(item, path.name if len(group.files) == 1 else f"{item + 1}. {path.name}")
                 if group.available(path):
-                    status = "Available"
+                    status = tr("Available")
                 elif path in missing:
-                    status = "Missing"
+                    status = tr("Missing")
                 else:
-                    status = "Changed" if snapshot(path) is not None else "Unavailable"
+                    status = tr("Changed") if snapshot(path) is not None else tr("Unavailable")
                 for column, value in enumerate((status, format_size(size), date), 1):
                     self.files.SetItem(index, column, value)
             if group.files:
@@ -398,21 +398,21 @@ class BookFilesDialog(wx.Dialog):
         audio = bool(group and group.is_audio and not group.is_incomplete and group.is_available)
         idle = not self.frame.queue.pending
         actions = (
-            ("Open File", self.open_file, self.open_button.IsEnabled()),
-            ("Play This Copy", lambda: self.frame.open_file(group.files[0]), audio and group.playable),
-            (f"Show in {FILE_MANAGER}", self.reveal_file, self.reveal.IsEnabled()),
-            ("Copy Path", lambda: copy_path([path]), path is not None),
-            ("Copy All Paths in This Copy", lambda: copy_path(group.files), group is not None),
-            ("Edit This Copy…", self.edit, idle and audio),
-            ("Convert This Copy…", self.convert, idle and audio),
-            ("Locate Files…", self.locate, bool(idle and group and not group.is_available)),
-            ("Review Missing Files…", lambda: self.review_missing(force=True, group=group),
+            (tr("Open File"), self.open_file, self.open_button.IsEnabled()),
+            (tr("Play This Copy"), lambda: self.frame.open_file(group.files[0]), audio and group.playable),
+            (tr("Show in {0}", tr(FILE_MANAGER)), self.reveal_file, self.reveal.IsEnabled()),
+            (tr("Copy Path"), lambda: copy_path([path]), path is not None),
+            (tr("Copy All Paths in This Copy"), lambda: copy_path(group.files), group is not None),
+            (tr("Edit This Copy…"), self.edit, idle and audio),
+            (tr("Convert This Copy…"), self.convert, idle and audio),
+            (tr("Locate Files…"), self.locate, bool(idle and group and not group.is_available)),
+            (tr("Review Missing Files…"), lambda: self.review_missing(force=True, group=group),
              bool(idle and group and group.missing_files)),
-            ("Restore from Backup…", self.restore, bool(group and group.root and idle)),
-            ("Remove File Link", self.unlink, bool(idle and group and group.linked)),
-            (f"Move to {TRASH}…", self.recycle, bool(idle and group and can_recycle(
+            (tr("Restore from Backup…"), self.restore, bool(group and group.root and idle)),
+            (tr("Remove File Link"), self.unlink, bool(idle and group and group.linked)),
+            (tr("Move to {0}…", tr(TRASH)), self.recycle, bool(idle and group and can_recycle(
                 group, self.frame.data_dir, self.frame.settings))),
-            ("Refresh Book Files", lambda: self.review_missing(force=True), True),
+            (tr("Refresh Book Files"), lambda: self.review_missing(force=True), True),
         )
         menu = wx.Menu()
         try:
@@ -460,13 +460,13 @@ class BookFilesDialog(wx.Dialog):
                 self.EndModal(wx.ID_OK)
 
     def link(self):
-        if files := self.choose_files("Link Existing Book Files"):
+        if files := self.choose_files(tr("Link Existing Book Files")):
             self.tools.link(self.book, files)
             self.reload()
 
     def locate(self, group=None):
         group = group or self.selected
-        if group and (files := self.choose_files("Locate Missing Book Files")):
+        if group and (files := self.choose_files(tr("Locate Missing Book Files"))):
             self.tools.locate(self.book, group, files)
             self.reload()
 
@@ -506,7 +506,7 @@ class BookFilesDialog(wx.Dialog):
                 elif choice == int(dialog.remove_id):
                     changed = self.frame.guard(self.tools.remove_missing, self.book, selected)
                     if changed is False:
-                        self.frame.set_status("The saved files are available again.")
+                        self.frame.set_status(tr("The saved files are available again."))
                     self.reload()
         finally:
             self.missing_review_open = False
@@ -525,17 +525,17 @@ class BookFilesDialog(wx.Dialog):
         group = self.selected
         if not group or self.frame.queue.pending or not can_recycle(group, self.frame.data_dir, self.frame.settings):
             return
-        message = f"Move {len(group.files)} {'file' if len(group.files) == 1 else 'files'} from this copy to the {TRASH}?"
+        message = tr("Move {0} files from this copy to the {1}?", len(group.files), tr(TRASH))
         if last_backup(group, self.groups):
-            message += "\n\nThis is the last complete audio copy tracked for this book."
-        with wx.MessageDialog(self, message, f"Move Book Files to the {TRASH}",
+            message += tr("\n\nThis is the last complete audio copy tracked for this book.")
+        with wx.MessageDialog(self, message, tr("Move Book Files to the {0}", tr(TRASH)),
                               wx.YES_NO | wx.NO_DEFAULT | wx.ICON_WARNING) as dialog:
-            dialog.SetYesNoLabels(f"Move to {TRASH}", "Cancel")
+            dialog.SetYesNoLabels(tr("Move to {0}", tr(TRASH)), tr("Cancel"))
             if dialog.ShowModal() != wx.ID_YES:
                 return
         try:
             self.tools.ensure_idle()
             recycle_group(group, self.frame.data_dir, self.frame.settings, recycle_source)
-            self.tools.changed(f"Book files moved to the {TRASH}.")
+            self.tools.changed(tr("Book files moved to the {0}.", tr(TRASH)))
         finally:
             self.reload()

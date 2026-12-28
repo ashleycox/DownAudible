@@ -10,13 +10,13 @@ extension WorkspaceModel {
 
     func run(_ batch: TransferBatch, indices: [Int]? = nil, restartIncomplete: Bool = false) {
         guard !maintenanceBusy, !changingLibrary, !readOnlyLibrary, libraryAvailable else {
-            notice = Notice(title: "Library Unavailable", message: "Use File > Choose Library to open a writable library.")
+            notice = Notice(title: tr("Library Unavailable"), message: tr("Use File > Choose Library to open a writable library."))
             return
         }
         let selected = indices ?? Array(batch.work.indices)
         guard didRestoreTransfers, !isTransferring, !isFinishingForQuit, !selected.isEmpty else { return }
         guard batch.layout.isValid else {
-            show("Check the folder and filename templates", error: ArchiveError.invalidTemplate)
+            show(tr("Check the folder and filename templates"), error: ArchiveError.invalidTemplate)
             return
         }
         isTransferring = true
@@ -122,7 +122,7 @@ extension WorkspaceModel {
             }
             if batch.automated == true {
                 let successes = scheduledTransferIndices.filter { transfers[$0].isFinished && !transfers[$0].canRetry }.count
-                automationSummary = "Automatic backup finished. \(successes) of \(scheduledTransferIndices.count) succeeded."
+                automationSummary = tr("Automatic backup finished. {0} of {1} succeeded.", successes, scheduledTransferIndices.count)
             }
             scheduledTransferIndices.removeAll()
             isTransferring = false
@@ -205,7 +205,7 @@ extension WorkspaceModel {
             transfers[index].status = .cancelled
             return
         }
-        transfers[index].status = .active("Preparing", nil)
+        transfers[index].status = .active(tr("Preparing"), nil)
         transfers[index].paceResumeAt = nil
         transfers[index].audibleRetry = nil
         let downloadAccount: UUID? = if case .library = batch.work[index] { batch.account?.id } else { nil }
@@ -268,7 +268,7 @@ extension WorkspaceModel {
                             await refreshShelfUploads()
                             sendShelfUploads()
                         } catch {
-                            show("Couldn’t queue the Audiobookshelf upload", error: error)
+                            show(tr("Couldn’t queue the Audiobookshelf upload"), error: error)
                         }
                     }
                 }
@@ -325,7 +325,7 @@ extension WorkspaceModel {
                 } else {
                     batchEncounteredError = true
                     let next = retry.until.formatted(date: .abbreviated, time: .shortened)
-                    transfers[index].status = .failed("\(error.localizedDescription) Try again after \(next).")
+                    transfers[index].status = .failed(tr("{0} Try again after {1}.", error.localizedDescription, next))
                 }
             } else {
                 batchEncounteredError = true
@@ -344,7 +344,7 @@ extension WorkspaceModel {
         do {
             try await transferLog.record(transfers[index], preferences: batch.preferences)
         } catch {
-            show("Couldn’t write the transfer log", error: error)
+            show(tr("Couldn’t write the transfer log"), error: error)
         }
     }
 
@@ -374,8 +374,8 @@ extension WorkspaceModel {
             transfers[index].booksImportPending = nil
             return receipt.note
         } catch {
-            let detail = Task.isCancelled ? "Books import was cancelled." : error.localizedDescription
-            let message = "The files were saved. \(detail)"
+            let detail = Task.isCancelled ? tr("Books import was cancelled.") : error.localizedDescription
+            let message = tr("The files were saved. {0}", detail)
             return [receipt.note, message].compactMap { $0 }.joined(separator: " ")
         }
     }
@@ -400,7 +400,7 @@ extension WorkspaceModel {
                 return transfer
             }
         } catch {
-            show("Couldn’t restore the transfer queue", error: error)
+            show(tr("Couldn’t restore the transfer queue"), error: error)
         }
     }
 
@@ -435,7 +435,7 @@ extension WorkspaceModel {
         do {
             try await saveQueue()
         } catch {
-            if queueSaveFailed && !isFinishingForQuit { show("Couldn’t save the transfer queue", error: error) }
+            if queueSaveFailed && !isFinishingForQuit { show(tr("Couldn’t save the transfer queue"), error: error) }
         }
     }
 

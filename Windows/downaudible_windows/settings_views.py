@@ -8,11 +8,12 @@ from uuid import uuid4
 import wx
 from wx.lib.wordwrap import wordwrap
 
+from .localization import LANGUAGES, preference, tr
 from .desktop import LINUX, SEPARATOR, TRASH
 from .archive import ArchiveLayout
 from .audio_import_views import can_review, review
 from .audiobookshelf_views import ShelfSettings
-from .download_presets import matching_preset, preset_values, validate_conversions
+from .download_presets import BUILT_IN_PRESETS, matching_preset, preset_values, validate_conversions
 from .library_catalog import SKIP_CONFIRMATIONS
 from .preset_views import PresetActions, confirmation_dialog, restore_download_defaults_dialog
 from .media import SAMPLE_RATES, ConversionOptions
@@ -25,7 +26,7 @@ from .purchase_dates import (
 )
 from .state import (
     DEFAULT_FOLDER_TEMPLATE, DEFAULT_CONVERSION, DEFAULT_DOWNLOAD, conversion_outputs, output_id, output_formats, output_labels,
-    FEEDBACK_EVENTS,
+    FEEDBACK_EVENTS, write_json,
     OPEN_AFTER_SAVING,
     native_folder_template, restore_preferences,
 )
@@ -33,23 +34,23 @@ from .state import (
 PAGES = ("General", "Accounts", "Library", "Downloads", "Conversion", "Files", "Jobs", "Notifications", "Audiobookshelf", "Automation", "Storage")
 
 DOWNLOAD_CHOICES = (
-    ("downloadAudio", "Download audio"), ("convert", "Convert audio"),
-    ("keepOriginal", "Keep the original after conversion"),
-    ("downloadPDF", "Download companion PDFs"), ("downloadCover", "Save cover images"),
-    ("downloadChapters", "Save chapters as JSON"), ("downloadAnnotations", "Save annotations as JSON"),
+    ("downloadAudio", tr("Download audio")), ("convert", tr("Convert audio")),
+    ("keepOriginal", tr("Keep the original after conversion")),
+    ("downloadPDF", tr("Download companion PDFs")), ("downloadCover", tr("Save cover images")),
+    ("downloadChapters", tr("Save chapters as JSON")), ("downloadAnnotations", tr("Save annotations as JSON")),
 )
 DOWNLOAD_TOOLTIPS = {
-    "downloadAudio": "Save audiobook audio. Turn this off to save only the companion files you select.",
-    "convert": "Convert downloaded audio using the current Conversion settings.",
-    "keepOriginal": "Save the original Audible audio alongside the converted copy.",
-    "downloadPDF": "Save any PDF Audible supplies with the book.",
-    "downloadCover": "Save cover art as a separate image file.",
-    "downloadChapters": "Save Audible’s chapter list as a separate JSON file.",
-    "downloadAnnotations": "Save the account’s notes and bookmarks for the book as JSON.",
+    "downloadAudio": tr("Save audiobook audio. Turn this off to save only the companion files you select."),
+    "convert": tr("Convert downloaded audio using the current Conversion settings."),
+    "keepOriginal": tr("Save the original Audible audio alongside the converted copy."),
+    "downloadPDF": tr("Save any PDF Audible supplies with the book."),
+    "downloadCover": tr("Save cover art as a separate image file."),
+    "downloadChapters": tr("Save Audible’s chapter list as a separate JSON file."),
+    "downloadAnnotations": tr("Save the account’s notes and bookmarks for the book as JSON."),
 }
 COVER_SIZES = (252, 315, 360, 408, 500, 558, 570, 882, 900, 1215)
-DELIVERIES = [("off", "Off"), ("notificationOnly", "Notification Only"),
-              ("soundOnly", "Sound Only"), ("both", "Both")]
+DELIVERIES = [("off", tr("Off")), ("notificationOnly", tr("Notification Only")),
+              ("soundOnly", tr("Sound Only")), ("both", tr("Both"))]
 
 
 def labeled(control, text):
@@ -123,17 +124,17 @@ def save_settings_changes(frame):
 
 def reset_settings_dialog(parent):
     return confirmation_dialog(
-        parent, "Restore All Settings?", "Restore All Settings",
-        "This removes custom presets and extra conversions, resets preferences and turns off automation "
+        parent, tr("Restore All Settings?"), tr("Restore All Settings"),
+        tr("This removes custom presets and extra conversions, resets preferences and turns off automation "
         "and startup at login. Unsaved settings will be discarded. You can’t undo this.\n\n"
-        "Your accounts, Audiobookshelf connection, library, files, storage location and transfer history stay in place.")
+        "Your accounts, Audiobookshelf connection, library, files, storage location and transfer history stay in place."))
 
 
 def reset_settings(frame):
     if (frame._moving or frame._maintenance or frame.queue.pending or frame.library._refresh_request
             or (frame.store and frame.store.read_only)
             or any(entry["status"] in {"Waiting", "Uploading"} for entry in frame.audiobookshelf.snapshot())):
-        raise ValueError("Open a writable library and finish active jobs and uploads first.")
+        raise ValueError(tr("Open a writable library and finish active jobs and uploads first."))
     if frame.store:
         frame.store.verify()
     with save_settings_changes(frame):
@@ -233,11 +234,11 @@ class Form(wx.ScrolledWindow):
         self.add_row(button)
         return button
 
-    def choose_path(self, data, key, label, *, folder=False, wildcard="All files (*.*)|*.*"):
+    def choose_path(self, data, key, label, *, folder=False, wildcard=tr("All files") + " (*.*)|*.*"):
         caption = wx.StaticText(self, label=label)
         field = wx.TextCtrl(self, value=str(data.get(key, "")))
-        choose = wx.Button(self, label="Choose…")
-        choose.SetName(f"Choose {label}")
+        choose = wx.Button(self, label=tr("Choose…"))
+        choose.SetName(tr("Choose {0}", label))
         def browse(event):
             if folder:
                 dialog = wx.DirDialog(self, label, defaultPath=field.GetValue(), style=wx.DD_DEFAULT_STYLE)
@@ -300,7 +301,7 @@ class SettingsPage(Form, PresetActions):
         self.draft_conversion = None
         self.set_conversion = None
         self.preview_conversion = preview_conversion or (lambda: self.draft_conversion or self.settings["conversion"])
-        self.SetName(title)
+        self.SetName(tr(title))
         getattr(self, title.lower())()
         self.complete()
 
@@ -309,7 +310,7 @@ class SettingsPage(Form, PresetActions):
         self.upload_picker()
 
     def upload_picker(self):
-        self.upload_label = wx.StaticText(self, label="Conversion to upload")
+        self.upload_label = wx.StaticText(self, label=tr("Conversion to upload"))
         self.upload = self.row(self.upload_label, wx.Choice(self))
         self.update_uploads(self.settings["conversion"])
 
@@ -323,42 +324,54 @@ class SettingsPage(Form, PresetActions):
         self.FitInside()
 
     def general(self):
-        self.heading("Software Update")
+        self.heading(tr("Language"))
+        self.language_home = getattr(getattr(self.frame, "store", None), "home", self.frame.data_dir)
+        self.language = {"code": preference(self.language_home)}
+        self.choice(self.language, "code", tr("App language"),
+                    [("system", tr("Follow system language")), *LANGUAGES.items()])
+        self.note(tr("Quit and reopen DownAudible to apply the language change."))
+        self.heading(tr("Software Update"))
         if LINUX:
-            self.button("View Releases…", self.frame.check_updates).SetToolTip(
-                "View releases on GitHub. Update your source checkout and run Linux/downaudible --setup.")
+            self.button(tr("View Releases…"), self.frame.check_updates).SetToolTip(
+                tr("View releases on GitHub. Update your source checkout and run Linux/downaudible --setup."))
         else:
             self.windows_updates()
         config = self.settings["background"]
-        self.heading("Background and accessibility")
-        self.check(config, "login", "Start DownAudible at login")
-        self.check(config, "hidden", "Start in the system tray without opening a window")
-        self.check(config, "tray", "Keep running in the system tray on close or Exit")
-        self.check(config, "speak", "Speak transfer progress")
-        self.number(config, "spoken", "Seconds between announcements", 15, 300)
-        self.button("Clear Cache…", self.frame.clear_cache).SetToolTip(
-            "Clear file identities, dismissed scans and checksums. Keeps books, accounts and transfers.")
-        self.heading("Interface")
-        self.check(self.settings, "show_help_tags", "Show Tooltips").SetToolTip(
-            "Show descriptions when you point to DownAudible controls."
+        self.heading(tr("Background and accessibility"))
+        self.check(config, "login", tr("Start DownAudible at login"))
+        self.check(config, "hidden", tr("Start in the system tray without opening a window"))
+        self.check(config, "tray", tr("Keep running in the system tray on close or Exit"))
+        self.check(config, "speak", tr("Speak transfer progress"))
+        self.number(config, "spoken", tr("Seconds between announcements"), 15, 300)
+        self.button(tr("Clear Cache…"), self.frame.clear_cache).SetToolTip(
+            tr("Clear file identities, dismissed scans and checksums. Keeps books, accounts and transfers."))
+        self.heading(tr("Interface"))
+        self.check(self.settings, "show_help_tags", tr("Show Tooltips")).SetToolTip(
+            tr("Show descriptions when you point to DownAudible controls.")
         )
         def reset_confirmations():
             self.frame.guard(self.frame.library.reset_book_rule_confirmations)
             reset.Enable(bool(self.settings.get(SKIP_CONFIRMATIONS)))
 
-        reset = self.button("Reset Confirmations", reset_confirmations)
-        reset.SetToolTip("Ask again before hiding titles or ignoring their downloads.")
+        reset = self.button(tr("Reset Confirmations"), reset_confirmations)
+        reset.SetToolTip(tr("Ask again before hiding titles or ignoring their downloads."))
         reset.Enable(bool(self.settings.get(SKIP_CONFIRMATIONS)))
-        self.button("Restore All Settings…", self.confirm_reset).SetToolTip(
-            "Restore preferences and remove custom presets. You’ll be asked to confirm.")
+        self.button(tr("Restore All Settings…"), self.confirm_reset).SetToolTip(
+            tr("Restore preferences and remove custom presets. You’ll be asked to confirm."))
+
+    def save_language(self):
+        # This is an app preference shared by all libraries on this desktop.
+        code = self.language["code"]
+        if code != preference(self.language_home):
+            write_json(self.language_home / "Language.json", code)
 
     def windows_updates(self):
-        checking = self.check(self.settings, "check_updates", "Check for updates automatically")
-        checking.SetToolTip("Periodically check for a new version of DownAudible.")
-        install = self.check(self.settings, "install_updates", "Install updates automatically")
+        checking = self.check(self.settings, "check_updates", tr("Check for updates automatically"))
+        checking.SetToolTip(tr("Periodically check for a new version of DownAudible."))
+        install = self.check(self.settings, "install_updates", tr("Install updates automatically"))
         publisher = bool(self.frame.update_publisher())
         install.Enable(publisher and checking.IsChecked())
-        install.SetToolTip("Automatically install verified updates when DownAudible exits. A signed Windows installation is required.")
+        install.SetToolTip(tr("Automatically install verified updates when DownAudible exits. A signed Windows installation is required."))
 
         def update_checking(event):
             install.Enable(publisher and checking.IsChecked())
@@ -367,7 +380,7 @@ class SettingsPage(Form, PresetActions):
         self.update_choice_made = self.settings["update_choice_made"]
         self.bindings.append((self.settings, "update_choice_made", lambda: self.update_choice_made))
         checking.Bind(wx.EVT_CHECKBOX, update_checking)
-        self.button("Check for Updates…", self.frame.check_updates).SetToolTip("Check for a new version now.")
+        self.button(tr("Check for Updates…"), self.frame.check_updates).SetToolTip(tr("Check for a new version now."))
 
     def confirm_reset(self):
         with reset_settings_dialog(self) as dialog:
@@ -375,8 +388,10 @@ class SettingsPage(Form, PresetActions):
                 return
         try:
             reset_settings(self.frame)
+            self.language["code"] = "system"
+            self.save_language()
         except (OSError, ValueError) as error:
-            wx.MessageBox(str(error), "Could Not Restore Settings", wx.OK | wx.ICON_ERROR, self)
+            wx.MessageBox(str(error), tr("Could Not Restore Settings"), wx.OK | wx.ICON_ERROR, self)
             return
         # Discard any drafts that would otherwise overwrite the restored settings.
         owner = wx.GetTopLevelParent(self)
@@ -386,48 +401,48 @@ class SettingsPage(Form, PresetActions):
             owner.EndModal(wx.ID_OK)
 
     def accounts(self):
-        self.heading("Audible Accounts")
-        self.note("Manage saved accounts and choose the account to use in the Library.")
-        self.button("Manage Audible Accounts…", self.frame.library.manage_accounts).SetToolTip(
-            "Switch, rename, or remove a saved Audible account."
+        self.heading(tr("Audible Accounts"))
+        self.note(tr("Manage saved accounts and choose the account to use in the Library."))
+        self.button(tr("Manage Audible Accounts…"), self.frame.library.manage_accounts).SetToolTip(
+            tr("Switch, rename, or remove a saved Audible account.")
         )
-        self.button("Add Account…", self.frame.library.add_account).SetToolTip("Sign in to another Audible account.")
-        self.button("Import Account…", self.frame.library.import_account).SetToolTip(
-            "Use a saved Audible CLI or OpenAudible sign-in."
+        self.button(tr("Add Account…"), self.frame.library.add_account).SetToolTip(tr("Sign in to another Audible account."))
+        self.button(tr("Import Account…"), self.frame.library.import_account).SetToolTip(
+            tr("Use a saved Audible CLI or OpenAudible sign-in.")
         )
 
     def library(self):
         api = self.settings["api"]
-        self.heading("Library requests")
-        self.choice(api, "podcasts", "Podcasts", [("ignore", "Hide podcasts"), ("showSeries", "Show podcast series"),
-                                                 ("resolveEpisodes", "Show individual episodes")]).SetToolTip(
-            "Hide podcasts or include podcast series or individual episodes when loading the library."
+        self.heading(tr("Library requests"))
+        self.choice(api, "podcasts", tr("Podcasts"), [("ignore", tr("Hide podcasts")), ("showSeries", tr("Show podcast series")),
+                                                 ("resolveEpisodes", tr("Show individual episodes"))]).SetToolTip(
+            tr("Hide podcasts or include podcast series or individual episodes when loading the library.")
         )
-        self.number(api, "pageSize", "Items per request", 10, 1000).SetToolTip(
-            "Set the number of library titles requested at a time. DownAudible keeps loading matching titles."
+        self.number(api, "pageSize", tr("Items per request"), 10, 1000).SetToolTip(
+            tr("Set the number of library titles requested at a time. DownAudible keeps loading matching titles.")
         )
-        self.text(api, "purchaseStart", "Purchased on or after (YYYY-MM-DD)",
+        self.text(api, "purchaseStart", tr("Purchased on or after (YYYY-MM-DD)"),
                   value=purchase_date_text(api.get("purchaseStart")), getter=parse_purchase_date).SetToolTip(
-            "Include purchases from the start of this date in your local time. Leave blank for no start date."
+            tr("Include purchases from the start of this date in your local time. Leave blank for no start date.")
         )
-        self.text(api, "purchaseEnd", "Purchased on or before (YYYY-MM-DD)",
+        self.text(api, "purchaseEnd", tr("Purchased on or before (YYYY-MM-DD)"),
                   value=purchase_date_text(api.get("purchaseEnd")), getter=parse_purchase_date).SetToolTip(
-            "Include purchases through the end of this date in your local time. Leave blank for no end date."
+            tr("Include purchases through the end of this date in your local time. Leave blank for no end date.")
         )
-        self.heading("Browse")
-        help_text = "Check Audible when opening a library or switching accounts, then every 30 minutes while transfers are idle."
-        self.check(self.settings, "background_library_refresh", "Refresh libraries automatically").SetToolTip(help_text)
+        self.heading(tr("Browse"))
+        help_text = tr("Check Audible when opening a library or switching accounts, then every 30 minutes while transfers are idle.")
+        self.check(self.settings, "background_library_refresh", tr("Refresh libraries automatically")).SetToolTip(help_text)
         self.note(help_text)
-        self.check(self.settings, "filter_suggestions", "Suggest values for library filters").SetToolTip(
-            "Offer titles, authors, and other matching values from the current library in filter fields."
+        self.check(self.settings, "filter_suggestions", tr("Suggest values for library filters")).SetToolTip(
+            tr("Offer titles, authors, and other matching values from the current library in filter fields.")
         )
 
     def downloads(self):
-        self.heading("Download presets")
+        self.heading(tr("Download presets"))
         self.add_preset_actions(self, PresetEditor)
         self.default_label = wx.StaticText(self)
         self.add_row(self.default_label, wx.EXPAND)
-        self.heading("Audio and companion files")
+        self.heading(tr("Audio and companion files"))
         self.download_controls()
         self.cover_controls()
         self.update_default_label(self.settings["conversion"])
@@ -438,7 +453,7 @@ class SettingsPage(Form, PresetActions):
     def update_default_label(self, profile=None):
         name = matching_preset(self.preset_name, self.presets, self.values_for(self.settings["download"]),
                                profile or self.preview_conversion())
-        self.default_label.SetLabelText("Default preset: " + (name or "Custom settings"))
+        self.default_label.SetLabelText(tr("Default preset: ") + (tr(name) if name in BUILT_IN_PRESETS else name or tr("Custom settings")))
         self.Layout()
         self.FitInside()
 
@@ -478,24 +493,24 @@ class SettingsPage(Form, PresetActions):
             controls[key].SetToolTip(DOWNLOAD_TOOLTIPS[key])
         self.convert_downloads = controls["convert"]
         self.set_download_conversion_format(output_formats(self.settings["conversion"]))
-        self.note("Edit all outputs in Conversion settings. Changing these options leaves your saved presets intact.")
+        self.note(tr("Edit all outputs in Conversion settings. Changing these options leaves your saved presets intact."))
         audio_format = self.choice(
-            api, "format", "Audible source format",
-            [("auto", "Auto"), ("preferAAX", "AAX with fallback"), ("aaxOnly", "AAX only"), ("aaxcOnly", "AAXC")],
+            api, "format", tr("Audible source format"),
+            [("auto", tr("Auto")), ("preferAAX", tr("AAX with fallback")), ("aaxOnly", tr("AAX only")), ("aaxcOnly", "AAXC")],
         )
-        audio_format.SetToolTip("Auto compares available sources for each book at the selected quality.")
+        audio_format.SetToolTip(tr("Auto compares available sources for each book at the selected quality."))
         quality = self.choice(
-            api, "quality", "Download quality", [("best", "Best"), ("high", "High"), ("normal", "Normal")],
+            api, "quality", tr("Download quality"), [("best", tr("Best")), ("high", tr("High")), ("normal", tr("Normal"))],
         )
-        quality.SetToolTip("Choose the audio quality DownAudible requests from Audible.")
-        whole_book = self.check(api, "preferWholeBookDownloads", "Prefer whole-book downloads")
-        whole_book.SetToolTip("Ask for the whole book before requesting individual parts.")
+        quality.SetToolTip(tr("Choose the audio quality DownAudible requests from Audible."))
+        whole_book = self.check(api, "preferWholeBookDownloads", tr("Prefer whole-book downloads"))
+        whole_book.SetToolTip(tr("Ask for the whole book before requesting individual parts."))
         chapters = self.choice(
-            api, "chapterStyle", "Chapter file layout", [("tree", "Nested chapters"), ("flat", "Flat chapter list")],
+            api, "chapterStyle", tr("Chapter file layout"), [("tree", tr("Nested chapters")), ("flat", tr("Flat chapter list"))],
         )
-        chapters.SetToolTip("Choose whether the chapter JSON has a flat list or nested chapter groups.")
-        after = self.choice(download, "open_after_saving", "Open after saving", OPEN_AFTER_SAVING)
-        after.SetToolTip("Choose which saved audio to open in the app associated with its file format.")
+        chapters.SetToolTip(tr("Choose whether the chapter JSON has a flat list or nested chapter groups."))
+        after = self.choice(download, "open_after_saving", tr("Open after saving"), [(key, tr(text)) for key, text in OPEN_AFTER_SAVING])
+        after.SetToolTip(tr("Choose which saved audio to open in the app associated with its file format."))
         after.Bind(wx.EVT_CHOICE, lambda event: self.update_default_label())
 
         def update_controls(_event=None):
@@ -514,18 +529,18 @@ class SettingsPage(Form, PresetActions):
         update_controls()
 
     def set_download_conversion_format(self, output_format):
-        label = f"Convert downloads to {output_format.upper()}"
+        label = tr("Convert downloads to {0}", output_format.upper())
         self.convert_downloads.SetLabel(label)
         labeled(self.convert_downloads, label)
 
     def cover_controls(self):
-        self.heading("Cover sizes")
+        self.heading(tr("Cover sizes"))
         api = self.settings["api"]
         current = set(api.get("coverSizes", []))
         controls = wx.CheckListBox(self, choices=[f"{size} pixels" for size in COVER_SIZES],
                                    size=(-1, self.FromDIP(105)))
-        labeled(controls, "Cover sizes")
-        controls.SetToolTip("Request cover art at the selected sizes.")
+        labeled(controls, tr("Cover sizes"))
+        controls.SetToolTip(tr("Request cover art at the selected sizes."))
         controls.SetCheckedItems([index for index, size in enumerate(COVER_SIZES) if size in current])
         self.add_row(controls, wx.EXPAND)
         self.bindings.append((api, "coverSizes", lambda: [COVER_SIZES[index] for index in controls.GetCheckedItems()]))
@@ -533,14 +548,14 @@ class SettingsPage(Form, PresetActions):
             controls.SetCheckedItems([])
             largest.Disable()
 
-        largest = self.button("Use Largest Available", select_largest)
-        largest.SetToolTip("Clear specific cover sizes to request the largest available image.")
+        largest = self.button(tr("Use Largest Available"), select_largest)
+        largest.SetToolTip(tr("Clear specific cover sizes to request the largest available image."))
         largest.Enable(bool(controls.GetCheckedItems()))
         controls.Bind(wx.EVT_CHECKLISTBOX, lambda _event: largest.Enable(bool(controls.GetCheckedItems())))
 
     def preset(self):
         download = self.settings["download"]
-        self.heading("Audio and companion files")
+        self.heading(tr("Audio and companion files"))
         checks = {key: self.check(download, key, label) for key, label in DOWNLOAD_CHOICES}
         for key, check in checks.items():
             check.SetToolTip(DOWNLOAD_TOOLTIPS[key])
@@ -553,8 +568,8 @@ class SettingsPage(Form, PresetActions):
         for key in ("downloadAudio", "convert"):
             checks[key].Bind(wx.EVT_CHECKBOX, enabled)
         enabled()
-        self.choice(download, "open_after_saving", "Open after saving", OPEN_AFTER_SAVING)
-        self.heading("Conversions")
+        self.choice(download, "open_after_saving", tr("Open after saving"), [(key, tr(text)) for key, text in OPEN_AFTER_SAVING])
+        self.heading(tr("Conversions"))
         self.upload_picker()
         self.upload.Bind(wx.EVT_CHOICE, self.choose_upload)
         self.conversion()
@@ -566,54 +581,54 @@ class SettingsPage(Form, PresetActions):
         self.outputs = conversion_outputs(deepcopy(self.settings["conversion"]))
         self.active_output = 0
         self.upload_id = self.settings["conversion"].get("upload_id", output_id(self.outputs[0]))
-        self.conversions = labeled(wx.ListBox(self, size=(-1, self.FromDIP(80))), "Conversions")
+        self.conversions = labeled(wx.ListBox(self, size=(-1, self.FromDIP(80))), tr("Conversions"))
         self.add_row(self.conversions, wx.EXPAND)
         self.conversions.Bind(wx.EVT_LISTBOX, lambda event: self.select_output(event.GetSelection()))
-        self.button("Add Conversion", self.add_output).SetToolTip("Create another output from the same source audio.")
-        self.remove = self.button("Remove Conversion", self.remove_output)
-        self.remove.SetToolTip("Remove this conversion from future jobs. Saved audio stays in place.")
+        self.button(tr("Add Conversion"), self.add_output).SetToolTip(tr("Create another output from the same source audio."))
+        self.remove = self.button(tr("Remove Conversion"), self.remove_output)
+        self.remove.SetToolTip(tr("Remove this conversion from future jobs. Saved audio stays in place."))
         profile = self.output_editor = self.outputs[0].copy()
-        name = self.text(profile, "name", "Conversion name (optional)")
+        name = self.text(profile, "name", tr("Conversion name (optional)"))
         self.setters["name"] = lambda value: name.ChangeValue(value or "")
-        self.heading("Output format and chapters")
-        output_format = self.choice(profile, "format", "Output format", [(value, value.upper()) for value in ("m4b", "m4a", "mp3")])
-        output_format.SetToolTip("Use M4B for audiobook players, M4A for general audio players, or MP3 for broad compatibility.")
-        chapters = self.choice(profile, "chapter_mode", "Chapters", [("single", "One file"), ("separate", "Separate chapter files")])
-        chapters.SetToolTip("Save a single audiobook file or a separate file for each chapter.")
-        markers = self.check(profile, "embed_chapters", "Keep chapter markers")
-        markers.SetToolTip("Add chapter navigation when chapter information is available.")
-        copy_chapters = self.check(profile, "copy_chapter_audio", "Copy chapter audio when possible")
-        copy_chapters.SetToolTip("Split compatible AAC into chapter files without encoding it again.")
-        self.heading("Audio and metadata")
-        encoding = self.choice(profile, "audio_mode", "Encoding",
-                               [("automatic", "Copy audio when possible"), ("encode", "Always encode")])
-        encoding.SetToolTip("Copy compatible source audio or encode a new audio stream.")
-        mp3_mode = self.choice(profile, "mp3_bitrate_mode", "MP3 bitrate mode",
-                               [("automatic", "Automatic"), ("constant", "Constant (CBR)"), ("variable", "Variable (VBR)")])
-        mp3_mode.SetToolTip("Choose how bitrate is set for MP3 exports.")
-        quality_options = [(0, "Highest quality (V0)"), (2, "High quality (V2)"), (4, "Medium quality (V4)"),
-                           (6, "Smaller file (V6)"), (8, "Smallest file (V8)")]
+        self.heading(tr("Output format and chapters"))
+        output_format = self.choice(profile, "format", tr("Output format"), [(value, value.upper()) for value in ("m4b", "m4a", "mp3")])
+        output_format.SetToolTip(tr("Use M4B for audiobook players, M4A for general audio players, or MP3 for broad compatibility."))
+        chapters = self.choice(profile, "chapter_mode", tr("Chapters"), [("single", tr("One file")), ("separate", tr("Separate chapter files"))])
+        chapters.SetToolTip(tr("Save a single audiobook file or a separate file for each chapter."))
+        markers = self.check(profile, "embed_chapters", tr("Keep chapter markers"))
+        markers.SetToolTip(tr("Add chapter navigation when chapter information is available."))
+        copy_chapters = self.check(profile, "copy_chapter_audio", tr("Copy chapter audio when possible"))
+        copy_chapters.SetToolTip(tr("Split compatible AAC into chapter files without encoding it again."))
+        self.heading(tr("Audio and metadata"))
+        encoding = self.choice(profile, "audio_mode", tr("Encoding"),
+                               [("automatic", tr("Copy audio when possible")), ("encode", tr("Always encode"))])
+        encoding.SetToolTip(tr("Copy compatible source audio or encode a new audio stream."))
+        mp3_mode = self.choice(profile, "mp3_bitrate_mode", tr("MP3 bitrate mode"),
+                               [("automatic", tr("Automatic")), ("constant", tr("Constant (CBR)")), ("variable", tr("Variable (VBR)"))])
+        mp3_mode.SetToolTip(tr("Choose how bitrate is set for MP3 exports."))
+        quality_options = [(0, tr("Highest quality (V0)")), (2, tr("High quality (V2)")), (4, tr("Medium quality (V4)")),
+                           (6, tr("Smaller file (V6)")), (8, tr("Smallest file (V8)"))]
         for level in range(1, 10, 2):
-            quality_options.append((level, f"Custom quality (V{level})"))
-        quality = self.choice(profile, "mp3_quality", "MP3 variable bitrate quality", quality_options)
-        quality.SetToolTip("Choose the quality of variable-bitrate MP3 audio. A lower number gives higher quality.")
-        bitrate = self.choice(profile, "bitrate", "Bitrate",
-                              [(0, "Automatic"), *((kbps, f"{kbps} kbps") for kbps in (32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320))])
-        bitrate.SetToolTip("Choose how much data each second of encoded audio uses.")
-        channels = self.choice(profile, "channels", "Channels", [(0, "Match source"), (1, "Mono"), (2, "Stereo")])
-        channels.SetToolTip("Keep source channels or encode as mono or stereo.")
-        sample_rate = self.choice(profile, "sample_rate", "Sample rate",
-                                  [(0, "Match source"), *((hz, f"{hz / 1000:g} kHz") for hz in SAMPLE_RATES)])
-        sample_rate.SetToolTip("Keep the source sampling rate or choose one for your player.")
-        warning = self.note("Choose a lower bitrate or a higher sample rate for these audio settings.")
-        self.check(profile, "preserve_metadata", "Keep book metadata").SetToolTip(
-            "Write details such as title, author, and narrator into the converted file."
+            quality_options.append((level, tr("Custom quality (V{0})", level)))
+        quality = self.choice(profile, "mp3_quality", tr("MP3 variable bitrate quality"), quality_options)
+        quality.SetToolTip(tr("Choose the quality of variable-bitrate MP3 audio. A lower number gives higher quality."))
+        bitrate = self.choice(profile, "bitrate", tr("Bitrate"),
+                              [(0, tr("Automatic")), *((kbps, f"{kbps} kbps") for kbps in (32, 48, 56, 64, 80, 96, 112, 128, 160, 192, 224, 256, 320))])
+        bitrate.SetToolTip(tr("Choose how much data each second of encoded audio uses."))
+        channels = self.choice(profile, "channels", tr("Channels"), [(0, tr("Match source")), (1, tr("Mono")), (2, tr("Stereo"))])
+        channels.SetToolTip(tr("Keep source channels or encode as mono or stereo."))
+        sample_rate = self.choice(profile, "sample_rate", tr("Sample rate"),
+                                  [(0, tr("Match source")), *((hz, f"{hz / 1000:g} kHz") for hz in SAMPLE_RATES)])
+        sample_rate.SetToolTip(tr("Keep the source sampling rate or choose one for your player."))
+        warning = self.note(tr("Choose a lower bitrate or a higher sample rate for these audio settings."))
+        self.check(profile, "preserve_metadata", tr("Keep book metadata")).SetToolTip(
+            tr("Write details such as title, author, and narrator into the converted file.")
         )
-        self.check(profile, "embed_artwork", "Embed cover image").SetToolTip(
-            "Include the cover image in the converted audio file."
+        self.check(profile, "embed_artwork", tr("Embed cover image")).SetToolTip(
+            tr("Include the cover image in the converted audio file.")
         )
-        recycle = self.check(profile, "move_aax_to_trash", f"Move converted local AAX files to the {TRASH}")
-        recycle.SetToolTip(f"Move the AAX source to the {TRASH} after the complete MP3 export is saved.")
+        recycle = self.check(profile, "move_aax_to_trash", tr("Move converted local AAX files to the {0}", tr(TRASH)))
+        recycle.SetToolTip(tr("Move the AAX source to the {0} after the complete MP3 export is saved.", tr(TRASH)))
 
         def sync_controls(event=None):
             selected = ConversionOptions.read(self.values_for(profile))
@@ -687,31 +702,31 @@ class SettingsPage(Form, PresetActions):
 
     def automation(self):
         config = self.settings["background"]
-        self.heading("Automatic backups")
-        self.check(config, "purchases", "Download newly purchased books")
-        self.check(config, "plus", "Include new Audible Plus titles")
-        self.check(config, "convert", "Create missing conversions from saved audio")
-        self.note("Checks the active account while DownAudible runs. Enable automatic library refresh for new titles. "
-                  "Uses your download limits and the sounds and alerts in Notifications.")
-        self.heading("Schedule")
-        self.check(config, "schedule", "Restrict automatic jobs to these hours")
-        self.number(config, "start", "Start hour (0–23)", 0, 23)
-        self.number(config, "end", "End hour (0–23)", 0, 23)
-        self.note("Uses local time. Equal hours allow all day. Jobs already running can finish.")
-        self.number(config, "reserve", "Pause below free space (GB)", 0, 10000)
+        self.heading(tr("Automatic backups"))
+        self.check(config, "purchases", tr("Download newly purchased books"))
+        self.check(config, "plus", tr("Include new Audible Plus titles"))
+        self.check(config, "convert", tr("Create missing conversions from saved audio"))
+        self.note(tr("Checks the active account while DownAudible runs. Enable automatic library refresh for new titles. "
+                  "Uses your download limits and the sounds and alerts in Notifications."))
+        self.heading(tr("Schedule"))
+        self.check(config, "schedule", tr("Restrict automatic jobs to these hours"))
+        self.number(config, "start", tr("Start hour (0–23)"), 0, 23)
+        self.number(config, "end", tr("End hour (0–23)"), 0, 23)
+        self.note(tr("Uses local time. Equal hours allow all day. Jobs already running can finish."))
+        self.number(config, "reserve", tr("Pause below free space (GB)"), 0, 10000)
 
-        self.heading("Status")
+        self.heading(tr("Status"))
         background = getattr(self.frame, "background", None)
-        status = self.note(background.status if background else "Ready")
+        status = self.note(background.status if background else tr("Ready"))
         def check_now():
             if self.values_for(config) != config:
-                if wx.MessageBox("Save these automation settings and check now?", "Check Now",
+                if wx.MessageBox(tr("Save these automation settings and check now?"), tr("Check Now"),
                                  wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, self) != wx.YES:
                     return
                 with save_settings_changes(self.frame):
                     config.update(self.values_for(config))
             background.check_now()
-        button = self.button("Check Now", lambda: self.frame.guard(check_now))
+        button = self.button(tr("Check Now"), lambda: self.frame.guard(check_now))
         button.Enable(background is not None)
         if background:
             def refresh_status(event):
@@ -725,90 +740,90 @@ class SettingsPage(Form, PresetActions):
 
     def storage(self):
         config = self.settings["background"]
-        self.heading("Cleanup review")
-        self.check(config, "duplicates", "Find identical audio files by checksum")
-        self.check(config, "partials", "Include abandoned partial downloads")
-        self.check(config, "staged", "Include abandoned downloads and conversion sources")
-        self.check(config, "original_tags", "Include original audio from metadata edits")
-        self.number(config, "age", "Minimum age of temporary and recovery files (days)", 1, 3650)
-        self.note("Review storage usage and select files to recycle. "
-                  "Linked audio and unmatched books are protected.")
+        self.heading(tr("Cleanup review"))
+        self.check(config, "duplicates", tr("Find identical audio files by checksum"))
+        self.check(config, "partials", tr("Include abandoned partial downloads"))
+        self.check(config, "staged", tr("Include abandoned downloads and conversion sources"))
+        self.check(config, "original_tags", tr("Include original audio from metadata edits"))
+        self.number(config, "age", tr("Minimum age of temporary and recovery files (days)"), 1, 3650)
+        self.note(tr("Review storage usage and select files to recycle. "
+                  "Linked audio and unmatched books are protected."))
         def review_storage():
             from .maintenance_views import storage
             choices = self.values_for(config)
             self.frame.guard(storage, self.frame, choices)
-        self.button("Review Storage and Clean Up…", review_storage)
+        self.button(tr("Review Storage and Clean Up…"), review_storage)
 
     def rescan_files(self):
         if not can_review(self.frame):
-            wx.MessageBox("Select one loaded account and wait for transfers and library refreshes to finish before scanning.",
-                          "Re-scan Files for Changes", wx.OK | wx.ICON_INFORMATION, self)
+            wx.MessageBox(tr("Select one loaded account and wait for transfers and library refreshes to finish before scanning."),
+                          tr("Re-scan Files for Changes"), wx.OK | wx.ICON_INFORMATION, self)
             return
         if self.values_for(self.settings) != self.settings:
-            with confirmation_dialog(self, "Save Files Settings?", "Save and Scan",
-                                     "Save changes on the Files page before scanning? These changes will stay "
-                                     "saved even if you cancel Settings later.") as dialog:
+            with confirmation_dialog(self, tr("Save Files Settings?"), tr("Save and Scan"),
+                                     tr("Save changes on the Files page before scanning? These changes will stay "
+                                     "saved even if you cancel Settings later.")) as dialog:
                 if dialog.ShowModal() != wx.ID_OK:
                     return
             try:
                 with save_settings_changes(self.frame):
                     self.apply()
             except (OSError, ValueError) as error:
-                wx.MessageBox(str(error), "Settings Could Not Be Saved", wx.OK | wx.ICON_ERROR, self)
+                wx.MessageBox(str(error), tr("Settings Could Not Be Saved"), wx.OK | wx.ICON_ERROR, self)
                 return
         review(self.frame, parent=self)
 
     def files(self):
-        self.heading("Destination")
-        root = self.choose_path(self.settings, "archive_root", "Save to", folder=True)
-        root.SetToolTip("Choose the folder where DownAudible saves audiobooks.")
-        rescan = self.button("Re-scan Files for Changes", self.rescan_files)
-        rescan.SetToolTip("Check saved files and review unrecognised audiobooks in the Save to folder for the selected account.")
+        self.heading(tr("Destination"))
+        root = self.choose_path(self.settings, "archive_root", tr("Save to"), folder=True)
+        root.SetToolTip(tr("Choose the folder where DownAudible saves audiobooks."))
+        rescan = self.button(tr("Re-scan Files for Changes"), self.rescan_files)
+        rescan.SetToolTip(tr("Check saved files and review unrecognised audiobooks in the Save to folder for the selected account."))
         rescan.Bind(wx.EVT_UPDATE_UI, lambda event: event.Enable(can_review(self.frame)))
-        self.check(self.settings, "keep_library_together", "Keep library data with audiobooks").SetToolTip(
-            "Keep the catalogue and file records in DownAudible Library. Sign-ins stay on this PC.")
-        folder = self.text(self.settings, "folder_template", "Folder template",
+        self.check(self.settings, "keep_library_together", tr("Keep library data with audiobooks")).SetToolTip(
+            tr("Keep the catalogue and file records in DownAudible Library. Sign-ins stay on this PC."))
+        folder = self.text(self.settings, "folder_template", tr("Folder template"),
                            value=native_folder_template(self.settings["folder_template"]), getter=native_folder_template)
-        folder.SetToolTip(f"Use a {SEPARATOR} between folder names. Tokens such as format, author, and title vary by book.")
-        self.button("Restore Default Template", lambda: folder.SetValue(DEFAULT_FOLDER_TEMPLATE)).SetToolTip(
-            "Restore DownAudible’s default folder template."
+        folder.SetToolTip(tr("Use a {0} between folder names. Tokens such as format, author, and title vary by book.", tr(SEPARATOR)))
+        self.button(tr("Restore Default Template"), lambda: folder.SetValue(DEFAULT_FOLDER_TEMPLATE)).SetToolTip(
+            tr("Restore DownAudible’s default folder template.")
         )
-        self.heading("Filename rules")
-        self.check(self.settings, "keep_aax_filename", "Keep Audible’s AAX filename").SetToolTip(
-            "Use the original filename supplied by Audible for a new AAX download when it fits the archive."
+        self.heading(tr("Filename rules"))
+        self.check(self.settings, "keep_aax_filename", tr("Keep Audible’s AAX filename")).SetToolTip(
+            tr("Use the original filename supplied by Audible for a new AAX download when it fits the archive.")
         )
-        self.text(self.settings, "filename_template", "Filename template").SetToolTip(
-            "Use book details and other template tokens in saved filenames."
+        self.text(self.settings, "filename_template", tr("Filename template")).SetToolTip(
+            tr("Use book details and other template tokens in saved filenames.")
         )
-        self.text(self.settings, "chapter_filename_template", "Chapter filename template").SetToolTip(
-            "Name exported chapter files with details such as the chapter number and title."
+        self.text(self.settings, "chapter_filename_template", tr("Chapter filename template")).SetToolTip(
+            tr("Name exported chapter files with details such as the chapter number and title.")
         )
-        self.choice(self.settings, "filename_style", "Name files by",
-                    [("unicode", "Title"), ("ascii", "Title (ASCII)"), ("asinUnicode", "ASIN and title"),
-                     ("asinASCII", "ASIN and title (ASCII)"), ("asinOnly", "ASIN only")]).SetToolTip(
-            "Choose the default filename when the filename template is empty."
+        self.choice(self.settings, "filename_style", tr("Name files by"),
+                    [("unicode", tr("Title")), ("ascii", tr("Title (ASCII)")), ("asinUnicode", tr("ASIN and title")),
+                     ("asinASCII", tr("ASIN and title (ASCII)")), ("asinOnly", tr("ASIN only"))]).SetToolTip(
+            tr("Choose the default filename when the filename template is empty.")
         )
-        self.number(self.settings, "max_filename_bytes", "Maximum filename length in bytes", 40, 230).SetToolTip(
-            "Limit the length of saved file names for compatibility with other devices."
+        self.number(self.settings, "max_filename_bytes", tr("Maximum filename length in bytes"), 40, 230).SetToolTip(
+            tr("Limit the length of saved file names for compatibility with other devices.")
         )
-        self.choice(self.settings, "filename_spaces", "Spaces",
-                    [("keep", "Keep spaces"), ("hyphen", "Use hyphens"), ("underscore", "Use underscores")]).SetToolTip(
-            "Replace spaces in saved filenames with hyphens or underscores if needed."
+        self.choice(self.settings, "filename_spaces", tr("Spaces"),
+                    [("keep", tr("Keep spaces")), ("hyphen", tr("Use hyphens")), ("underscore", tr("Use underscores"))]).SetToolTip(
+            tr("Replace spaces in saved filenames with hyphens or underscores if needed.")
         )
-        self.choice(self.settings, "filename_case", "Letter case",
-                    [("original", "Keep original case"), ("lowercase", "Lowercase"), ("uppercase", "Uppercase")]).SetToolTip(
-            "Choose how the app capitalizes letters in saved filenames."
+        self.choice(self.settings, "filename_case", tr("Letter case"),
+                    [("original", tr("Keep original case")), ("lowercase", tr("Lowercase")), ("uppercase", tr("Uppercase"))]).SetToolTip(
+            tr("Choose how the app capitalizes letters in saved filenames.")
         )
-        self.check(self.settings, "ascii_names", "Use ASCII characters").SetToolTip(
-            "Use basic Latin characters in saved names for compatibility with more devices."
+        self.check(self.settings, "ascii_names", tr("Use ASCII characters")).SetToolTip(
+            tr("Use basic Latin characters in saved names for compatibility with more devices.")
         )
-        self.choice(self.settings, "existing_files", "If a file is already saved",
-                    [("reuse", "Reuse completed files"), ("new", "Save another copy")]).SetToolTip(
-            "Reuse a saved file or create a new copy with a distinct name."
+        self.choice(self.settings, "existing_files", tr("If a file is already saved"),
+                    [("reuse", tr("Reuse completed files")), ("new", tr("Save another copy"))]).SetToolTip(
+            tr("Reuse a saved file or create a new copy with a distinct name.")
         )
 
-        self.button("Template Preview…", self.preview_files).SetToolTip(
-            "Show an example path made from the current folder and filename options."
+        self.button(tr("Template Preview…"), self.preview_files).SetToolTip(
+            tr("Show an example path made from the current folder and filename options.")
         )
 
     def preview_files(self):
@@ -826,27 +841,26 @@ class SettingsPage(Form, PresetActions):
                 paths.append(layout.destination(example, profile.format, *chapter, occupied=paths, preview=True))
             sample = "\n".join(map(str, paths))
         except (ValueError, OSError) as error:
-            wx.MessageBox(str(error), "Template Preview", wx.OK | wx.ICON_WARNING, self)
+            wx.MessageBox(str(error), tr("Template Preview"), wx.OK | wx.ICON_WARNING, self)
             return
-        wx.MessageBox(f"{sample}\n\nTokens include {{format}}, {{author}}, {{title}}, {{asin}}, "
-                      "{series}, {narrator}, {chapterNumber}, and {chapter}.", "Template Preview", wx.OK, self)
+        wx.MessageBox(tr("{0}\n\nTokens include {format}, {author}, {title}, {asin}, {series}, {narrator}, {chapterNumber}, and {chapter}.", sample), tr("Template Preview"), wx.OK, self)
 
     def jobs(self):
-        self.heading("Limits and progress")
-        self.number(self.settings, "download_limit", "Simultaneous downloads", 1, 12).SetToolTip(
-            "Limit the number of downloads that can run at once."
+        self.heading(tr("Limits and progress"))
+        self.number(self.settings, "download_limit", tr("Simultaneous downloads"), 1, 12).SetToolTip(
+            tr("Limit the number of downloads that can run at once.")
         )
-        self.number(self.settings, "conversion_limit", "Simultaneous conversions", 1, 12).SetToolTip(
-            "Limit the number of conversions that can run at once."
+        self.number(self.settings, "conversion_limit", tr("Simultaneous conversions"), 1, 12).SetToolTip(
+            tr("Limit the number of conversions that can run at once.")
         )
         bandwidth = self.number(
-            self.settings, "bandwidth", "Bandwidth per download (kbps)", 0, 1000000,
-            accessible_label="Bandwidth per download in kilobits per second, 0 for unlimited",
+            self.settings, "bandwidth", tr("Bandwidth per download (kbps)"), 0, 1000000,
+            accessible_label=tr("Bandwidth per download in kilobits per second, 0 for unlimited"),
         )
-        bandwidth.SetToolTip("Set the bandwidth in kilobits per second for each download. Enter 0 for unlimited.")
-        preset_label = wx.StaticText(self, label="Bandwidth preset")
-        presets = self.row(preset_label, wx.Choice(self, choices=["Unlimited", "128 kbps", "512 kbps", "1,024 kbps", "4,096 kbps", "Custom"]))
-        presets.SetToolTip("Choose a common speed limit or enter a bandwidth limit directly.")
+        bandwidth.SetToolTip(tr("Set the bandwidth in kilobits per second for each download. Enter 0 for unlimited."))
+        preset_label = wx.StaticText(self, label=tr("Bandwidth preset"))
+        presets = self.row(preset_label, wx.Choice(self, choices=[tr("Unlimited"), "128 kbps", "512 kbps", "1,024 kbps", "4,096 kbps", tr("Custom")]))
+        presets.SetToolTip(tr("Choose a common speed limit or enter a bandwidth limit directly."))
         rates = [0, 128, 512, 1024, 4096]
         presets.SetSelection(rates.index(bandwidth.GetValue()) if bandwidth.GetValue() in rates else 5)
         def preset_changed(event):
@@ -855,26 +869,26 @@ class SettingsPage(Form, PresetActions):
                 bandwidth.SetValue(rates[index])
         presets.Bind(wx.EVT_CHOICE, preset_changed)
         self.number(
-            self.settings, "timeout", "Request timeout (seconds)", 0, 600,
-            accessible_label="Request timeout in seconds, 0 for unlimited",
-        ).SetToolTip("Set the request timeout in seconds. Enter 0 to disable it.")
-        self.note("Enter 0 for unlimited bandwidth or timeout.")
+            self.settings, "timeout", tr("Request timeout (seconds)"), 0, 600,
+            accessible_label=tr("Request timeout in seconds, 0 for unlimited"),
+        ).SetToolTip(tr("Set the request timeout in seconds. Enter 0 to disable it."))
+        self.note(tr("Enter 0 for unlimited bandwidth or timeout."))
         self.daily_download_limit()
-        self.check(self.settings, "continue_after_error", "Continue after a job fails").SetToolTip(
-            "Start the jobs still waiting in the batch after one job fails."
+        self.check(self.settings, "continue_after_error", tr("Continue after a job fails")).SetToolTip(
+            tr("Start the jobs still waiting in the batch after one job fails.")
         )
-        self.check(self.settings, "show_progress", "Show detailed transfer progress").SetToolTip(
-            "Show progress for each running job and for the batch."
+        self.check(self.settings, "show_progress", tr("Show detailed transfer progress")).SetToolTip(
+            tr("Show progress for each running job and for the batch.")
         )
-        self.heading("Log")
-        self.choice(self.settings, "log_level", "Log",
-                    [("off", "Off"), ("errors", "Errors only"), ("all", "Transfer results")]).SetToolTip(
-            "Choose whether the transfer log records failures, all results, or nothing."
+        self.heading(tr("Log"))
+        self.choice(self.settings, "log_level", tr("Log"),
+                    [("off", tr("Off")), ("errors", tr("Errors only")), ("all", tr("Transfer results"))]).SetToolTip(
+            tr("Choose whether the transfer log records failures, all results, or nothing.")
         )
-        log = self.choose_path(self.settings, "log_file", "Log file")
-        log.SetToolTip("Choose a file for logging transfer results.")
-        self.button("Use Default Location", lambda: log.SetValue("")).SetToolTip(
-            "Save the transfer log in DownAudible’s local application data folder."
+        log = self.choose_path(self.settings, "log_file", tr("Log file"))
+        log.SetToolTip(tr("Choose a file for logging transfer results."))
+        self.button(tr("Use Default Location"), lambda: log.SetValue("")).SetToolTip(
+            tr("Save the transfer log in DownAudible’s local application data folder.")
         )
 
     def daily_download_limit(self):
@@ -882,17 +896,17 @@ class SettingsPage(Form, PresetActions):
         if not isinstance(daily, dict):
             daily = {}
         limit = DownloadLimit.read(daily)
-        self.heading("Download pacing")
-        scope = self.choice(daily, "scope", "Daily download limit", [
-            ("off", "Off"), ("plus", "Audible Plus only"), ("all", "All titles"),
+        self.heading(tr("Download pacing"))
+        scope = self.choice(daily, "scope", tr("Daily download limit"), [
+            ("off", tr("Off")), ("plus", tr("Audible Plus only")), ("all", tr("All titles")),
         ])
-        amount = self.number(daily, "quantity", "Download limit", 1, MAX_LIMIT)
+        amount = self.number(daily, "quantity", tr("Download limit"), 1, MAX_LIMIT)
         amount.SetValue(limit.quantity)
-        unit = self.choice(daily, "unit", "Unit", [("books", "Books"), ("mb", "MB"), ("gb", "GB")])
+        unit = self.choice(daily, "unit", tr("Unit"), [("books", tr("Books")), ("mb", "MB"), ("gb", "GB")])
         if self.settings.get("daily_download_limit") is not daily:
             self.bindings.append((self.settings, "daily_download_limit", lambda: daily.copy()))
-        scope.SetToolTip("Limit new Audible audio over a rolling 24 hours.")
-        self.note("Downloads resume automatically as capacity becomes available.")
+        scope.SetToolTip(tr("Limit new Audible audio over a rolling 24 hours."))
+        self.note(tr("Downloads resume automatically as capacity becomes available."))
 
         def update_controls(_event=None):
             available = scope.GetSelection() > 0
@@ -903,18 +917,19 @@ class SettingsPage(Form, PresetActions):
         update_controls()
 
     def notifications(self):
-        self.heading("Desktop Notifications" if LINUX else "Windows Notifications")
+        self.heading(tr("Desktop Notifications") if LINUX else tr("Windows Notifications"))
         if not LINUX:
-            self.button("Open Notification Settings", self.frame.open_notification_settings).SetToolTip(
-                "Choose how Windows displays DownAudible notifications."
+            self.button(tr("Open Notification Settings"), self.frame.open_notification_settings).SetToolTip(
+                tr("Choose how Windows displays DownAudible notifications.")
             )
-        self.button("Send Test Notification", lambda: self.frame.notify("This is a test notification.")).SetToolTip(
-            "Post a sample notification to check how it appears on this PC."
+        self.button(tr("Send Test Notification"), lambda: self.frame.notify(tr("This is a test notification."))).SetToolTip(
+            tr("Post a sample notification to check how it appears on this PC.")
         )
-        self.heading("Transfer Events")
+        self.heading(tr("Transfer Events"))
         data = self.settings["notifications"]
         self.feedback_items = {}
         for event, label in FEEDBACK_EVENTS.items():
+            label = tr(label)
             entry = dict(data.get(event, {}))
             entry.setdefault("delivery", "off")
             entry.setdefault("sound", "softBell")
@@ -922,23 +937,23 @@ class SettingsPage(Form, PresetActions):
             self.feedback_items[event] = entry
             choices = [pair for pair in DELIVERIES if pair[0] in {"off", "soundOnly"}] if event == "queueFinished" else DELIVERIES
             self.choice(entry, "delivery", label, choices).SetToolTip(
-                f"Choose how DownAudible reports {label.lower()}."
+                tr("Choose how DownAudible reports {0}.", label.lower())
             )
             self.notification_sound(entry, label)
 
     def notification_sound(self, entry, label):
-        sounds = [*self.frame.sounds().items(), ("system", "System default" if LINUX else "Windows default"), ("custom", "Custom Sound")]
+        sounds = [*self.frame.sounds().items(), ("system", tr("System default") if LINUX else tr("Windows default")), ("custom", tr("Custom Sound"))]
         custom_index = len(sounds) - 1
         choice = self.choice(entry, "sound", f"{label} sound", sounds)
-        choice.SetToolTip("Choose a sound to hear a preview. Select Custom Sound to use an audio file.")
-        choose = labeled(wx.Button(self, label="Choose Audio…"), f"Choose a sound for {label}")
+        choice.SetToolTip(tr("Choose a sound to hear a preview. Select Custom Sound to use an audio file."))
+        choose = labeled(wx.Button(self, label=tr("Choose Audio…")), tr("Choose a sound for {0}", label))
         choice.GetContainingSizer().Add(choose, 0, wx.LEFT | wx.ALIGN_CENTER_VERTICAL, self.FromDIP(6))
 
         def show_path():
             path = entry["custom_sound"]
             name = entry.get("custom_sound_name") or (Path(path).name if path else "")
-            choice.SetString(custom_index, f"Custom Sound ({name})" if name else "Custom Sound")
-            choose.SetToolTip(f"Selected sound: {name}" if name else "Choose an audio file for this transfer event.")
+            choice.SetString(custom_index, tr("Custom Sound ({0})", name) if name else tr("Custom Sound"))
+            choose.SetToolTip(tr("Selected sound: {0}", name) if name else tr("Choose an audio file for this transfer event."))
 
         def preview(event):
             choose.Show(choice.GetSelection() == custom_index)
@@ -947,8 +962,8 @@ class SettingsPage(Form, PresetActions):
 
         def browse(event):
             extensions = "*.wav;*.aif;*.aiff;*.m4a;*.mp3;*.aac;*.flac"
-            with wx.FileDialog(self, f"Choose Sound for {label}",
-                               wildcard=f"Audio files ({extensions})|{extensions}",
+            with wx.FileDialog(self, tr("Choose Sound for {0}", label),
+                               wildcard=tr("Audio files") + f" ({extensions})|{extensions}",
                                style=wx.FD_OPEN | wx.FD_FILE_MUST_EXIST) as dialog:
                 if dialog.ShowModal() != wx.ID_OK:
                     return
@@ -956,7 +971,7 @@ class SettingsPage(Form, PresetActions):
             try:
                 sound = import_notification_sound(source, self.frame.data_dir, ffmpeg=self.frame.tools.ffmpeg)
             except (OSError, ValueError) as error:
-                wx.MessageBox(str(error), "Sound Could Not Be Imported", wx.OK | wx.ICON_WARNING, self)
+                wx.MessageBox(str(error), tr("Sound Could Not Be Imported"), wx.OK | wx.ICON_WARNING, self)
                 return
             entry["custom_sound"] = str(sound)
             entry["custom_sound_name"] = source.name
@@ -987,12 +1002,12 @@ class SettingsPage(Form, PresetActions):
             validate_conversions(profile, require_upload=self.title == "Preset")
             self.settings["conversion"] = profile
         elif self.title == "Files" and not ArchiveLayout.from_settings(self.settings).is_valid:
-            raise ValueError("Check the folder and filename templates before saving.")
+            raise ValueError(tr("Check the folder and filename templates before saving."))
         elif self.title == "Notifications":
             for event, preferences in self.feedback_items.items():
                 if (preferences["delivery"] in {"soundOnly", "both"} and preferences["sound"] == "custom"
                         and not preferences.get("custom_sound")):
-                    raise ValueError(f"Choose a custom audio file for {FEEDBACK_EVENTS[event]} or select another sound.")
+                    raise ValueError(tr("Choose a custom audio file for {0} or select another sound.", tr(FEEDBACK_EVENTS[event])))
             self.settings["notifications"].update(self.feedback_items)
         elif self.title == "Audiobookshelf":
             self.shelf.save(vault)
@@ -1001,22 +1016,22 @@ class SettingsPage(Form, PresetActions):
             if index >= 0 and self.upload_ids[index] in [output_id(item) for item in conversion_outputs(profile)]:
                 profile["upload_id"] = self.upload_ids[index]
             elif self.settings["audiobookshelf"].get("auto_upload"):
-                raise ValueError("Choose a replacement conversion to upload to Audiobookshelf.")
+                raise ValueError(tr("Choose a replacement conversion to upload to Audiobookshelf."))
 
 
 class PresetEditor(wx.Dialog):
     def __init__(self, parent, frame, name, preset, active):
-        super().__init__(parent, title=f"Edit Preset “{name}”", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        super().__init__(parent, title=tr("Edit Preset “{0}”", name), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.draft = deepcopy(preset)
         box = wx.BoxSizer(wx.VERTICAL)
         if active:
-            warning = wx.StaticText(self, label="This is your default preset. Saving changes also updates future downloads.")
+            warning = wx.StaticText(self, label=tr("This is your default preset. Saving changes also updates future downloads."))
             warning.Wrap(self.FromDIP(405))
             box.Add(warning, 0, wx.EXPAND | wx.ALL, self.FromDIP(12))
         self.page = SettingsPage(self, frame, "Preset", settings=self.draft)
         box.Add(self.page, 1, wx.EXPAND)
         box.Add(self.CreateStdDialogButtonSizer(wx.OK | wx.CANCEL), 0, wx.EXPAND | wx.ALL, self.FromDIP(10))
-        self.FindWindow(wx.ID_OK).SetLabel("Save")
+        self.FindWindow(wx.ID_OK).SetLabel(tr("Save"))
         self.SetSizer(box)
         self.Bind(wx.EVT_BUTTON, self.save, id=wx.ID_OK)
         place_dialog(self, parent, (670, 690), (470, 360))
@@ -1026,21 +1041,21 @@ class PresetEditor(wx.Dialog):
             self.page.apply()
             self.result = preset_values(self.draft["download"], self.draft["conversion"])
         except ValueError as error:
-            wx.MessageBox(str(error), "Check Download Options", wx.OK | wx.ICON_ERROR, self)
+            wx.MessageBox(str(error), tr("Check Download Options"), wx.OK | wx.ICON_ERROR, self)
             return
         self.EndModal(wx.ID_OK)
 
 
 class SettingsDialog(wx.Dialog):
     def __init__(self, frame, page=None):
-        super().__init__(frame, title="DownAudible Settings",
+        super().__init__(frame, title=tr("DownAudible Settings"),
                          style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.frame = frame
         self.notebook = wx.Notebook(self, style=wx.NB_MULTILINE)
         self.pages = [SettingsPage(self.notebook, frame, name, preview_conversion=self.conversion_values)
                       for name in PAGES]
         for name, settings in zip(PAGES, self.pages, strict=True):
-            self.notebook.AddPage(settings, name)
+            self.notebook.AddPage(settings, tr(name))
         self.pages[PAGES.index("Downloads")].set_conversion = self.set_conversion
         self.notebook.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, self.update_download_conversion_format)
         if page in PAGES:
@@ -1049,6 +1064,7 @@ class SettingsDialog(wx.Dialog):
         layout.Add(self.notebook, 1, wx.EXPAND | wx.ALL, self.FromDIP(10))
         layout.Add(self.CreateStdDialogButtonSizer(wx.OK | wx.CANCEL), 0, wx.EXPAND | wx.ALL, self.FromDIP(10))
         self.SetSizer(layout)
+        self.FindWindow(wx.ID_CANCEL).SetLabel(tr("Cancel"))
         self.Bind(wx.EVT_BUTTON, self.on_apply, id=wx.ID_OK)
         place_dialog(self, frame, (760, 610), (460, 320))
 
@@ -1095,15 +1111,16 @@ class SettingsDialog(wx.Dialog):
                     except (OSError, ValueError):
                         self.notebook.SetSelection(index)
                         raise
+            self.pages[PAGES.index("General")].save_language()
         except (OSError, ValueError) as error:
-            wx.MessageBox(str(error), "Settings Could Not Be Saved", wx.OK | wx.ICON_ERROR, self)
+            wx.MessageBox(str(error), tr("Settings Could Not Be Saved"), wx.OK | wx.ICON_ERROR, self)
         else:
             self.EndModal(wx.ID_OK)
 
 
 class SetupDialog(wx.Dialog):
     def __init__(self, frame, index=-1):
-        super().__init__(frame, title="Set Up DownAudible",
+        super().__init__(frame, title=tr("Set Up DownAudible"),
                          style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.frame = frame
         self.index = index
@@ -1120,15 +1137,15 @@ class SetupDialog(wx.Dialog):
     def configure(self):
         self.layout.Clear(delete_windows=True)
         if self.index in range(len(PAGES)):
-            label = f"{PAGES[self.index]}  (Step {self.index + 1} of {len(PAGES)})"
+            label = tr("{0}  (Step {1} of {2})", tr(PAGES[self.index]), self.index + 1, len(PAGES))
             body = self.panel = SettingsPage(self, self.frame, PAGES[self.index])
         else:
-            label = "Welcome to DownAudible" if self.index < 0 else "You’re Ready to Go"
+            label = tr("Welcome to DownAudible") if self.index < 0 else tr("You’re Ready to Go")
             self.panel = None
             message = (
-                "Connect your Audible account, then choose where to save your books and how to download and convert them.\n\n"
-                "You can adjust these choices at any time in Settings."
-                if self.index < 0 else "Open DownAudible, or read the guide from Help > DownAudible Help."
+                tr("Connect your Audible account, then choose where to save your books and how to download and convert them.\n\n"
+                "You can adjust these choices at any time in Settings.")
+                if self.index < 0 else tr("Open DownAudible, or read the guide from Help > DownAudible Help.")
             )
             # Only the interactive Setup pages need a panel in the tab order.
             body = wx.ScrolledCanvas(self, style=wx.VSCROLL | wx.BORDER_NONE)
@@ -1157,18 +1174,18 @@ class SetupDialog(wx.Dialog):
         row = wx.WrapSizer(wx.HORIZONTAL, 0)
         gap = self.FromDIP(8)
         if self.index > -1:
-            back = wx.Button(self, label="Back")
+            back = wx.Button(self, label=tr("Back"))
             back.Bind(wx.EVT_BUTTON, lambda event: self.move(-1))
             row.Add(back, 0, wx.BOTTOM, gap)
         row.AddStretchSpacer()
-        secondary = wx.Button(self, label="Skip Setup" if self.index == -1 else
-                              "View DownAudible Help" if self.index == len(PAGES) else "Skip Configuration")
+        secondary = wx.Button(self, label=tr("Skip Setup") if self.index == -1 else
+                              tr("View DownAudible Help") if self.index == len(PAGES) else tr("Skip Configuration"))
         secondary.Bind(wx.EVT_BUTTON, lambda event: self.finish(help_requested=True)
                        if self.index == len(PAGES) else self.move(len(PAGES) - self.index))
         row.Add(secondary, 0, wx.RIGHT | wx.BOTTOM, gap)
-        label = "Open DownAudible" if self.index == len(PAGES) else "Continue"
+        label = tr("Open DownAudible") if self.index == len(PAGES) else tr("Continue")
         if self.index == PAGES.index("Accounts") and not self.frame.library.signed_in:
-            label = "Continue Without an Account"
+            label = tr("Continue Without an Account")
         primary = wx.Button(self, label=label)
         primary.SetDefault()
         primary.Bind(wx.EVT_BUTTON, lambda event: self.finish() if self.index == len(PAGES) else self.move(1))
@@ -1211,8 +1228,10 @@ class SetupDialog(wx.Dialog):
                         self.panel.apply(vault)
                     else:
                         self.panel.apply()
+            if self.index == PAGES.index("General"):
+                self.panel.save_language()
         except (OSError, ValueError) as error:
-            wx.MessageBox(str(error), "Check Your Settings", wx.OK | wx.ICON_WARNING, self)
+            wx.MessageBox(str(error), tr("Check Your Settings"), wx.OK | wx.ICON_WARNING, self)
             return
         if step < 0:
             self.index = self.history.pop()
@@ -1226,6 +1245,6 @@ class SetupDialog(wx.Dialog):
             with save_settings_changes(self.frame):
                 self.frame.settings["setup_complete"] = True
         except (OSError, ValueError) as error:
-            wx.MessageBox(str(error), "Setup Could Not Be Saved", wx.OK | wx.ICON_WARNING, self)
+            wx.MessageBox(str(error), tr("Setup Could Not Be Saved"), wx.OK | wx.ICON_WARNING, self)
         else:
             self.EndModal(wx.ID_HELP if help_requested else wx.ID_OK)

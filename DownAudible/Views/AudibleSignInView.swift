@@ -17,18 +17,18 @@ struct AudibleSignInView: View {
 
         var instructions: String {
             switch challenge.kind {
-            case .otp: "Enter the one-time password from your authenticator app or verification message."
-            case .cvf: "Enter the verification code Amazon sent to your email address or phone."
-            case .captcha: "Enter the characters in the image. You can cancel and use Web Browser if you need another way to verify."
-            case .approval: "Approve the sign-in in Amazon’s notification, then click Continue."
+            case .otp: tr("Enter the one-time password from your authenticator app or verification message.")
+            case .cvf: tr("Enter the verification code Amazon sent to your email address or phone.")
+            case .captcha: tr("Enter the characters in the image. You can cancel and use Web Browser if you need another way to verify.")
+            case .approval: tr("Approve the sign-in in Amazon’s notification, then click Continue.")
             }
         }
 
         var answerLabel: String {
             switch challenge.kind {
-            case .otp: "One-time password"
-            case .cvf: "Verification code"
-            case .captcha: "Characters in the image"
+            case .otp: tr("One-time password")
+            case .cvf: tr("Verification code")
+            case .captcha: tr("Characters in the image")
             case .approval: ""
             }
         }
@@ -64,7 +64,7 @@ struct AudibleSignInView: View {
         let account = androidAccount ?? model.activeAccount
         reconnecting = !addingAccount && account != nil
         _marketplace = State(initialValue: account?.marketplace ?? model.marketplace)
-        _accountName = State(initialValue: addingAccount ? (androidAccount.map { $0.name + " (Android)" } ?? "") : (account?.name ?? ""))
+        _accountName = State(initialValue: addingAccount ? (androidAccount.map { $0.name + tr(" (Android)") } ?? "") : (account?.name ?? ""))
         _method = State(initialValue: androidAccount == nil ? .browser : .androidBrowser)
     }
 
@@ -111,20 +111,20 @@ struct AudibleSignInView: View {
                 if model.signInBusy && pendingChallenge == nil {
                     ProgressView()
                         .controlSize(.small)
-                        .accessibilityLabel("Signing in")
-                        .appHelp("DownAudible is waiting for the sign-in request.")
+                        .accessibilityLabel(tr("Signing in"))
+                        .appHelp(tr("DownAudible is waiting for the sign-in request."))
                 }
                 if attempt != nil {
-                    Button("Start Again", action: resetBrowser)
+                    Button(tr("Start Again"), action: resetBrowser)
                         .keyboardShortcut("n", modifiers: [.control, .shift])
                         .disabled(model.signInBusy)
-                        .appHelp("Clear the browser address and return to the sign-in options.")
+                        .appHelp(tr("Clear the browser address and return to the sign-in options."))
                 }
                 Spacer()
-                Button("Cancel", action: cancel)
+                Button(tr("Cancel"), action: cancel)
                     .keyboardShortcut(.cancelAction)
                     .disabled(model.signInBusy && credentialTask == nil)
-                    .appHelp("Close the sign-in sheet.")
+                    .appHelp(tr("Close the sign-in sheet."))
 
                 signInButton
                     .keyboardShortcut(.defaultAction)
@@ -148,39 +148,39 @@ struct AudibleSignInView: View {
     private var accountForm: some View {
         VStack(alignment: .leading, spacing: 12) {
             if reconnecting {
-                LabeledContent("Account", value: accountName)
-                LabeledContent("Marketplace", value: marketplace.displayName)
+                LabeledContent(tr("Account"), value: accountName)
+                LabeledContent(tr("Marketplace"), value: marketplace.displayName)
             } else {
-                LabeledContent("Account name") {
-                    TextField("Account name", text: $accountName, prompt: Text("Optional"))
+                LabeledContent(tr("Account name")) {
+                    TextField(tr("Account name"), text: $accountName, prompt: Text(tr("Optional")))
                         .labelsHidden()
                         .textFieldStyle(.roundedBorder)
-                        .appHelp("Enter a label that will identify this account in DownAudible.")
+                        .appHelp(tr("Enter a label that will identify this account in DownAudible."))
                 }
                 if androidAccount != nil {
-                    LabeledContent("Marketplace", value: marketplace.displayName)
+                    LabeledContent(tr("Marketplace"), value: marketplace.displayName)
                 } else {
-                    Picker("Marketplace", selection: $marketplace) {
+                    Picker(tr("Marketplace"), selection: $marketplace) {
                         ForEach(AudibleMarketplace.allCases) { marketplace in
                             Text(marketplace.displayName).tag(marketplace)
                         }
                     }
-                    .appHelp("Select the Audible store where this account’s library is held.")
+                    .appHelp(tr("Select the Audible store where this account’s library is held."))
                 }
             }
             if marketplace.supportsLegacySignIn && method != .androidBrowser {
-                Toggle("Sign in with a legacy Audible username", isOn: $legacyUsername)
+                Toggle(tr("Sign in with a legacy Audible username"), isOn: $legacyUsername)
                     .toggleStyle(.checkbox)
-                    .appHelp("Use an older Audible username account when the marketplace supports it.")
+                    .appHelp(tr("Use an older Audible username account when the marketplace supports it."))
             }
 
             if androidAccount == nil {
-                Picker("Sign-in method", selection: $method) {
+                Picker(tr("Sign-in method"), selection: $method) {
                     ForEach(reconnecting ? [.browser, .credentials] : Method.allCases, id: \.self) { method in
-                        Text(method.rawValue).tag(method)
+                        Text(tr(method.rawValue)).tag(method)
                     }
                 }
-                .appHelp("Choose where to enter your sign-in details.")
+                .appHelp(tr("Choose where to enter your sign-in details."))
             }
 
             if method == .androidBrowser {
@@ -188,48 +188,48 @@ struct AudibleSignInView: View {
             }
 
             if method == .credentials {
-                let usernameLabel = usesLegacyUsername ? "Audible username" : "Amazon email or phone"
+                let usernameLabel = usesLegacyUsername ? tr("Audible username") : tr("Amazon email or phone")
                 TextField(usernameLabel, text: $username)
                     .accessibilityLabel(usernameLabel)
                     .textContentType(.username)
                     .focused($focusedField, equals: .username)
-                SecureField("Password", text: $password)
-                    .accessibilityLabel("Password")
+                SecureField(tr("Password"), text: $password)
+                    .accessibilityLabel(tr("Password"))
                     .textContentType(.password)
             }
         }
     }
 
     private var signInTitle: String {
-        guard androidAccount != nil else { return "Sign In to Audible" }
-        return addingAccount ? "Add Separate Android Profile" : "Reconnect as Android"
+        guard androidAccount != nil else { return tr("Sign In to Audible") }
+        return addingAccount ? tr("Add Separate Android Profile") : tr("Reconnect as Android")
     }
 
     private var androidInstructions: String {
         if let androidAccount {
             return addingAccount
-                ? "Sign in to the same Audible account as \(androidAccount.name) to add a separate DownAudible profile. Widevine starts off."
-                : "Sign in to the same Audible account to keep this DownAudible profile and its file matches. Widevine starts off."
+                ? tr("Sign in to the same Audible account as {0} to add a separate DownAudible profile. Widevine starts off.", androidAccount.name)
+                : tr("Sign in to the same Audible account to keep this DownAudible profile and its file matches. Widevine starts off.")
         }
-        return "Use your Amazon sign-in to create a compatible Android registration. You can enable Widevine separately in Accounts."
+        return tr("Use your Amazon sign-in to create a compatible Android registration. You can enable Widevine separately in Accounts.")
     }
 
     private func browserForm(_ attempt: AudibleSignIn) -> some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Sign in through your browser. A blank page or a “Page Not Found” message at the end is expected.")
-            Text("Copy the full address of that page from your browser’s address bar and paste it into **Browser address** below.")
-            Button("Open Sign-In Page", systemImage: "safari") {
+            Text(tr("Sign in through your browser. A blank page or a “Page Not Found” message at the end is expected."))
+            Text(LocalizedStringKey(tr("Copy the full address of that page from your browser’s address bar and paste it into **Browser address** below.")))
+            Button(tr("Open Sign-In Page"), systemImage: "safari") {
                 focusedField = .address
                 openURL(attempt.url)
             }
             .keyboardShortcut("b", modifiers: [.control, .shift])
-            .appHelp("Open the Audible sign-in page in your default browser.")
+            .appHelp(tr("Open the Audible sign-in page in your default browser."))
 
-            SecureField("Browser address", text: $address)
+            SecureField(tr("Browser address"), text: $address)
                 .textFieldStyle(.roundedBorder)
-                .accessibilityLabel("Browser address")
+                .accessibilityLabel(tr("Browser address"))
                 .focused($focusedField, equals: .address)
-                .appHelp("Paste the full address of the final browser page, even if it says Page Not Found.")
+                .appHelp(tr("Paste the full address of the final browser page, even if it says Page Not Found."))
         }
     }
 
@@ -241,12 +241,12 @@ struct AudibleSignInView: View {
                 AsyncImage(url: imageURL) { phase in
                     switch phase {
                     case .empty:
-                        ProgressView().accessibilityLabel("Loading verification image")
+                        ProgressView().accessibilityLabel(tr("Loading verification image"))
                     case .success(let image):
                         image.resizable().scaledToFit().frame(maxHeight: 100)
-                            .accessibilityLabel("Verification image")
+                            .accessibilityLabel(tr("Verification image"))
                     case .failure:
-                        Text("The verification image could not be loaded.")
+                        Text(tr("The verification image could not be loaded."))
                     @unknown default:
                         EmptyView()
                     }
@@ -270,19 +270,19 @@ struct AudibleSignInView: View {
     @ViewBuilder
     private var signInButton: some View {
         if let pendingChallenge {
-            Button("Continue", action: submitAnswer)
+            Button(tr("Continue"), action: submitAnswer)
                 .disabled(pendingChallenge.challenge.kind != .approval && trimmed(answer).isEmpty)
         } else if let attempt {
-            Button("Sign In") { finish(attempt) }
+            Button(tr("Sign In")) { finish(attempt) }
                 .disabled(model.signInBusy || trimmed(address).isEmpty)
-                .appHelp("Finish connecting the account with the address from your browser.")
+                .appHelp(tr("Finish connecting the account with the address from your browser."))
         } else if method == .credentials {
-            Button("Sign In", action: signInWithCredentials)
+            Button(tr("Sign In"), action: signInWithCredentials)
                 .disabled(model.signInBusy || credentialTask != nil || trimmed(username).isEmpty || password.isEmpty)
         } else {
-            Button("Continue", action: beginBrowser)
+            Button(tr("Continue"), action: beginBrowser)
                 .disabled(model.signInBusy || credentialTask != nil)
-                .appHelp("Prepare the browser sign-in page for the selected marketplace.")
+                .appHelp(tr("Prepare the browser sign-in page for the selected marketplace."))
         }
     }
 
@@ -299,8 +299,8 @@ struct AudibleSignInView: View {
         Task {
             guard model.signIn == nil else {
                 issue = WorkspaceModel.Notice(
-                    title: "Sign-in already open",
-                    message: "Finish signing in from the other window."
+                    title: tr("Sign-in already open"),
+                    message: tr("Finish signing in from the other window.")
                 )
                 return
             }
@@ -349,7 +349,7 @@ struct AudibleSignInView: View {
             } catch is CancellationError {
                 return
             } catch {
-                issue = WorkspaceModel.Notice(title: "Couldn’t sign in", message: error.localizedDescription)
+                issue = WorkspaceModel.Notice(title: tr("Couldn’t sign in"), message: error.localizedDescription)
             }
         }
     }

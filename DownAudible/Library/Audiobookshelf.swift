@@ -54,14 +54,14 @@ nonisolated enum ShelfError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .serverURL: "Enter the base address of your Audiobookshelf server, including http:// or https://."
-        case .secureConnection: "Use HTTPS for Audiobookshelf servers outside the local network."
-        case .token: "Enter an Audiobookshelf API token for this server."
-        case .destination: "Choose an Audiobookshelf library and folder in Settings."
-        case .rejected(let status): "Audiobookshelf returned HTTP \(status). Check the server, token and library folder."
-        case .invalidResponse: "Audiobookshelf returned an unexpected response."
-        case .noFiles: "Choose an audiobook with saved M4B, M4A or MP3 audio."
-        case .fileChanged: "A saved file changed. Queue the book again from Library."
-        case .editionConflict: "A different edition with this title and author is already in Audiobookshelf."
+        case .secureConnection: tr("Use HTTPS for Audiobookshelf servers outside the local network.")
+        case .token: tr("Enter an Audiobookshelf API token for this server.")
+        case .destination: tr("Choose an Audiobookshelf library and folder in Settings.")
+        case .rejected(let status): tr("Audiobookshelf returned HTTP {0}. Check the server, token and library folder.", status)
+        case .invalidResponse: tr("Audiobookshelf returned an unexpected response.")
+        case .noFiles: tr("Choose an audiobook with saved M4B, M4A or MP3 audio.")
+        case .fileChanged: tr("A saved file changed. Queue the book again from Library.")
+        case .editionConflict: tr("A different edition with this title and author is already in Audiobookshelf.")
         }
     }
 }

@@ -27,22 +27,22 @@ enum LibrarySortField: String, Codable, Sendable, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .title: "Title"
-        case .author: "Author"
-        case .narrator: "Narrator"
-        case .series: "Series"
-        case .purchaseDate: "Purchase Date"
-        case .releaseYear: "Release Year"
-        case .duration: "Length"
-        case .downloadStatus: "Download Status"
+        case .title: tr("Title")
+        case .author: tr("Author")
+        case .narrator: tr("Narrator")
+        case .series: tr("Series")
+        case .purchaseDate: tr("Purchase Date")
+        case .releaseYear: tr("Release Year")
+        case .duration: tr("Length")
+        case .downloadStatus: tr("Download Status")
         }
     }
 
     func orderName(_ direction: LibrarySortDirection) -> String {
         let ascending = direction == .ascending
         switch self {
-        case .purchaseDate, .releaseYear: return ascending ? "Oldest First" : "Newest First"
-        case .duration: return ascending ? "Shortest First" : "Longest First"
+        case .purchaseDate, .releaseYear: return ascending ? tr("Oldest First") : tr("Newest First")
+        case .duration: return ascending ? tr("Shortest First") : tr("Longest First")
         default: return ascending ? "A–Z" : "Z–A"
         }
     }
@@ -142,13 +142,13 @@ struct LibraryFilters: Equatable, Codable, Sendable {
 
         var displayName: String {
             switch self {
-            case .title: "Title"
-            case .author: "Author"
-            case .series: "Series"
-            case .narrator: "Narrator"
-            case .genre: "Genre"
-            case .language: "Language"
-            case .releaseYear: "Release Year"
+            case .title: tr("Title")
+            case .author: tr("Author")
+            case .series: tr("Series")
+            case .narrator: tr("Narrator")
+            case .genre: tr("Genre")
+            case .language: tr("Language")
+            case .releaseYear: tr("Release Year")
             }
         }
 
@@ -238,10 +238,10 @@ struct LibraryFilters: Equatable, Codable, Sendable {
     var summary: [String] {
         var values = Field.allCases.compactMap { field in text[field].map { "\(field.displayName) “\($0)”" } }
         if let status { values.append(status.displayName) }
-        if let access { values.append("Access \(access.rawValue)") }
-        if let listening { values.append("Listening Progress \(listening.rawValue)") }
-        if let tag { values.append("Tag “\(tag)”") }
-        if let visibility { values.append(visibility.rawValue) }
+        if let access { values.append(tr("Access {0}", tr(access.rawValue))) }
+        if let listening { values.append(tr("Listening Progress {0}", tr(listening.rawValue))) }
+        if let tag { values.append(tr("Tag “{0}”", tag)) }
+        if let visibility { values.append(tr(visibility.rawValue)) }
         return values
     }
 
@@ -287,7 +287,7 @@ struct LibraryRow: Identifiable {
     var title: String { book.title }
     var authors: String { book.authors.isEmpty ? "—" : book.authors.formatted(.list(type: .and)) }
     var narrators: String { book.narrators.isEmpty ? "—" : book.narrators.formatted(.list(type: .and)) }
-    var statusLabel: String { isIgnored ? "Ignored" : status.displayName }
+    var statusLabel: String { isIgnored ? tr("Ignored") : status.displayName }
     var statusSymbol: String {
         if !missingFiles.isEmpty { return "exclamationmark.triangle" }
         return isIgnored ? "minus.circle" : status.systemImage
@@ -295,12 +295,12 @@ struct LibraryRow: Identifiable {
     private var missingFilesDescription: String {
         switch missingFiles.count {
         case 0: ""
-        case 1: "1 saved file missing"
-        default: "\(missingFiles.count.formatted()) saved files missing"
+        case 1: tr("1 saved file missing")
+        default: tr("{0} saved files missing", missingFiles.count.formatted())
         }
     }
     var statusDetails: String {
-        let ignoredExplanation = isIgnored ? "New audio downloads are ignored. \(status.displayName)." : nil
+        let ignoredExplanation = isIgnored ? tr("New audio downloads are ignored. {0}.", status.displayName) : nil
         let missing = missingFiles.isEmpty ? nil : "\(missingFilesDescription). \(missingFiles.map(\.lastPathComponent).formatted(.list(type: .and)))"
         let details = [ignoredExplanation, missing].compactMap { $0 }.joined(separator: " ")
         return details.isEmpty ? statusLabel : details

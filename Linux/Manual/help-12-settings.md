@@ -2,9 +2,13 @@
 
 ## General
 
+**App language** defaults to **Follow system language**. DownAudible uses the first supported language in your system preferences, or English (US) if none match. You can choose English (US), English (UK), Français, Español, Deutsch or Italiano. Choose **OK** in Settings or **Continue** in setup to save your choice.
+
+Quit and reopen DownAudible to change languages. If it keeps running in the background, choose **Quit DownAudible** from its system tray icon. Your choice applies across accounts and libraries. It does not change your Audible marketplace, book language or filenames. The manual and screenshots are in English.
+
 Choose **View Releases…** to see available versions on GitHub. See [Getting Started](help-01-getting-started.md) for update instructions.
 
-![General settings with startup, tray, speech, cache and reset controls.](images/settings-general.png)
+![General settings with App language, startup, tray, speech, cache and reset controls.](images/settings-general.png)
 
 **Start DownAudible at login** opens the app when you sign in to your desktop. If your desktop has a compatible system tray, **Start in the system tray without opening a window** hides the window at login. **Keep running in the system tray on close or Exit** leaves transfers and scheduled checks running. If the tray is unavailable, the app opens in a window.
 

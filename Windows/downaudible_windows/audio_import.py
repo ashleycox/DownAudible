@@ -7,6 +7,7 @@ import re
 from time import sleep
 from uuid import uuid4
 
+from .localization import tr
 from .archive import match_books
 from .book_files import archive_receipts, link_group, matched_groups, ordered_paths
 from .media_recycle import recycle_source
@@ -17,7 +18,7 @@ from .state import read_json, write_json
 def revision(path):
     info = path.lstat()
     if path.is_symlink() or path.resolve() != path or not info.st_size:
-        raise ValueError(f"Review {path.name} again after it finishes copying.")
+        raise ValueError(tr("Review {0} again after it finishes copying.", path.name))
     return [info.st_dev, info.st_ino, info.st_size, info.st_mtime_ns]
 
 
@@ -151,7 +152,7 @@ def missing_copies(data_dir, owner, copies, books):
 def apply(data_dir, owner, layout, choice, book, action, cancel=None, checkpoint=None, client=None):
     paths = [file.path for file in choice.files]
     if choice.incomplete or not choice.asin or choice.asin != book["asin"] or choice.revisions != list(map(revision, paths)):
-        raise ValueError("The selected files changed. Review them again.")
+        raise ValueError(tr("The selected files changed. Review them again."))
     if action == "Link in Place":
         link_group(data_dir, owner, choice.asin, paths, "linked_audio")
         return
@@ -159,7 +160,7 @@ def apply(data_dir, owner, layout, choice, book, action, cancel=None, checkpoint
     copies = [Copy(p, t, digest(p, cancel)) for p, t in zip(paths, targets) if p != t]
     perform_copies(copies, layout.root, cancel)
     if choice.revisions != list(map(revision, paths)) or any(digest(c.destination, cancel) != c.checksum for c in copies):
-        raise ValueError("An imported file changed. The original files have been kept.")
+        raise ValueError(tr("An imported file changed. The original files have been kept."))
     if client:
         from .jobs import voucher_reference
         for copy in copies:
@@ -175,7 +176,7 @@ def apply(data_dir, owner, layout, choice, book, action, cancel=None, checkpoint
     entry = data_dir / "Receipts" / f"import-{uuid4().hex}.json"
     write_json(entry, row)
     if read_json(entry) != row:
-        raise ValueError("Could not verify the new file record.")
+        raise ValueError(tr("Could not verify the new file record."))
     if checkpoint:
         checkpoint()
     if action == "Move":
@@ -184,4 +185,4 @@ def apply(data_dir, owner, layout, choice, book, action, cancel=None, checkpoint
             if (revision(copy.source) != choice.revisions[paths.index(copy.source)]
                     or digest(copy.source, cancel) != copy.checksum or digest(copy.destination, cancel) != copy.checksum
                     or not recycle_source(copy.source, info)):
-                raise ValueError(f"Imported the files but left {copy.source} in place. Check the original folder.")
+                raise ValueError(tr("Imported the files but left {0} in place. Check the original folder.", copy.source))

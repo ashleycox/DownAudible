@@ -80,10 +80,10 @@ final class DownAudibleAppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterD
 
     static func transferQuitAlert() -> NSAlert {
         let alert = NSAlert()
-        alert.messageText = "Quit DownAudible?"
-        alert.informativeText = "Transfers are in progress. Quitting stops the batch and keeps any partial downloads for next time."
-        alert.addButton(withTitle: "Keep DownAudible Open")
-        alert.addButton(withTitle: "Quit and Save Progress")
+        alert.messageText = tr("Quit DownAudible?")
+        alert.informativeText = tr("Transfers are in progress. Quitting stops the batch and keeps any partial downloads for next time.")
+        alert.addButton(withTitle: tr("Keep DownAudible Open"))
+        alert.addButton(withTitle: tr("Quit and Save Progress"))
         return alert
     }
 
@@ -116,15 +116,15 @@ final class DownAudibleAppDelegate: NSObject, NSApplicationDelegate, SPUUpdaterD
     static func queueSaveFailureAlert(_ error: any Error, quitting: Bool) -> NSAlert {
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = "Couldn’t save the transfer queue"
+        alert.messageText = tr("Couldn’t save the transfer queue")
         if quitting {
-            alert.informativeText = "\(error.localizedDescription) If you quit now, DownAudible may lose changes to the queue. Partial download files are still on disk."
+            alert.informativeText = tr("{0} If you quit now, DownAudible may lose changes to the queue. Partial download files are still on disk.", error.localizedDescription)
         } else {
-            alert.informativeText = "\(error.localizedDescription) DownAudible needs to save the queue before installing the update."
+            alert.informativeText = tr("{0} DownAudible needs to save the queue before installing the update.", error.localizedDescription)
         }
-        alert.addButton(withTitle: "Keep DownAudible Open")
-        alert.addButton(withTitle: "Try Saving Again")
-        if quitting { alert.addButton(withTitle: "Quit Without Saving").hasDestructiveAction = true }
+        alert.addButton(withTitle: tr("Keep DownAudible Open"))
+        alert.addButton(withTitle: tr("Try Saving Again"))
+        if quitting { alert.addButton(withTitle: tr("Quit Without Saving")).hasDestructiveAction = true }
         return alert
     }
 }

@@ -12,6 +12,7 @@ from threading import Event, RLock, Timer
 from time import monotonic, time
 from uuid import uuid4
 
+from .localization import tr
 from .pacing import DownloadDeferred
 from .refusal import RetryAfter
 from .state import write_json
@@ -112,7 +113,7 @@ def interrupt_jobs(batch):
     if batch:
         for job in batch["jobs"]:
             if job["status"] in ACTIVE:
-                detail = job["detail"] if "refusal_until" in job else "Retry to resume this job."
+                detail = job["detail"] if "refusal_until" in job else tr("Retry to resume this job.")
                 job.update(status="Interrupted", detail=detail, progress=None)
                 job.pop("pacing_until", None)
                 job.pop("pacing_inflight", None)
@@ -147,14 +148,13 @@ class BatchQueue:
             return {"current": None, "history": []}
         except (OSError, TypeError, ValueError, OverflowError, RecursionError) as error:
             self._recovery_path = self.path.with_name(f"{self.path.stem}.unreadable-{uuid4().hex}{self.path.suffix}")
-            warning = f"DownAudible could not read the saved transfer queue and opened an empty queue.\n\n{error}"
+            warning = tr("DownAudible could not read the saved transfer queue and opened an empty queue.\n\n{0}", error)
             try:
                 recovery_path = self._preserve_unreadable_queue()
             except OSError:
-                self.recovery_warning = (f"{warning}\n\nThe original queue is still at {self.path}. "
-                                         "DownAudible will preserve it before saving new transfers.")
+                self.recovery_warning = (tr("{0}\n\nThe original queue is still at {1}. DownAudible will preserve it before saving new transfers.", warning, self.path))
             else:
-                self.recovery_warning = f"{warning}\n\nThe original queue was kept at {recovery_path}." if recovery_path else warning
+                self.recovery_warning = tr("{0}\n\nThe original queue was kept at {1}.", warning, recovery_path) if recovery_path else warning
             return {"current": None, "history": []}
         for batch in (saved["current"], *saved["history"]):
             interrupt_jobs(batch)
@@ -163,7 +163,7 @@ class BatchQueue:
     def _preserve_unreadable_queue(self):
         backup = self._recovery_path
         if self.path.is_dir():
-            raise IsADirectoryError(f"A directory occupies the queue path at {self.path}.")
+            raise IsADirectoryError(tr("A directory occupies the queue path at {0}.", self.path))
         try:
             self.path.rename(backup)
         except FileNotFoundError:
@@ -177,7 +177,7 @@ class BatchQueue:
 
         with self.lock:
             if self.pending:
-                raise ValueError("Wait for transfers to finish before moving files.")
+                raise ValueError(tr("Wait for transfers to finish before moving files."))
             state = deepcopy(self.state)
             folders = {}
             for batch in [state["current"], *state["history"]]:
@@ -198,7 +198,7 @@ class BatchQueue:
                     if old != new and stage and stage.destination == old and stage.path.exists():
                         target = runner.stage_for(job, settings).path
                         if is_reparse(stage.root) or is_reparse(stage.path) or target.exists():
-                            raise ValueError("Check the existing partial download before moving files.")
+                            raise ValueError(tr("Check the existing partial download before moving files."))
                         folders[stage.path] = target
                     for key in ("source_revisions", "revisions"):
                         if key in job:
@@ -289,7 +289,7 @@ class BatchQueue:
     def submit(self, jobs, settings, *, add=False, expected_batch=None):
         with self.lock:
             if self.closing:
-                raise RuntimeError("DownAudible is closing.")
+                raise RuntimeError(tr("DownAudible is closing."))
             if not jobs:
                 return 0
             previous = deepcopy(self.state)
@@ -299,18 +299,18 @@ class BatchQueue:
                 job["status"] == "Waiting" and ("pacing_until" in job or "refusal_until" in job) for job in current["jobs"])
                             and all(job["kind"] in {"Conversion", "Edit"} for job in jobs))
             if expected_batch is not None and (not extending or current["id"] != expected_batch):
-                raise ValueError("The running batch changed or finished. Review the titles and try again.")
+                raise ValueError(tr("The running batch changed or finished. Review the titles and try again."))
             if adding_local:
                 jobs = [dict(job, local_settings=deepcopy(settings)) for job in jobs]
             elif extending:
                 if not add:
-                    raise ValueError("Wait for the current batch, or add these books to its queue.")
+                    raise ValueError(tr("Wait for the current batch, or add these books to its queue."))
                 if self.cancelled_batch:
-                    raise ValueError("Wait for the cancelled batch to stop before adding downloads.")
+                    raise ValueError(tr("Wait for the cancelled batch to stop before adding downloads."))
                 account = jobs[0].get("account_id")
                 state = self.download_addition_state(account)
                 if state is None or any(job.get("account_id") != account or job["kind"] != "Download" for job in jobs):
-                    raise ValueError("Only an active download batch that accepts more books can take downloads from the same account.")
+                    raise ValueError(tr("Only an active download batch that accepts more books can take downloads from the same account."))
                 _, existing = state
                 options = self._active_download(current)["options"]
                 additions = []
@@ -391,7 +391,7 @@ class BatchQueue:
             if settings.get("automated") and not job.get("local_settings"):
                 if not self._enabled(job, settings["background"]):
                     self._clear_pacing(job)
-                    job.update(status="Stopped", detail="Automatic backup disabled. Retry to start manually.")
+                    job.update(status="Stopped", detail=tr("Automatic backup disabled. Retry to start manually."))
                     continue
                 if reason:
                     job["detail"] = reason
@@ -408,7 +408,7 @@ class BatchQueue:
                     wake_at = until if wake_at is None else min(wake_at, until)
                     continue
                 self._clear_pacing(job)
-                job["detail"] = "Waiting for an available download slot."
+                job["detail"] = tr("Waiting for an available download slot.")
             if job["kind"] == "Download":
                 if downloads >= settings.get("download_limit", 3):
                     continue
@@ -506,10 +506,10 @@ class BatchQueue:
             files = None
             status = "Waiting"
             if error.until is None:
-                detail = "Waiting for an active audio download to finish."
+                detail = tr("Waiting for an active audio download to finish.")
             else:
                 resumes = datetime.fromtimestamp(error.until).astimezone()
-                detail = f"Daily limit reached. Resumes {resumes:%d %b %Y at %H:%M}."
+                detail = tr("Daily limit reached. Resumes {0}.", f'{resumes:%d %b %Y at %H:%M}')
         except RetryAfter as error:
             refusal = error
             files = None
@@ -518,7 +518,7 @@ class BatchQueue:
         except Exception as error:  # noqa: BLE001 - a worker must publish a failed result before releasing its slot
             files = None
             status = "Cancelled" if stop.is_set() else "Failed"
-            detail = "Retry to resume this job." if stop.is_set() else str(error) or type(error).__name__
+            detail = tr("Retry to resume this job.") if stop.is_set() else str(error) or type(error).__name__
         with self.lock:
             active = self._find(identifier)
             self.running.pop(identifier, None)
@@ -528,18 +528,18 @@ class BatchQueue:
             if deferred is not None and stop.is_set():
                 deferred = None
                 status = "Cancelled"
-                detail = "Retry to resume this job."
+                detail = tr("Retry to resume this job.")
             if refusal is not None and stop.is_set():
                 refusal = None
                 status = "Cancelled"
-                detail = "Retry to resume this job."
+                detail = tr("Retry to resume this job.")
             if self.closing and status == "Cancelled":
                 status = "Interrupted"
             if status in {"Completed", "Warning", "Failed"}:
                 self.run_finished_work = True
             active.update(status=status, detail=detail, progress=None)
             if deferred is not None and pacing_generation != self._pacing_generation:
-                active["detail"] = "Checking the updated daily download limit."
+                active["detail"] = tr("Checking the updated daily download limit.")
             elif deferred is not None:
                 active["pacing_until"] = deferred.until if deferred.until is not None else self.clock() + 1
                 active["pacing_inflight"] = deferred.until is None
@@ -565,7 +565,7 @@ class BatchQueue:
                     for waiting in self.state["current"]["jobs"]:
                         if waiting["status"] == "Waiting":
                             self._clear_pacing(waiting)
-                            waiting.update(status="Stopped", detail="An earlier job failed.")
+                            waiting.update(status="Stopped", detail=tr("An earlier job failed."))
             self._write_log(active, settings)
             self._dispatch()
             self._publish()
@@ -596,15 +596,15 @@ class BatchQueue:
                 pass
             else:
                 if not S_ISREG(entry.st_mode) or getattr(entry, "st_file_attributes", 0) & FILE_ATTRIBUTE_REPARSE_POINT:
-                    raise OSError("The transfer log path needs to be a regular file.")
+                    raise OSError(tr("The transfer log path needs to be a regular file."))
             with path.open("a", encoding="utf-8") as stream:
                 fields = [datetime.now().astimezone().isoformat(timespec="seconds"),
                           job["title"], job["status"], job["detail"]]
                 stream.write("\t".join(" ".join(field.split()) for field in fields) + "\n")
         except OSError:
-            warning = "The transfer log could not be written."
+            warning = tr("The transfer log could not be written.")
             if status == "Completed":
-                job.update(status="Warning", detail=f"Saved. {warning}")
+                job.update(status="Warning", detail=tr("Saved. {0}", warning))
             else:
                 job["detail"] = f"{job['detail']} {warning}"
 
@@ -623,7 +623,7 @@ class BatchQueue:
                     elif job["status"] == "Waiting":
                         self._clear_pacing(job)
                         job.update(status="Interrupted" if self.closing else "Cancelled",
-                                   detail=job["detail"] if "refusal_until" in job else "Retry to resume this job.")
+                                   detail=job["detail"] if "refusal_until" in job else tr("Retry to resume this job."))
             self._dispatch()
             self._publish()
 
@@ -673,9 +673,9 @@ class BatchQueue:
               destination=None, expected_folders=None):
         with self.lock:
             if self.closing:
-                raise RuntimeError("DownAudible is closing.")
+                raise RuntimeError(tr("DownAudible is closing."))
             if self.pending:
-                raise ValueError("Wait for the current batch to finish.")
+                raise ValueError(tr("Wait for the current batch to finish."))
             current = self.state["current"]
             batch = self._retry_batch(batch_id)
             if batch is None:
@@ -685,7 +685,7 @@ class BatchQueue:
                 return 0
             folders = self._download_folders(batch, jobs)
             if expected_folders is not None and folders != expected_folders:
-                raise ValueError("The downloads changed. Review the batch and try again.")
+                raise ValueError(tr("The downloads changed. Review the batch and try again."))
             redirected = {key for key, folder in folders.items()
                           if destination and (not folder or not same_download_folder(folder, destination))}
             activation_jobs = [job for job in jobs if accepts_activation_bytes(job)] if prepare_activation else []
@@ -728,7 +728,7 @@ class BatchQueue:
     def remove(self, identifiers=None, *, completed_only=False, batch_id=None):
         with self.lock:
             if self.closing:
-                raise RuntimeError("DownAudible is closing.")
+                raise RuntimeError(tr("DownAudible is closing."))
             current = self.state["current"]
             if batch_id is None or (current and current["id"] == batch_id):
                 batch = current
@@ -737,7 +737,7 @@ class BatchQueue:
             if batch is None:
                 return
             if batch is current and self.pending:
-                raise ValueError("Wait for the current batch to finish.")
+                raise ValueError(tr("Wait for the current batch to finish."))
             remaining = [
                 job for job in batch["jobs"] if not (
                     (identifiers is None or job["id"] in identifiers)

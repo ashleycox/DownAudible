@@ -10,6 +10,7 @@ from datetime import datetime
 from hashlib import sha256
 from pathlib import Path
 
+from .localization import tr
 from .desktop import TRASH
 from .archive import ArchiveCopy, recorded_file
 from .state import read_json, write_json
@@ -18,9 +19,9 @@ AUDIO_EXTENSIONS = {".aa", ".aax", ".aaxc", ".m4a", ".m4b", ".mp3"}
 PLAYABLE_EXTENSIONS = {".m4a", ".m4b", ".mp3"}
 AUDIO_KINDS = {"audio", "conversion", "edited", "linked_audio", "matched"}
 LABELS = {
-    "audio": "Original audio", "conversion": "Converted audio", "edited": "Edited audio",
-    "linked_audio": "Linked audio", "matched": "Matched audio", "pdf": "Companion PDF",
-    "cover": "Cover image", "chapters": "Chapter JSON", "annotations": "Annotation JSON", "json": "Linked JSON",
+    "audio": tr("Original audio"), "conversion": tr("Converted audio"), "edited": tr("Edited audio"),
+    "linked_audio": tr("Linked audio"), "matched": tr("Matched audio"), "pdf": tr("Companion PDF"),
+    "cover": tr("Cover image"), "chapters": tr("Chapter JSON"), "annotations": tr("Annotation JSON"), "json": tr("Linked JSON"),
 }
 INCOMPLETE_PREFIX = "incomplete_audio-"
 
@@ -306,11 +307,11 @@ def saved_output_group(data_dir, job_id, association, *, edited=False):
 def save_output_group(data_dir, job_id, association, root, paths, *, edited=False):
     owner, asin = association.get("account_id"), association.get("asin")
     if not isinstance(owner, str) or not owner or not isinstance(asin, str) or not asin:
-        raise ValueError("Choose an existing library book for this output.")
+        raise ValueError(tr("Choose an existing library book for this output."))
     root = Path(root).resolve(strict=True)
     paths = tuple(Path(path) for path in paths)
     if not paths or any(not path.is_relative_to(root) or path.resolve(strict=True) != path for path in paths):
-        raise ValueError("The saved output no longer matches the destination.")
+        raise ValueError(tr("The saved output no longer matches the destination."))
     names = [str(path) for path in paths]
     path = output_receipt_path(data_dir, job_id)
     write_json(path, {
@@ -326,7 +327,7 @@ def save_output_group(data_dir, job_id, association, root, paths, *, edited=Fals
 def link_group(data_dir, owner, asin, files, kind, *, complete=True):
     paths = tuple(dict.fromkeys(Path(path).resolve(strict=True) for path in files))
     if not paths or not all(path.is_file() for path in paths) or not known_kind(kind):
-        raise ValueError("Choose existing files to link.")
+        raise ValueError(tr("Choose existing files to link."))
     names = [str(path) for path in paths]
     identity = sha256("\0".join((owner, asin, kind, *map(path_key, paths))).encode("utf-8")).hexdigest()
     entry = data_dir / "Receipts" / f"book-link-{identity}.json"
@@ -347,7 +348,7 @@ def replace_group_references(data_dir, owner, asin, group, paths, *, kind=None):
 
     entries = dict.fromkeys(entry for entry, _portable, row in receipt_rows(data_dir) if matches(row))
     if not entries:
-        raise ValueError("The saved file record changed. Refresh the list and try again.")
+        raise ValueError(tr("The saved file record changed. Refresh the list and try again."))
     changed = False
     for entry in entries:
         document = read_json(entry)
@@ -393,7 +394,7 @@ def replace_group_references(data_dir, owner, asin, group, paths, *, kind=None):
             write_json(entry, document)
             changed = True
     if not changed:
-        raise ValueError("The saved file record changed. Refresh the list and try again.")
+        raise ValueError(tr("The saved file record changed. Refresh the list and try again."))
 
 
 def remove_missing_references(data_dir, owner, asin, group):
@@ -436,13 +437,13 @@ def last_backup(group, copies):
 
 def recycle_group(group, data_dir, settings, recycle):
     if not can_recycle(group, data_dir, settings):
-        raise ValueError(f"This copy is no longer available to move to the {TRASH}.")
+        raise ValueError(tr("This copy is no longer available to move to the {0}.", tr(TRASH)))
     value = read_json(group.receipt)
     if not isinstance(value, dict) or value.get("groups", {}).get(group.kind) != list(map(str, group.files)):
-        raise ValueError("The saved file record changed. Refresh the list and review the copy again.")
+        raise ValueError(tr("The saved file record changed. Refresh the list and review the copy again."))
     revisions = [(path, path.lstat()) for path in group.files]
     if not all(recycle(path, revision) for path, revision in revisions):
-        raise ValueError(f"DownAudible could not move every file to the {TRASH}. Refresh the list to check which files remain.")
+        raise ValueError(tr("DownAudible could not move every file to the {0}. Refresh the list to check which files remain.", tr(TRASH)))
     names = {str(path) for path in group.files}
     del value["groups"][group.kind]
     if not value["groups"]:

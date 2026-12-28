@@ -28,9 +28,9 @@ actor ArchiveWorker {
 
         var errorDescription: String? {
             switch self {
-            case .alreadyRunning: "This audiobook already has a transfer in progress."
-            case .noExtras(let message): message ?? "Audible did not list the selected extras for this title."
-            case .editSourceChanged: "An audio source has changed or moved. Open Edit Book again to review the current audio."
+            case .alreadyRunning: tr("This audiobook already has a transfer in progress.")
+            case .noExtras(let message): message ?? tr("Audible did not list the selected extras for this title.")
+            case .editSourceChanged: tr("An audio source has changed or moved. Open Edit Book again to review the current audio.")
             }
         }
     }
@@ -206,7 +206,7 @@ actor ArchiveWorker {
         } else { artwork = savedArtwork }
         if needsConversion {
             await feedback(.preparingConversion)
-            await progress("Preparing conversion", nil)
+            await progress(tr("Preparing conversion"), nil)
             let needsChapters = outputs.contains { $0.embedChapters || $0.chapterMode == .separate }
             let chapters = needsChapters ? try await chapterMetadata(for: book, audible: audible) : []
             let metadata = Self.bookMetadata(book, chapters: chapters)
@@ -235,7 +235,7 @@ actor ArchiveWorker {
             for index in outputs.indices where groups[index].isEmpty {
                 try Task.checkCancellation()
                 let output = outputs[index]
-                await progress("Converting \(conversion.label(at: index))", nil)
+                await progress(tr("Converting {0}", conversion.label(at: index)), nil)
                 do {
                     groups[index] = try await convertSources(inputs, output: output)
                 } catch {
@@ -259,7 +259,7 @@ actor ArchiveWorker {
                 let files = groups[index]
                 guard !files.isEmpty else { throw ArchiveError.noAudio }
                 if output.chapterMode == .separate && files.count == 1 {
-                    issues.append("One \(output.format.displayName) file was saved because there were no further chapter boundaries.")
+                    issues.append(tr("One {0} file was saved because there were no further chapter boundaries.", output.format.displayName))
                 }
                 addedConverted += files
                 record.addConversion(files, key: recipes[index], output: output)
@@ -282,7 +282,7 @@ actor ArchiveWorker {
 
         if options.downloadPDF && book.hasPDF && !(record.pdf.map(record.contains) ?? false) {
             let pdfOnly = !options.downloadAudio && !options.downloadCover && !options.downloadChapters && !options.downloadAnnotations
-            await progress("Downloading PDF", nil)
+            await progress(tr("Downloading PDF"), nil)
             do {
                 let extras = try await audible.downloadExtras(book, to: staging, pdf: true, cover: false)
                 if let pdf = extras.pdf {
@@ -293,13 +293,13 @@ actor ArchiveWorker {
                 } else {
                     let reason = extras.failed["PDF"] ?? .extraUnavailable
                     if pdfOnly { throw reason }
-                    issues.append("Couldn’t download the PDF. \(reason.localizedDescription)")
+                    issues.append(tr("Couldn’t download the PDF. {0}", reason.localizedDescription))
                 }
             } catch {
                 try Task.checkCancellation()
                 if pdfOnly { throw error }
                 let action = error is ArchiveError ? "save" : "download"
-                issues.append("Couldn’t \(action) the PDF. \(error.localizedDescription)")
+                issues.append(tr("Couldn’t {0} the PDF. {1}", action, error.localizedDescription))
             }
         }
 
@@ -347,7 +347,7 @@ actor ArchiveWorker {
             try Task.checkCancellation()
             let directory = try IncompleteDownloads.audioFolder(for: book.id, account: account, root: root, restart: restart)
             if restart { await didRestart() }
-            let status = format == .aaxcOnly ? "Downloading AAXC audio for conversion" : "Downloading audio"
+            let status = format == .aaxcOnly ? tr("Downloading AAXC audio for conversion") : tr("Downloading audio")
             await progress(status, nil)
             let download = try await audible.download(book, to: directory, format: format) { fraction in
                 await progress(status, fraction)
@@ -358,8 +358,8 @@ actor ArchiveWorker {
             try await meter?.pacer.complete(permit, bytes: bytes)
             let formats = Set(download.parts.map { $0.audio.pathExtension.uppercased() })
             let choices = Set(download.parts.compactMap(\.sourceChoice)).sorted()
-            await progress(choices.isEmpty ? "Downloaded \(formats.sorted().joined(separator: ", ")) audio" :
-                            "Auto selected " + choices.joined(separator: " "), 1)
+            await progress(choices.isEmpty ? tr("Downloaded {0} audio", formats.sorted().joined(separator: ", ")) :
+                            tr("Auto selected ") + choices.joined(separator: " "), 1)
             return download.parts.map {
                 Source(
                     audio: StoredAudio(url: $0.audio, asin: $0.asin), credentials: $0.credentials,
@@ -622,8 +622,8 @@ actor ArchiveWorker {
         guard converted.allSatisfy(record.contains), cleanup.verifies(converted) else {
             try Task.checkCancellation()
             return ([], [
-                "The MP3 export changed or could not be verified. The AAX files were kept. "
-                    + "In Settings > Files, set If a file is already saved to Save another copy, then start a new conversion."
+                tr("The MP3 export changed or could not be verified. The AAX files were kept. ")
+                    + tr("In Settings > Files, set If a file is already saved to Save another copy, then start a new conversion.")
             ])
         }
 
@@ -665,10 +665,10 @@ actor ArchiveWorker {
         }
         if changedRecords { save(&record, for: key, written: []) }
         var issues: [String] = []
-        if changed { issues.append("The MP3 export was saved. An AAX source changed during conversion and was kept.") }
-        if outputChanged { issues.append("The MP3 export changed during cleanup. The remaining AAX files were kept.") }
+        if changed { issues.append(tr("The MP3 export was saved. An AAX source changed during conversion and was kept.")) }
+        if outputChanged { issues.append(tr("The MP3 export changed during cleanup. The remaining AAX files were kept.")) }
         if moveFailed || Task.isCancelled {
-            issues.append("The MP3 export was saved. Some AAX files are still in place. Check that their folder allows moving files to Trash, or move them in Finder.")
+            issues.append(tr("The MP3 export was saved. Some AAX files are still in place. Check that their folder allows moving files to Trash, or move them in Finder."))
         }
         return (removed, issues)
     }
@@ -685,11 +685,11 @@ actor ArchiveWorker {
             reservedFilenames.subtract(reservations)
         }
         let format = preferences.format.fileExtension
-        let converting = "Converting to \(format.uppercased())"
+        let converting = tr("Converting to {0}", format.uppercased())
         let refreshActivation: (@Sendable () async throws -> String)?
         if let audible {
             refreshActivation = {
-                await progress("Refreshing Audible activation bytes", nil)
+                await progress(tr("Refreshing Audible activation bytes"), nil)
                 let activation: String
                 do {
                     activation = try await audible.activationBytes(refresh: true)
@@ -920,7 +920,7 @@ actor ArchiveWorker {
         let missingCoverFiles = saveFiles && requested.contains { saved[$0] == nil }
         guard missingCoverFiles || (embed && savedArtwork == nil) else { return savedArtwork }
 
-        await progress("Getting cover", nil)
+        await progress(tr("Getting cover"), nil)
         var artwork = savedArtwork
         do {
             let extras = try await audible.downloadExtras(book, to: staging, pdf: false, cover: true)
@@ -941,13 +941,14 @@ actor ArchiveWorker {
                 }
             }
             if let reason = extras.failed["cover"], saveFiles || artwork == nil {
-                issues.append("Couldn’t download the requested cover art. \(reason.localizedDescription)")
+                issues.append(tr("Couldn’t download the requested cover art. {0}", reason.localizedDescription))
             }
         } catch {
             try Task.checkCancellation()
             if saveFiles || artwork == nil {
-                let action = error is ArchiveError ? "save" : "download"
-                issues.append("Couldn’t \(action) the requested cover art. \(error.localizedDescription)")
+                issues.append(error is ArchiveError
+                    ? tr("Couldn’t save the requested cover art. {0}", error.localizedDescription)
+                    : tr("Couldn’t download the requested cover art. {0}", error.localizedDescription))
             }
         }
         return artwork
@@ -987,7 +988,7 @@ actor ArchiveWorker {
         let annotations = options.downloadAnnotations && !(record.annotations.map(record.contains) ?? false)
         guard chapters || annotations else { return }
 
-        await progress("Downloading chapters and notes", nil)
+        await progress(tr("Downloading chapters and notes"), nil)
         do {
             let extras = try await audible.downloadJSONExtras(book, to: staging, chapters: chapters, annotations: annotations)
             if chapters {
@@ -1002,11 +1003,11 @@ actor ArchiveWorker {
                         save(&record, for: key, written: [destination])
                         await feedback(.downloaded)
                     } else if let reason = extras.failed["chapters"] {
-                        issues.append("Couldn’t download the chapter list. \(reason.localizedDescription)")
+                        issues.append(tr("Couldn’t download the chapter list. {0}", reason.localizedDescription))
                     }
                 } catch {
                     try Task.checkCancellation()
-                    issues.append("Couldn’t save the chapter list. \(error.localizedDescription)")
+                    issues.append(tr("Couldn’t save the chapter list. {0}", error.localizedDescription))
                 }
             }
             if annotations {
@@ -1019,17 +1020,17 @@ actor ArchiveWorker {
                         save(&record, for: key, written: [destination])
                         await feedback(.downloaded)
                     } else if let reason = extras.failed["annotations"] {
-                        issues.append("Couldn’t download the notes. \(reason.localizedDescription)")
+                        issues.append(tr("Couldn’t download the notes. {0}", reason.localizedDescription))
                     }
                 } catch {
                     try Task.checkCancellation()
-                    issues.append("Couldn’t save the notes. \(error.localizedDescription)")
+                    issues.append(tr("Couldn’t save the notes. {0}", error.localizedDescription))
                 }
             }
         } catch {
             try Task.checkCancellation()
-            let files = chapters ? (annotations ? "the chapter list and notes" : "the chapter list") : "the notes"
-            issues.append("Couldn’t download \(files). \(error.localizedDescription)")
+            let files = chapters ? (annotations ? tr("the chapter list and notes") : tr("the chapter list")) : tr("the notes")
+            issues.append(tr("Couldn’t download {0}. {1}", files, error.localizedDescription))
         }
     }
 
@@ -1303,7 +1304,7 @@ extension ArchiveWorker {
         return choices.map { choice in
             guard !choice.incomplete, let ids = missing[choice.revisions], ids.count == 1, let id = ids.first,
                   choice.files.allSatisfy({ $0.asin == nil || $0.asin?.uppercased() == id.uppercased() }) else { return choice }
-            return AudioImport.Choice(files: choice.files, revisions: choice.revisions, reason: "Previously saved at another location",
+            return AudioImport.Choice(files: choice.files, revisions: choice.revisions, reason: tr("Previously saved at another location"),
                                       incomplete: false, asin: id, selected: false)
         }
     }

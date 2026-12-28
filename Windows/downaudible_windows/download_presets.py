@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 
+from .localization import tr
 from .media import ConversionOptions
 from .state import DEFAULT_CONVERSION, DEFAULT_DOWNLOAD, OPEN_AFTER_SAVING, conversion_outputs, output_id
 
@@ -38,24 +39,24 @@ def validate_conversions(profile, *, require_upload=False):
         options.validate()
         recipe = options.output_recipe()
         if recipe in recipes:
-            raise ValueError("Change or remove the duplicate conversion.")
+            raise ValueError(tr("Change or remove the duplicate conversion."))
         recipes.append(recipe)
         key = output_id(output)
         if not isinstance(key, str) or not key or key in ids:
-            raise ValueError("Each conversion must have a unique identifier.")
+            raise ValueError(tr("Each conversion must have a unique identifier."))
         ids.add(key)
     if require_upload and profile.get("upload_id", output_id(profile)) not in ids:
-        raise ValueError("Choose a conversion to upload to Audiobookshelf.")
+        raise ValueError(tr("Choose a conversion to upload to Audiobookshelf."))
 
 
 def _output(values):
     if not isinstance(values, dict) or any(
             type(values.get(key, default)) is not type(default) for key, default in DEFAULT_CONVERSION.items()):
-        raise ValueError("Check the conversion settings.")
+        raise ValueError(tr("Check the conversion settings."))
     output = {key: values.get(key, default) for key, default in DEFAULT_CONVERSION.items()}
     if values.get("name"):
         if not isinstance(values["name"], str):
-            raise ValueError("Check the conversion name.")
+            raise ValueError(tr("Check the conversion name."))
         output["name"] = values["name"]
     if "output_id" in values:
         output["output_id"] = values["output_id"]
@@ -71,17 +72,17 @@ def preset_values(download, profile, *, validate=True):
     conversion = _output(profile)
     additional = profile.get("additional", [])
     if not isinstance(additional, list):
-        raise ValueError("Check the additional conversions.")
+        raise ValueError(tr("Check the additional conversions."))
     if additional:
         conversion["additional"] = [_output(item) for item in additional]
     if "upload_id" in profile and profile["upload_id"] != output_id(profile):
         if not isinstance(profile["upload_id"], str):
-            raise ValueError("Choose a conversion to upload to Audiobookshelf.")
+            raise ValueError(tr("Choose a conversion to upload to Audiobookshelf."))
         conversion["upload_id"] = profile["upload_id"]
     if validate:
         if not any(options[key] for key in ("downloadAudio", "downloadPDF", "downloadCover",
                                             "downloadChapters", "downloadAnnotations")):
-            raise ValueError("Choose audio or at least one companion file.")
+            raise ValueError(tr("Choose audio or at least one companion file."))
         validate_conversions(conversion, require_upload=True)
     return {"download": options, "conversion": conversion}
 

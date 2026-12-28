@@ -14,6 +14,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener
 
+from .localization import tr
 from .release import windows_asset_name
 
 PROJECT = "https://github.com/ashleycox/DownAudible"
@@ -57,7 +58,7 @@ class ReleaseRedirects(HTTPRedirectHandler):
     def redirect_request(self, request, response, code, message, headers, new_url):
         parsed = urlsplit(new_url)
         if parsed.scheme != "https" or parsed.netloc not in self.hosts:
-            raise UpdateError("The update redirected outside GitHub.")
+            raise UpdateError(tr("The update redirected outside GitHub."))
         return super().redirect_request(
             request, response, code, message, headers, new_url
         )
@@ -82,15 +83,15 @@ def running_windows_architecture(executable: Path | None = None) -> str:
     try:
         with executable.open("rb") as stream:
             if stream.read(2) != b"MZ":
-                raise ValueError("Missing Windows executable signature")
+                raise ValueError(tr("Missing Windows executable signature"))
             stream.seek(0x3C)
             offset = int.from_bytes(stream.read(4), "little")
             stream.seek(offset)
             if stream.read(4) != b"PE\0\0":
-                raise ValueError("Missing Windows PE header")
+                raise ValueError(tr("Missing Windows PE header"))
             return PE_MACHINES[int.from_bytes(stream.read(2), "little")]
     except (OSError, ValueError, KeyError) as error:
-        raise UpdateError("The installed Windows architecture is unknown.") from error
+        raise UpdateError(tr("The installed Windows architecture is unknown.")) from error
 
 
 def windows_asset(release, architecture):
@@ -139,12 +140,12 @@ def windows_asset(release, architecture):
 def check_update(current: str, arch: str) -> Update | None:
     version = release_version(current)
     if version is None or arch not in {"x64", "arm64"}:
-        raise UpdateError("The installed version or Windows architecture is unknown.")
+        raise UpdateError(tr("The installed version or Windows architecture is unknown."))
     try:
         with open_release(RELEASES, {"api.github.com"}) as response:
             releases = json.load(response)
         if not isinstance(releases, list):
-            raise TypeError("Expected a GitHub release list.")
+            raise TypeError(tr("Expected a GitHub release list."))
         candidates = (windows_asset(release, arch) for release in releases)
         available = (
             candidate
@@ -155,19 +156,19 @@ def check_update(current: str, arch: str) -> Update | None:
         return latest[1] if latest else None
     except (OSError, ValueError, AttributeError, TypeError) as error:
         raise UpdateError(
-            "DownAudible could not read its Windows releases from GitHub."
+            tr("DownAudible could not read its Windows releases from GitHub.")
         ) from error
 
 
 def windows_powershell() -> list[str]:
     if os.name != "nt":
-        raise UpdateError("Authenticode verification requires Windows.")
+        raise UpdateError(tr("Authenticode verification requires Windows."))
     system_directory = ctypes.create_unicode_buffer(32768)
     length = ctypes.windll.kernel32.GetSystemDirectoryW(
         system_directory, len(system_directory)
     )
     if not 0 < length < len(system_directory):
-        raise UpdateError("DownAudible could not locate Windows PowerShell.")
+        raise UpdateError(tr("DownAudible could not locate Windows PowerShell."))
     executable = (
         Path(system_directory.value) / "WindowsPowerShell" / "v1.0" / "powershell.exe"
     )
@@ -198,12 +199,12 @@ $installer = $env:DOWNAUDIBLE_INSTALLER
         )
     except (OSError, subprocess.SubprocessError) as error:
         raise UpdateError(
-            "DownAudible could not verify the installer’s Authenticode signature."
+            tr("DownAudible could not verify the installer’s Authenticode signature.")
         ) from error
     subject = result.stdout.strip()
     if result.returncode or not subject:
         raise UpdateError(
-            "The Windows installer has no trusted Authenticode signature."
+            tr("The Windows installer has no trusted Authenticode signature.")
         )
     return subject
 
@@ -211,7 +212,7 @@ $installer = $env:DOWNAUDIBLE_INSTALLER
 def verify_publisher(installer: Path, expected_publisher: str) -> None:
     if not expected_publisher or authenticode_subject(installer) != expected_publisher:
         raise UpdateError(
-            "The Windows installer was signed by an unexpected publisher."
+            tr("The Windows installer was signed by an unexpected publisher.")
         )
 
 
@@ -221,11 +222,11 @@ def schedule_verified_install(
     """Wait for this app and its launcher, then update this installation with the same verified bytes."""
     if launcher_pid <= 0 or not (install_dir / "Uninstall.exe").is_file():
         raise UpdateError(
-            "The Windows updater could not locate the installed app and its launcher."
+            tr("The Windows updater could not locate the installed app and its launcher.")
         )
     installer, install_dir = installer.resolve(), install_dir.resolve()
     if installer.is_relative_to(install_dir):
-        raise UpdateError("The installer must be staged outside the DownAudible installation folder.")
+        raise UpdateError(tr("The installer must be staged outside the DownAudible installation folder."))
     publisher = expected_publisher.strip()
     verify_publisher(installer, publisher)
     try:
@@ -233,7 +234,7 @@ def schedule_verified_install(
             digest = file_digest(stream, "sha256").hexdigest()
     except OSError as error:
         raise UpdateError(
-            "The downloaded Windows installer is no longer available."
+            tr("The downloaded Windows installer is no longer available.")
         ) from error
     script = (
         """
@@ -281,7 +282,7 @@ try {
         )
     except OSError as error:
         raise UpdateError(
-            "DownAudible could not start the verified Windows update."
+            tr("DownAudible could not start the verified Windows update.")
         ) from error
 
 
@@ -292,7 +293,7 @@ def download_verified(
     publisher = expected_publisher.strip()
     if not publisher:
         raise UpdateError(
-            "A trusted publisher has not been configured for Windows updates."
+            tr("A trusted publisher has not been configured for Windows updates.")
         )
     release = windows_asset(
         {
@@ -311,7 +312,7 @@ def download_verified(
     )
     if release is None or release[1] != update:
         raise UpdateError(
-            "The installer is not an official DownAudible Windows release asset."
+            tr("The installer is not an official DownAudible Windows release asset.")
         )
     directory = Path(directory)
     try:
@@ -319,7 +320,7 @@ def download_verified(
         staging = Path(tempfile.mkdtemp(prefix="WindowsUpdate-", dir=directory))
     except OSError as error:
         raise UpdateError(
-            "DownAudible could not create a folder for its Windows update."
+            tr("DownAudible could not create a folder for its Windows update.")
         ) from error
     installer = staging / update.filename
     verified = False
@@ -334,22 +335,22 @@ def download_verified(
                 received += len(chunk)
                 if received > update.size:
                     raise UpdateError(
-                        "The Windows installer size did not match GitHub’s release metadata."
+                        tr("The Windows installer size did not match GitHub’s release metadata.")
                     )
                 checksum.update(chunk)
                 output.write(chunk)
         if received != update.size:
-            raise UpdateError("The Windows installer download was incomplete.")
+            raise UpdateError(tr("The Windows installer download was incomplete."))
         if update.digest and f"sha256:{checksum.hexdigest()}" != update.digest.lower():
             raise UpdateError(
-                "The Windows installer checksum did not match GitHub’s release metadata."
+                tr("The Windows installer checksum did not match GitHub’s release metadata.")
             )
         verify_publisher(installer, publisher)
         verified = True
         return installer
     except OSError as error:
         raise UpdateError(
-            "DownAudible could not download the Windows installer."
+            tr("DownAudible could not download the Windows installer.")
         ) from error
     finally:
         if not verified:

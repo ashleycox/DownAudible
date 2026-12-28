@@ -6,6 +6,9 @@ import tempfile
 from hashlib import sha256
 from pathlib import Path
 
+from .localization import tr
+
+
 LINUX = sys.platform == "linux"
 TRASH = "Trash" if LINUX else "Recycle Bin"
 FILE_MANAGER = "File Manager" if LINUX else "File Explorer"
@@ -27,7 +30,7 @@ def set_autostart(enabled, launcher):
         return
     path = str(launcher.resolve(strict=True))
     if any(char in path for char in "\n\r\t"):
-        raise ValueError("Choose an application path without line breaks or tabs for startup at login.")
+        raise ValueError(tr("Choose an application path without line breaks or tabs for startup at login."))
     # Escape Exec argument syntax, then the desktop file's string syntax.
     escaped = "".join("\\" + c if c in '\\"`$' else c for c in path)
     escaped = escaped.replace("\\", "\\\\").replace("%", "%%")
@@ -55,14 +58,14 @@ class SecretStore:
             gi.require_version("Secret", "1")
             from gi.repository import GLib, Secret
         except (ImportError, ValueError):
-            raise OSError("Install the Secret Service bindings.") from None
+            raise OSError(tr("Install the Secret Service bindings.")) from None
         schema = Secret.Schema.new("com.tbmw.downaudible.Session", Secret.SchemaFlags.NONE,
                                    {"profile": Secret.SchemaAttributeType.STRING,
                                     "account": Secret.SchemaAttributeType.STRING})
         try:
             return operation(Secret, schema, {"profile": self.profile, "account": account})
         except GLib.Error:
-            raise OSError("Could not access the desktop keyring.") from None
+            raise OSError(tr("Could not access the desktop keyring.")) from None
 
     def read(self, account):
         return self._access(account, lambda api, schema, attrs: api.password_lookup_sync(schema, attrs, None))
@@ -71,7 +74,7 @@ class SecretStore:
         if value is None:
             self._access(account, lambda api, schema, attrs: api.password_clear_sync(schema, attrs, None))
             if self.read(account) is not None:
-                raise OSError("Could not remove the saved secret.")
+                raise OSError(tr("Could not remove the saved secret."))
         elif not self._access(account, lambda api, schema, attrs: api.password_store_sync(
                 schema, attrs, api.COLLECTION_DEFAULT, "DownAudible", value, None)):
-            raise OSError("Could not save the secret.")
+            raise OSError(tr("Could not save the secret."))

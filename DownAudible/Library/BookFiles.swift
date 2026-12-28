@@ -5,15 +5,15 @@ enum BookFileKind: String, Codable, CaseIterable, Hashable, Sendable {
 
     var title: String {
         switch self {
-        case .original: "Audible Original"
-        case .converted: "Converted Audio"
-        case .edited: "Edited Audio"
-        case .linked: "Linked Audio"
-        case .incomplete: "Incomplete Audio"
-        case .pdf: "Companion PDF"
-        case .cover: "Cover Art"
-        case .chapters: "Chapter Data"
-        case .annotations: "Annotations"
+        case .original: tr("Audible Original")
+        case .converted: tr("Converted Audio")
+        case .edited: tr("Edited Audio")
+        case .linked: tr("Linked Audio")
+        case .incomplete: tr("Incomplete Audio")
+        case .pdf: tr("Companion PDF")
+        case .cover: tr("Cover Art")
+        case .chapters: tr("Chapter Data")
+        case .annotations: tr("Annotations")
         }
     }
 
@@ -86,8 +86,8 @@ struct BookFileCopy: Identifiable, Sendable {
     }
     var location: String { files.first?.deletingLastPathComponent().path ?? "" }
     var status: String {
-        if hasUnavailableFiles { return "Missing or changed" }
-        return kind == .incomplete ? "Incomplete" : "Available"
+        if hasUnavailableFiles { return tr("Missing or changed") }
+        return kind == .incomplete ? tr("Incomplete") : tr("Available")
     }
 }
 
@@ -113,12 +113,12 @@ enum BookFilesError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unavailable: "Choose an available copy to continue."
-        case .alreadyLinked: "These files already appear under this book."
-        case .unsafe: "DownAudible can move only files it saved for this book to Trash."
-        case .stale: "The files changed after you reviewed them. Check the list and try again."
-        case .wrongCount: "Choose every part of the replacement copy together."
-        case .lastCompleteCopy: "This is now the last complete audio copy. Review the selection before moving it to Trash."
+        case .unavailable: tr("Choose an available copy to continue.")
+        case .alreadyLinked: tr("These files already appear under this book.")
+        case .unsafe: tr("DownAudible can move only files it saved for this book to Trash.")
+        case .stale: tr("The files changed after you reviewed them. Check the list and try again.")
+        case .wrongCount: tr("Choose every part of the replacement copy together.")
+        case .lastCompleteCopy: tr("This is now the last complete audio copy. Review the selection before moving it to Trash.")
         }
     }
 }

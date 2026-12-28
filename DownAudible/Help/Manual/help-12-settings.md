@@ -4,7 +4,11 @@ Choose **DownAudible > Settings…** or press Command–Comma. Select a page in 
 
 ## General
 
-![General settings with automatic update options, Show Tooltips, and Reset Confirmations.](images/settings-general.png)
+**App language** defaults to **Follow system language**. DownAudible uses the first supported language in your system preferences, or English (US) if none match. You can choose English (US), English (UK), Français, Español, Deutsch or Italiano. Your choice is saved immediately.
+
+Quit and reopen DownAudible to change languages. If it keeps running in the background, choose **Quit DownAudible** from its menu bar icon. Your choice applies across accounts and libraries. It does not change your Audible marketplace, book language or filenames. The manual and screenshots are in English.
+
+![General settings with App language, automatic update options, Show Tooltips, and Reset Confirmations.](images/settings-general.png)
 
 | Setting | What it does |
 | --- | --- |

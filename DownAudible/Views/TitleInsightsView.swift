@@ -19,10 +19,10 @@ struct TitleInsightsView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Check This Title").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            Text(tr("Check This Title")).font(.title2.bold()).accessibilityAddTraits(.isHeader)
             Text(request.book.title).font(.headline)
             LabeledContent("ASIN", value: request.book.asin)
-            LabeledContent("Marketplace", value: request.marketplace.displayName)
+            LabeledContent(tr("Marketplace"), value: request.marketplace.displayName)
             if let report {
                 List(report.offers) { offer in
                     VStack(alignment: .leading, spacing: 4) {
@@ -32,20 +32,20 @@ struct TitleInsightsView: View {
                     }
                     .accessibilityElement(children: .combine)
                 }
-                .accessibilityLabel("Audible audio offers")
+                .accessibilityLabel(tr("Audible audio offers"))
             } else if let issue {
-                ContentUnavailableView("Couldn’t Check Title", systemImage: "exclamationmark.circle", description: Text(issue))
+                ContentUnavailableView(tr("Couldn’t Check Title"), systemImage: "exclamationmark.circle", description: Text(issue))
             } else {
-                ProgressView("Checking Audible…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                ProgressView(tr("Checking Audible…")).frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             HStack {
                 if let report {
-                    Button("Copy Redacted Report") { copyReport(report) }
-                    if copied { Text("Copied").foregroundStyle(.secondary) }
+                    Button(tr("Copy Redacted Report")) { copyReport(report) }
+                    if copied { Text(tr("Copied")).foregroundStyle(.secondary) }
                 }
                 Spacer()
-                if issue != nil { Button("Retry") { attempt = UUID() } }
-                Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
+                if issue != nil { Button(tr("Retry")) { attempt = UUID() } }
+                Button(tr("Close")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
         }
         .padding(20)
@@ -63,7 +63,7 @@ struct TitleInsightsView: View {
         let rows = report.offers.map { offer in
             [offer.specification, offer.status.label, offer.explanation].compactMap { $0 }.joined(separator: " · ")
         }
-        let header = ["DownAudible title check", "ASIN \(report.asin)", "Marketplace \(request.marketplace.displayName)"]
+        let header = [tr("DownAudible title check"), "ASIN \(report.asin)", tr("Marketplace {0}", request.marketplace.displayName)]
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
         copied = pasteboard.setString((header + rows).joined(separator: "\n"), forType: .string)
@@ -88,7 +88,7 @@ enum QualityAuditError: LocalizedError {
     case scopeChanged
 
     var errorDescription: String? {
-        "The account, archive or available titles changed. Open the quality check again before queuing new copies."
+        tr("The account, archive or available titles changed. Open the quality check again before queuing new copies.")
     }
 }
 
@@ -151,8 +151,8 @@ struct QualityAuditView: View {
         self.queue = queue
         if demoResults {
             _rows = State(initialValue: scope.inputs.prefix(3).enumerated().map { index, input in
-                Row(book: input.book, local: "AAC LC · 64 kbps · 2 channels",
-                    available: index == 1 ? "AAX · AAC-LC · 64 kbps" : "Widevine stereo · AAC-LC · 128 kbps",
+                Row(book: input.book, local: tr("AAC LC · 64 kbps · 2 channels"),
+                    available: index == 1 ? tr("AAX · AAC-LC · 64 kbps") : tr("Widevine stereo · AAC-LC · 128 kbps"),
                     upgrade: index != 1)
             })
             if let first = scope.inputs.first { _selection = State(initialValue: [first.book.id]) }
@@ -165,36 +165,36 @@ struct QualityAuditView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Check for Better-Quality Audio").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-            Text("\(scope.accountName) · Best quality · \(scope.client.options.format.displayName)")
+            Text(tr("Check for Better-Quality Audio")).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            Text(tr("{0} · Best quality · {1}", scope.accountName, scope.client.options.format.displayName))
                 .foregroundStyle(.secondary)
             if work != nil {
                 ProgressView(value: Double(rows.count), total: Double(scope.inputs.count)) {
-                    Text("Checked \(rows.count) of \(scope.inputs.count) books")
+                    Text(tr("Checked {0} of {1} books", rows.count, scope.inputs.count))
                 }
             }
             if let issue { Text(issue).foregroundStyle(.secondary).textSelection(.enabled) }
             if rows.isEmpty {
-                ContentUnavailableView("Compare Saved Audio with Audible", systemImage: "waveform",
-                    description: Text("Check the \(scope.inputs.count) saved titles. Queue any higher-bitrate copies you want to keep."))
+                ContentUnavailableView(tr("Compare Saved Audio with Audible"), systemImage: "waveform",
+                    description: Text(tr("Check the {0} saved titles. Queue any higher-bitrate copies you want to keep.", scope.inputs.count)))
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
-                Toggle("Show higher-bitrate offers only", isOn: $upgradesOnly)
+                Toggle(tr("Show higher-bitrate offers only"), isOn: $upgradesOnly)
                 Table(visible, selection: $selection) {
-                    TableColumn("Title", value: \.book.title).width(min: 125, ideal: 165)
-                    TableColumn("Saved audio", value: \.local).width(min: 170, ideal: 195)
-                    TableColumn("Audible offer", value: \.available).width(min: 235, ideal: 245)
-                    TableColumn("Result") { Text($0.upgrade ? "Higher bitrate" : "Review") }
+                    TableColumn(tr("Title"), value: \.book.title).width(min: 125, ideal: 165)
+                    TableColumn(tr("Saved audio"), value: \.local).width(min: 170, ideal: 195)
+                    TableColumn(tr("Audible offer"), value: \.available).width(min: 235, ideal: 245)
+                    TableColumn(tr("Result")) { Text($0.upgrade ? tr("Higher bitrate") : tr("Review")) }
                         .width(min: 105, ideal: 110)
                 }
-                .accessibilityLabel("Saved audio and Audible offers")
+                .accessibilityLabel(tr("Saved audio and Audible offers"))
             }
             HStack {
-                if work != nil { Button("Stop Check") { work?.cancel() } }
-                else { Button(rows.isEmpty ? "Check Audio" : "Check Again", action: scan).disabled(scope.inputs.isEmpty) }
+                if work != nil { Button(tr("Stop Check")) { work?.cancel() } }
+                else { Button(rows.isEmpty ? tr("Check Audio") : tr("Check Again"), action: scan).disabled(scope.inputs.isEmpty) }
                 Spacer()
-                Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Queue Selected as New Copies") {
+                Button(tr("Close")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(tr("Queue Selected as New Copies")) {
                     do { try queue(selection.intersection(eligible)); dismiss() }
                     catch { issue = error.localizedDescription }
                 }
@@ -229,13 +229,13 @@ struct QualityAuditView: View {
                     let refusal = report.offers.first { $0.status == .denied || $0.status == .error }
                     let available = offer?.specification ?? refusal?.explanation
                         ?? report.offers.first(where: { $0.explanation != nil })?.explanation
-                    rows.append(Row(book: input.book, local: local?.label ?? "Unknown",
-                                    available: available ?? "No comparable offer", upgrade: upgrade))
+                    rows.append(Row(book: input.book, local: local?.label ?? tr("Unknown"),
+                                    available: available ?? tr("No comparable offer"), upgrade: upgrade))
                     if let interruption = report.interruption { issue = interruption.errorDescription; return }
                 } catch is CancellationError {
                     return
                 } catch {
-                    rows.append(Row(book: input.book, local: "Unknown", available: error.localizedDescription, upgrade: false))
+                    rows.append(Row(book: input.book, local: tr("Unknown"), available: error.localizedDescription, upgrade: false))
                     if let failure = error as? AudibleError, failure.interruptsQualityAudit {
                         issue = failure.errorDescription
                         return

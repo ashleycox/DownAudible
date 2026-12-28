@@ -12,8 +12,8 @@ struct StorageReviewView: View {
     @State private var confirm = false
 
     private var title: String {
-        if organising { return model.organiseUndo ? "Undo Reorganisation" : "Reorganise Library" }
-        return "Storage and Cleanup"
+        if organising { return model.organiseUndo ? tr("Undo Reorganisation") : tr("Reorganise Library") }
+        return tr("Storage and Cleanup")
     }
 
     private var chosen: [ArchiveChange] { items.filter { selected.contains($0.id) && $0.safe == true } }
@@ -21,38 +21,40 @@ struct StorageReviewView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text(title).font(.title2.bold())
-            if busy { ProgressView("Checking files…") }
+            if busy { ProgressView(tr("Checking files…")) }
             Text(details).textSelection(.enabled)
             List(items) { item in
                 Toggle(isOn: Binding(get: { selected.contains(item.id) }, set: { enabled in
                     if enabled { selected.insert(item.id) } else { selected.remove(item.id) }
                 })) {
                     VStack(alignment: .leading) {
-                        Text("\(item.kind ?? "Move") · \(bytes(item.size)) · \(item.path)")
-                        if let target = item.destination { Text("To \(target)") }
-                        if let keep = item.keep { Text("Keep \(keep)") }
-                        if item.safe != true { Text(organising ? "Destination conflict" : "Protected").foregroundStyle(.secondary) }
+                        Text("\(tr(item.kind ?? "Move")) · \(bytes(item.size)) · \(item.path)")
+                        if let target = item.destination { Text(tr("To {0}", target)) }
+                        if let keep = item.keep { Text(tr("Keep {0}", keep)) }
+                        if item.safe != true { Text(organising ? tr("Destination conflict") : tr("Protected")).foregroundStyle(.secondary) }
                     }
                 }
                 .disabled(item.safe != true || busy)
             }
-            .accessibilityLabel(organising ? "Proposed moves" : "Cleanup candidates")
+            .accessibilityLabel(organising ? tr("Proposed moves") : tr("Cleanup candidates"))
             if !message.isEmpty { Text(message).textSelection(.enabled) }
             HStack {
-                Button("Select All Eligible") { selected = Set(items.filter { $0.safe == true }.map(\.id)) }
-                Button("Deselect All") { selected.removeAll() }
+                Button(tr("Select All Eligible")) { selected = Set(items.filter { $0.safe == true }.map(\.id)) }
+                Button(tr("Deselect All")) { selected.removeAll() }
                 Spacer()
-                Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button(organising ? "Move Files…" : "Review Cleanup…") { confirm = true }.disabled(chosen.isEmpty)
+                Button(tr("Close")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(organising ? tr("Move Files…") : tr("Review Cleanup…")) { confirm = true }.disabled(chosen.isEmpty)
             }.disabled(busy)
         }
         .padding(20).frame(minWidth: 740, idealWidth: 840, minHeight: 440, idealHeight: 550)
         .interactiveDismissDisabled(busy)
         .task { await scan() }
-        .confirmationDialog(organising ? "Move the selected files?" : "Move the selected files to the Trash?", isPresented: $confirm) {
-            Button(organising ? "Move Files" : "Move to Trash", role: .destructive) { Task { await apply() } }
+        .confirmationDialog(organising ? tr("Move the selected files?") : tr("Move the selected files to the Trash?"), isPresented: $confirm) {
+            Button(organising ? tr("Move Files") : tr("Move to Trash"), role: .destructive) { Task { await apply() } }
         } message: {
-            Text("\(chosen.count) files, \(bytes(chosen.reduce(0) { $0 + $1.size })). \(organising ? "DownAudible verifies each copy before trashing its source." : "Staged downloads may restart. Tag backups contain the original audio.")")
+            Text(tr("{0} files, {1}. {2}", chosen.count, bytes(chosen.reduce(0) { $0 + $1.size }),
+                    organising ? tr("DownAudible verifies each copy before trashing its source.")
+                        : tr("Staged downloads may restart. Tag backups contain the original audio.")))
         }
     }
 
@@ -74,14 +76,14 @@ struct StorageReviewView: View {
                     return copy
                 }
                 selected = Set(items.filter { $0.safe == true }.map(\.id))
-                details = "\(selected.count) moves, \(items.count - selected.count) conflicts. Linked files stay in place."
+                details = tr("{0} moves, {1} conflicts. Linked files stay in place.", selected.count, items.count - selected.count)
             } else {
                 let report = try await model.storageReport()
                 let totals = report.totals ?? [:]
-                details = "\(bytes(totals.values.reduce(0, +))) used by library files. \(bytes(report.free ?? 0)) free.\n"
-                    + totals.keys.sorted().map { "\($0) \(bytes(totals[$0] ?? 0))" }.joined(separator: "   ")
+                details = tr("{0} used by library files. {1} free.\n", bytes(totals.values.reduce(0, +)), bytes(report.free ?? 0))
+                    + totals.keys.sorted().map { "\(tr($0)) \(bytes(totals[$0] ?? 0))" }.joined(separator: "   ")
                 items = (report.items ?? []).filter { model.automation.partials || $0.kind != "Partial" }
-                if items.isEmpty { details += "\nNo cleanup candidates or unmatched audio found." }
+                if items.isEmpty { details += tr("\nNo cleanup candidates or unmatched audio found.") }
             }
         } catch { message = error.localizedDescription }
     }
@@ -112,28 +114,28 @@ struct MetadataView: View {
     var body: some View {
         VStack {
             Form {
-                Section("Edit Metadata") {
-                    TextField("Title", text: field("title"))
-                    TextField("Authors", text: field("authors"))
-                    TextField("Narrators", text: field("narrators"))
-                    Text("Separate names with a semicolon.").foregroundStyle(.secondary)
-                    TextField("Series", text: field("series"))
-                    TextField("Series number", text: field("seriesSequence"))
+                Section(tr("Edit Metadata")) {
+                    TextField(tr("Title"), text: field("title"))
+                    TextField(tr("Authors"), text: field("authors"))
+                    TextField(tr("Narrators"), text: field("narrators"))
+                    Text(tr("Separate names with a semicolon.")).foregroundStyle(.secondary)
+                    TextField(tr("Series"), text: field("series"))
+                    TextField(tr("Series number"), text: field("seriesSequence"))
                     HStack {
                         if let encoded = values["artwork"], let data = Data(base64Encoded: encoded), let image = NSImage(data: data) {
                             Image(nsImage: image).resizable().scaledToFit().frame(width: 64, height: 64)
                         }
-                        Button("Choose Artwork…", action: chooseArtwork)
+                        Button(tr("Choose Artwork…"), action: chooseArtwork)
                     }
                 }
-                Toggle("Also update saved conversions and keep the original files for recovery", isOn: $update)
+                Toggle(tr("Also update saved conversions and keep the original files for recovery"), isOn: $update)
             }.formStyle(.grouped)
             if !message.isEmpty { Text(message) }
             HStack {
                 if saving { ProgressView().controlSize(.small) }
                 Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Save") {
+                Button(tr("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(tr("Save")) {
                     saving = true
                     Task {
                         do {

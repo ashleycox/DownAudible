@@ -7,6 +7,7 @@ from pathlib import Path
 
 import wx
 
+from .localization import tr
 from .audible import AudibleError, write_atomic
 from .audible_dialogs import (
     accessible_name,
@@ -21,7 +22,7 @@ from .dialog_layout import DialogLayout, place_window
 from .library import COLUMNS, BookList, export_dialog
 from .library_browsing import browse_books, normalized
 
-CATALOG_COLUMNS = (COLUMNS[0], COLUMNS[1], ("Series", "series", 130), ("ASIN", "asin", 102))
+CATALOG_COLUMNS = (COLUMNS[0], COLUMNS[1], (tr("Series"), "series", 130), ("ASIN", "asin", 102))
 
 
 def filter_wishlist(books, query):
@@ -35,7 +36,7 @@ def filter_wishlist(books, query):
 
 class AudibleToolsDialog(wx.Dialog):
     def __init__(self, parent, library):
-        super().__init__(parent, title="Audible Tools", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        super().__init__(parent, title=tr("Audible Tools"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.library = library
         self.client = library.client
         self.account_id = library.active_account_id
@@ -46,19 +47,19 @@ class AudibleToolsDialog(wx.Dialog):
         self.activation_busy = False
         self.wishlist_busy = False
         self.wishlist_issue = ""
-        self.tabs = wx.Notebook(self, name="Audible tools")
+        self.tabs = wx.Notebook(self, name=tr("Audible tools"))
         self.wishlist_page = self.build_wishlist()
         self.account_page = self.build_account()
-        self.tabs.AddPage(self.wishlist_page, "Wish List")
-        self.tabs.AddPage(self.account_page, "Account")
+        self.tabs.AddPage(self.wishlist_page, tr("Wish List"))
+        self.tabs.AddPage(self.account_page, tr("Account"))
         self.tabs.Bind(wx.EVT_NOTEBOOK_PAGE_CHANGED, self.tab_changed)
         margin = self.FromDIP(10)
         box = wx.BoxSizer(wx.VERTICAL)
         box.Add(self.tabs, 1, wx.EXPAND | wx.ALL, margin)
         footer = wx.BoxSizer(wx.HORIZONTAL)
-        self.account_name = wx.StaticText(self, label=" ", name="Active Audible account", style=wx.ST_ELLIPSIZE_END)
+        self.account_name = wx.StaticText(self, label=" ", name=tr("Active Audible account"), style=wx.ST_ELLIPSIZE_END)
         footer.Add(self.account_name, 1, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, margin)
-        close = button(self, "Close", self.Close)
+        close = button(self, tr("Close"), self.Close)
         self.SetEscapeId(close.GetId())
         footer.Add(close)
         box.Add(footer, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, margin)
@@ -110,25 +111,25 @@ class AudibleToolsDialog(wx.Dialog):
         panel = wx.Panel(self.tabs)
         box = wx.BoxSizer(wx.VERTICAL)
         margin = self.FromDIP(10)
-        self.filter = wx.SearchCtrl(panel, name="Filter Wish List", style=wx.TE_PROCESS_ENTER)
-        accessible_name(self.filter, "Filter Wish List")
-        self.filter.SetDescriptiveText("Filter Wish List")
+        self.filter = wx.SearchCtrl(panel, name=tr("Filter Wish List"), style=wx.TE_PROCESS_ENTER)
+        accessible_name(self.filter, tr("Filter Wish List"))
+        self.filter.SetDescriptiveText(tr("Filter Wish List"))
         self.filter.ShowCancelButton(True)
         self.filter.Bind(wx.EVT_TEXT, lambda event: self.render())
         self.filter.Bind(wx.EVT_SEARCHCTRL_CANCEL_BTN, lambda event: self.filter.Clear())
         box.Add(self.filter, 0, wx.EXPAND | wx.ALL, margin)
-        self.list = BookList(panel, name="Audible Wish List", columns=CATALOG_COLUMNS)
+        self.list = BookList(panel, name=tr("Audible Wish List"), columns=CATALOG_COLUMNS)
         self.filter.Bind(wx.EVT_TEXT_ENTER, self.list.focus_result)
         self.list.Bind(wx.EVT_LIST_ITEM_SELECTED, lambda event: self.update_actions())
         self.list.Bind(wx.EVT_LIST_ITEM_DESELECTED, lambda event: self.update_actions())
         box.Add(self.list, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, margin)
-        self.status = wx.StaticText(panel, label=" ", name="Wish list status")
+        self.status = wx.StaticText(panel, label=" ", name=tr("Wish list status"))
         box.Add(self.status, 0, wx.EXPAND | wx.ALL, margin)
         row = wx.WrapSizer(wx.HORIZONTAL, wx.REMOVE_LEADING_SPACES)
-        self.add_button = button(panel, "Add Titles…", self.open_catalog)
-        self.remove_button = button(panel, "Remove", self.remove)
-        self.export_button = button(panel, "Export…", self.export)
-        self.refresh_button = button(panel, "Refresh", self.refresh)
+        self.add_button = button(panel, tr("Add Titles…"), self.open_catalog)
+        self.remove_button = button(panel, tr("Remove"), self.remove)
+        self.export_button = button(panel, tr("Export…"), self.export)
+        self.refresh_button = button(panel, tr("Refresh"), self.refresh)
         for control in (self.add_button, self.remove_button, self.export_button, self.refresh_button):
             row.Add(control, 0, wx.RIGHT, self.FromDIP(6))
         box.Add(row, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, margin)
@@ -140,18 +141,18 @@ class AudibleToolsDialog(wx.Dialog):
         step = self.FromDIP(16)
         panel.SetScrollRate(step, step)
         box = wx.BoxSizer(wx.VERTICAL)
-        self.activation_value = wx.TextCtrl(panel, style=wx.TE_READONLY | wx.TE_PASSWORD, name="Activation Bytes")
-        add_field(box, panel, "Activation Bytes", self.activation_value)
+        self.activation_value = wx.TextCtrl(panel, style=wx.TE_READONLY | wx.TE_PASSWORD, name=tr("Activation Bytes"))
+        add_field(box, panel, tr("Activation Bytes"), self.activation_value)
         row = wx.WrapSizer(wx.HORIZONTAL, wx.REMOVE_LEADING_SPACES)
-        self.reveal_button = button(panel, "Show", self.toggle_activation)
-        self.copy_button = button(panel, "Copy", self.copy_activation)
-        self.reload_button = button(panel, "Reload from Audible", lambda: self.fetch_activation(refresh=True))
+        self.reveal_button = button(panel, tr("Show"), self.toggle_activation)
+        self.copy_button = button(panel, tr("Copy"), self.copy_activation)
+        self.reload_button = button(panel, tr("Reload from Audible"), lambda: self.fetch_activation(refresh=True))
         for control in (self.reveal_button, self.copy_button, self.reload_button):
             row.Add(control, 0, wx.RIGHT, self.FromDIP(6))
         box.Add(row, 0, wx.EXPAND | wx.BOTTOM, self.FromDIP(15))
         self.activation_status = wx.StaticText(panel, label=" ")
         box.Add(self.activation_status, 0, wx.EXPAND | wx.BOTTOM, self.FromDIP(12))
-        self.export_account_button = button(panel, "Export Encrypted Account File…", self.export_account)
+        self.export_account_button = button(panel, tr("Export Encrypted Account File…"), self.export_account)
         box.Add(self.export_account_button, 0, wx.BOTTOM, self.FromDIP(12))
         outer = wx.BoxSizer(wx.VERTICAL)
         outer.Add(box, 1, wx.EXPAND | wx.ALL, self.FromDIP(12))
@@ -160,7 +161,7 @@ class AudibleToolsDialog(wx.Dialog):
 
     def refresh(self, *, preserve_issue=False):
         if not self.signed_in:
-            self.status.SetLabel("Sign in to your Audible account to use Audible Tools.")
+            self.status.SetLabel(tr("Sign in to your Audible account to use Audible Tools."))
             for control in (self.add_button, self.remove_button, self.export_button, self.refresh_button,
                             self.reveal_button, self.copy_button, self.reload_button, self.export_account_button):
                 control.Disable()
@@ -171,7 +172,7 @@ class AudibleToolsDialog(wx.Dialog):
         self.reload_button.Enable()
         self.export_account_button.Enable()
         self.wishlist_busy = True
-        self.status.SetLabel("Loading wish list…")
+        self.status.SetLabel(tr("Loading wish list…"))
         self.update_actions()
 
         def loaded(books):
@@ -195,9 +196,9 @@ class AudibleToolsDialog(wx.Dialog):
         books = filter_wishlist(self.books, query)
         self.list.set_books(books, lambda book: "")
         if self.signed_in:
-            count = f"{len(books)} of {len(self.books)} titles" if query else f"{len(books)} titles"
+            count = tr("{0} of {1} titles", len(books), len(self.books)) if query else tr("{0} titles", len(books))
             if not books:
-                count = "No titles match your search." if query else "Your wish list is empty."
+                count = tr("No titles match your search.") if query else tr("Your wish list is empty.")
             self.status.SetLabel(self.wishlist_issue or count)
         self.update_actions()
 
@@ -224,8 +225,8 @@ class AudibleToolsDialog(wx.Dialog):
         if not selected or not self.remove_button.IsEnabled():
             return
         count = len(selected)
-        message = "Remove the selected title from your wish list?" if count == 1 else f"Remove {count} titles from your wish list?"
-        if wx.MessageBox(message, "Remove from Wish List", wx.YES_NO | wx.NO_DEFAULT, self) != wx.YES:
+        message = tr("Remove the selected title from your wish list?") if count == 1 else tr("Remove {0} titles from your wish list?", count)
+        if wx.MessageBox(message, tr("Remove from Wish List"), wx.YES_NO | wx.NO_DEFAULT, self) != wx.YES:
             return
         self.wishlist_busy = True
         self.update_actions()
@@ -244,7 +245,7 @@ class AudibleToolsDialog(wx.Dialog):
                   done=done, cancel=self.cancel)
 
     def export(self, extension=None):
-        export_dialog(self, self.books, wishlist=True, title="Export Wish List", extension=extension)
+        export_dialog(self, self.books, wishlist=True, title=tr("Export Wish List"), extension=extension)
 
     def toggle_activation(self):
         if self.activation is None:
@@ -255,20 +256,20 @@ class AudibleToolsDialog(wx.Dialog):
     def hide_activation(self):
         self.activation = None
         self.update_activation_display(False)
-        self.activation_status.SetLabel("Activation bytes hidden.")
+        self.activation_status.SetLabel(tr("Activation bytes hidden."))
 
     def update_activation_display(self, visible):
         # Replace the native edit window to keep password masking in the Windows accessibility tree.
         field = self.activation_value
         new_style = wx.TE_READONLY | (0 if visible else wx.TE_PASSWORD)
-        replacement = wx.TextCtrl(field.GetParent(), style=new_style, name="Activation Bytes")
-        accessible_name(replacement, "Activation Bytes")
+        replacement = wx.TextCtrl(field.GetParent(), style=new_style, name=tr("Activation Bytes"))
+        accessible_name(replacement, tr("Activation Bytes"))
         replacement.ChangeValue(self.activation or "")
         field.GetContainingSizer().Replace(field, replacement)
         self.activation_value = replacement
         replacement.MoveBeforeInTabOrder(self.reveal_button)
         field.Destroy()
-        self.reveal_button.SetLabel("Hide" if visible else "Show")
+        self.reveal_button.SetLabel(tr("Hide") if visible else tr("Show"))
         self.account_page.Layout()
         self.update_actions()
 
@@ -276,7 +277,7 @@ class AudibleToolsDialog(wx.Dialog):
         if self.activation_busy or not self.signed_in:
             return
         self.activation_busy = True
-        self.activation_status.SetLabel("Requesting activation bytes…")
+        self.activation_status.SetLabel(tr("Requesting activation bytes…"))
         self.reveal_button.Disable()
         self.reload_button.Disable()
         options = self.library.library_options()
@@ -290,10 +291,10 @@ class AudibleToolsDialog(wx.Dialog):
 
         def loaded(activation):
             if self.tabs.GetSelection() != 1:
-                self.activation_status.SetLabel("Activation bytes hidden.")
+                self.activation_status.SetLabel(tr("Activation bytes hidden."))
                 return
             self.activation = activation
-            self.activation_status.SetLabel("Activation bytes loaded.")
+            self.activation_status.SetLabel(tr("Activation bytes loaded."))
             self.update_activation_display(True)
 
         def done():
@@ -312,29 +313,29 @@ class AudibleToolsDialog(wx.Dialog):
                 copied = wx.TheClipboard.SetData(wx.TextDataObject(self.activation))
             finally:
                 wx.TheClipboard.Close()
-        self.activation_status.SetLabel("Activation bytes copied." if copied else "Could not copy activation bytes.")
+        self.activation_status.SetLabel(tr("Activation bytes copied.") if copied else tr("Could not copy activation bytes."))
 
     def export_account(self):
         if not self.export_account_button.IsEnabled():
             return
-        with wx.Dialog(self, title="Export Encrypted Account File",
+        with wx.Dialog(self, title=tr("Export Encrypted Account File"),
                        style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER) as dialog:
             window_layout = DialogLayout(dialog, (430, 210), (300, 160))
             body = window_layout.body
             form = wx.BoxSizer(wx.VERTICAL)
-            password = text_field(body, "Password", style=wx.TE_PASSWORD)
-            confirm = text_field(body, "Confirm Password", style=wx.TE_PASSWORD)
+            password = text_field(body, tr("Password"), style=wx.TE_PASSWORD)
+            confirm = text_field(body, tr("Confirm Password"), style=wx.TE_PASSWORD)
             if self.library.frame.demo:
                 password.SetValue("password12345")
                 confirm.SetValue("password12345")
-            add_field(form, body, "Password", password)
-            add_field(form, body, "Confirm Password", confirm)
-            warning = wx.StaticText(body, label="Keep this file and its password private. Together, they can give access to your Audible account.")
+            add_field(form, body, tr("Password"), password)
+            add_field(form, body, tr("Confirm Password"), confirm)
+            warning = wx.StaticText(body, label=tr("Keep this file and its password private. Together, they can give access to your Audible account."))
             window_layout.wrap(warning)
             form.Add(warning, 0, wx.EXPAND)
             action = dialog.CreateSeparatedButtonSizer(wx.OK | wx.CANCEL)
             save_button = dialog.FindWindowById(wx.ID_OK)
-            save_button.SetLabel("Save Encrypted File…")
+            save_button.SetLabel(tr("Save Encrypted File…"))
 
             def validate(_event=None):
                 value = password.GetValue()
@@ -349,8 +350,8 @@ class AudibleToolsDialog(wx.Dialog):
             password_value = password.GetValue()
             password.Clear()
             confirm.Clear()
-        with wx.FileDialog(self, "Save Encrypted Account File", defaultFile="Audible Account.json",
-                           wildcard="JSON files (*.json)|*.json", style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as dialog:
+        with wx.FileDialog(self, tr("Save Encrypted Account File"), defaultFile="Audible Account.json",
+                           wildcard=tr("JSON files") + " (*.json)|*.json", style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as dialog:
             if dialog.ShowModal() != wx.ID_OK:
                 return
             path = Path(dialog.GetPath())
@@ -361,7 +362,7 @@ class AudibleToolsDialog(wx.Dialog):
             if not self.cancel.is_set():
                 write_atomic(path, content.encode("utf-8"))
 
-        run_async(self, save, lambda result: self.activation_status.SetLabel("Encrypted account file saved."),
+        run_async(self, save, lambda result: self.activation_status.SetLabel(tr("Encrypted account file saved.")),
                   done=self.export_account_button.Enable, cancel=self.cancel)
 
 
@@ -369,12 +370,12 @@ def per_title_issue(failed, action):
     if not failed:
         return ""
     summaries = sorted({str(AudibleError(str(code))) for code in failed.values()})
-    return " ".join([f"Audible could not {action} {len(failed)} selected title(s).", *summaries])
+    return " ".join([tr("Audible could not {0} {1} selected title(s).", action, len(failed)), *summaries])
 
 
 class CatalogDialog(wx.Dialog):
     def __init__(self, parent, client, account_id, *, existing=(), options=None):
-        super().__init__(parent, title="Add Titles to Wish List", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        super().__init__(parent, title=tr("Add Titles to Wish List"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.client = client
         self.account_id = account_id
         self.existing = set(existing)
@@ -388,27 +389,27 @@ class CatalogDialog(wx.Dialog):
         gap = self.FromDIP(6)
         box = wx.BoxSizer(wx.VERTICAL)
         row = wx.BoxSizer(wx.HORIZONTAL)
-        self.query = wx.SearchCtrl(self, name="Audiobook title or ASIN", style=wx.TE_PROCESS_ENTER)
-        accessible_name(self.query, "Audiobook title or ASIN")
-        self.query.SetDescriptiveText("Audiobook title or ASIN")
+        self.query = wx.SearchCtrl(self, name=tr("Audiobook title or ASIN"), style=wx.TE_PROCESS_ENTER)
+        accessible_name(self.query, tr("Audiobook title or ASIN"))
+        self.query.SetDescriptiveText(tr("Audiobook title or ASIN"))
         self.query.Bind(wx.EVT_TEXT_ENTER, lambda event: self.search())
         self.query.Bind(wx.EVT_SEARCHCTRL_SEARCH_BTN, lambda event: self.search())
         self.query.Bind(wx.EVT_TEXT, lambda event: self.update_actions())
         row.Add(self.query, 1, wx.RIGHT, gap)
-        self.search_button = button(self, "Search", self.search)
+        self.search_button = button(self, tr("Search"), self.search)
         row.Add(self.search_button)
         box.Add(row, 0, wx.EXPAND | wx.ALL, margin)
-        self.list = BookList(self, name="Search results", columns=CATALOG_COLUMNS)
+        self.list = BookList(self, name=tr("Search results"), columns=CATALOG_COLUMNS)
         self.list.Bind(wx.EVT_LIST_ITEM_SELECTED, lambda event: self.update_actions())
         self.list.Bind(wx.EVT_LIST_ITEM_DESELECTED, lambda event: self.update_actions())
         box.Add(self.list, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, margin)
-        self.status = wx.StaticText(self, label=" ", name="Catalogue search status")
+        self.status = wx.StaticText(self, label=" ", name=tr("Catalogue search status"))
         box.Add(self.status, 0, wx.EXPAND | wx.ALL, margin)
         row = wx.BoxSizer(wx.HORIZONTAL)
-        close = button(self, "Done", self.Close)
+        close = button(self, tr("Done"), self.Close)
         self.SetEscapeId(close.GetId())
         row.Add(close, 0, wx.RIGHT, gap)
-        self.add_button = button(self, "Add to Wish List", self.add)
+        self.add_button = button(self, tr("Add to Wish List"), self.add)
         row.Add(self.add_button)
         box.Add(row, 0, wx.ALIGN_RIGHT | wx.RIGHT | wx.BOTTOM, margin)
         self.SetSizer(box)
@@ -422,7 +423,7 @@ class CatalogDialog(wx.Dialog):
         self.query.SetFocus()
         self.update_actions()
         if client.demo:
-            self.query.SetValue("Demo")
+            self.query.SetValue(tr("Demo"))
             self.update_actions()
             self.search()
 
@@ -437,13 +438,13 @@ class CatalogDialog(wx.Dialog):
             return
         self.searching = True
         self.list.set_books([], lambda book: "")
-        self.status.SetLabel("Searching Audible…")
+        self.status.SetLabel(tr("Searching Audible…"))
         self.update_actions()
 
         def loaded(books):
             books = [book for book in books if book["asin"] not in self.existing]
             self.list.set_books(books, lambda book: "")
-            self.status.SetLabel(f"{len(books)} titles found" if books else "No new titles found.")
+            self.status.SetLabel(tr("{0} titles found", len(books)) if books else tr("No new titles found."))
 
         def done():
             self.searching = False

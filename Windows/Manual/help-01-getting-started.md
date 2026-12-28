@@ -4,7 +4,11 @@ DownAudible lets you save and organise audiobooks from your Audible library. You
 
 ## Install DownAudible
 
-Open the installer and choose **Next**. Keep the suggested folder for your Windows account, or choose **Browse…** and pick a new or empty folder. If you are updating DownAudible, Setup uses the current installation folder.
+Open the installer, choose the language for the installation wizard and select **OK**. This choice also applies to the uninstaller. DownAudible has its own language setting.
+
+![Installer Language dialog with the language list and OK button.](images/installer-language.png)
+
+Choose **Next**. Keep the suggested folder for your Windows account, or choose **Browse…** and pick a new or empty folder. If you are updating DownAudible, Setup uses the current installation folder.
 
 ![Choose Install Location with a custom Destination Folder and a Browse button.](images/installer-folder.png)
 
@@ -21,7 +25,7 @@ If you downloaded the portable ZIP, extract the entire folder and open **DownAud
 ## Set up DownAudible
 
 1. Open **DownAudible**.
-2. Choose **Continue** in setup. The pages use the same controls as **File > Settings…**.
+2. Choose **Continue** in setup. The pages use the same controls as **File > Settings…**. On **General**, use **App language** to follow the system language or choose another language. Quit and reopen DownAudible to apply your choice.
 3. On **Accounts**, choose **Add Account…** to connect Audible, or **Import Account…** to bring in an existing account. See [Accounts and Sign-In](help-02-accounts.md).
 4. On **Files**, choose your archive folder. Review **Downloads**, **Conversion**, **Jobs**, **Notifications** and **Audiobookshelf** as needed.
 5. Choose **Open DownAudible** or **View DownAudible Help**.

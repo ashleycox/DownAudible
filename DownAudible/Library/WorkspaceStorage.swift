@@ -89,7 +89,7 @@ extension WorkspaceModel {
         let document = try await beginMaintenance()
         defer { maintenanceBusy = false }
         if undo {
-            guard FileManager.default.fileExists(atPath: undoFile.path) else { throw LiveLibrary.Failure("No saved reorganisation.") }
+            guard FileManager.default.fileExists(atPath: undoFile.path) else { throw LiveLibrary.Failure(tr("No saved reorganisation.")) }
             let plan = try JSONDecoder().decode(SavedPlan.self, from: Data(contentsOf: undoFile))
             guard plan.root == outputDirectory else { throw BookFilesError.stale }
             return plan.changes

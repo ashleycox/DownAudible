@@ -27,8 +27,8 @@ enum ExistingFiles: String, Codable, Sendable, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .reuse: "Reuse completed files"
-        case .saveNewCopy: "Save another copy"
+        case .reuse: tr("Reuse completed files")
+        case .saveNewCopy: tr("Save another copy")
         }
     }
 }
@@ -44,11 +44,11 @@ enum FilenameStyle: String, Codable, Sendable, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .unicode: "Title"
-        case .ascii: "Title (ASCII)"
-        case .asinUnicode: "ASIN and title"
-        case .asinASCII: "ASIN and title (ASCII)"
-        case .asinOnly: "ASIN only"
+        case .unicode: tr("Title")
+        case .ascii: tr("Title (ASCII)")
+        case .asinUnicode: tr("ASIN and title")
+        case .asinASCII: tr("ASIN and title (ASCII)")
+        case .asinOnly: tr("ASIN only")
         }
     }
 
@@ -81,9 +81,9 @@ enum TransferLogLevel: String, Codable, Sendable, CaseIterable, Identifiable {
 
     var displayName: String {
         switch self {
-        case .off: "Off"
-        case .errors: "Errors only"
-        case .results: "Transfer results"
+        case .off: tr("Off")
+        case .errors: tr("Errors only")
+        case .results: tr("Transfer results")
         }
     }
 }

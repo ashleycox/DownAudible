@@ -41,9 +41,9 @@ enum NamingWhitespace: String, Codable, CaseIterable, Identifiable, Sendable {
     var id: Self { self }
     var displayName: String {
         switch self {
-        case .preserve: "Keep spaces"
-        case .hyphens: "Use hyphens"
-        case .underscores: "Use underscores"
+        case .preserve: tr("Keep spaces")
+        case .hyphens: tr("Use hyphens")
+        case .underscores: tr("Use underscores")
         }
     }
 }
@@ -54,9 +54,9 @@ enum NamingLetterCase: String, Codable, CaseIterable, Identifiable, Sendable {
     var id: Self { self }
     var displayName: String {
         switch self {
-        case .preserve: "Keep original case"
-        case .lowercase: "Lowercase"
-        case .uppercase: "Uppercase"
+        case .preserve: tr("Keep original case")
+        case .lowercase: tr("Lowercase")
+        case .uppercase: tr("Uppercase")
         }
     }
 }
@@ -305,33 +305,33 @@ enum ArchiveError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .invalidTemplate:
-            "Check the folder and filename templates. Use the listed placeholders and put slashes only in the folder template."
+            tr("Check the folder and filename templates. Use the listed placeholders and put slashes only in the folder template.")
         case .outsideDestination:
-            "A folder in this template is a broken link or points outside the destination."
+            tr("A folder in this template is a broken link or points outside the destination.")
         case .unavailable:
-            "Audible isn’t offering this title for download."
+            tr("Audible isn’t offering this title for download.")
         case .noAudio:
-            "No supported audio files were found."
+            tr("No supported audio files were found.")
         case .missingLocalFiles:
-            "The matched files are missing. Choose the files again or remove the match."
+            tr("The matched files are missing. Choose the files again or remove the match.")
         case .invalidActivation:
-            "Enter the eight hexadecimal characters from your Audible activation bytes."
+            tr("Enter the eight hexadecimal characters from your Audible activation bytes.")
         case .filenameExhausted:
-            "DownAudible couldn’t find a free filename. Change the filename template or choose another destination folder."
+            tr("DownAudible couldn’t find a free filename. Change the filename template or choose another destination folder.")
         case .unsafeStaging:
-            "The folder for incomplete downloads is a link. Choose another destination or restore that folder."
+            tr("The folder for incomplete downloads is a link. Choose another destination or restore that folder.")
         case .stagingUnavailable:
-            "DownAudible couldn’t prepare its temporary files. Reconnect the destination disk or choose a folder you can write to."
+            tr("DownAudible couldn’t prepare its temporary files. Reconnect the destination disk or choose a folder you can write to.")
         case .cannotRestart:
-            "DownAudible couldn’t remove the incomplete download to start again. Check that you can write to the destination folder."
+            tr("DownAudible couldn’t remove the incomplete download to start again. Check that you can write to the destination folder.")
         case .cannotClearStaging:
-            "The audio was saved, but DownAudible couldn’t remove its temporary download files. Check that you can write to the destination folder."
+            tr("The audio was saved, but DownAudible couldn’t remove its temporary download files. Check that you can write to the destination folder.")
         case .cannotSaveOutput:
-            "DownAudible couldn’t save the output in the archive. Reconnect the destination disk or choose a folder you can write to."
+            tr("DownAudible couldn’t save the output in the archive. Reconnect the destination disk or choose a folder you can write to.")
         case .matchedFileUnreadable:
-            "DownAudible couldn’t read the matched audio file. Check that it still exists and opens from Finder, or update the match."
+            tr("DownAudible couldn’t read the matched audio file. Check that it still exists and opens from Finder, or update the match.")
         case .diskFull:
-            "The destination ran out of space. Free up space or choose another destination."
+            tr("The destination ran out of space. Free up space or choose another destination.")
         }
     }
 

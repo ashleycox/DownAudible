@@ -4,6 +4,11 @@ import UserNotifications
 @main
 struct ArchiveChecks {
     static func main() async throws {
+        check(AppLanguage.match(["ja", "fr-CA", "de"]) == .french)
+        check(AppLanguage.match(["en_GB"]) == .uk)
+        check(AppLanguage.match(["en-US"]) == .us)
+        check(AppLanguage.match(["ja"]) == .us)
+        check(tr("{1} · {0}", "50%", "{0}") == "{0} · 50%")
         let manager = FileManager.default
         let workspace = manager.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? manager.removeItem(at: workspace) }

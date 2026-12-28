@@ -105,10 +105,10 @@ extension WorkspaceModel {
         var parts = [String]()
         if progress >= 0.01, let started = batch.startedAt {
             let seconds = date.timeIntervalSince(started) * (Double(transfers.count) / progress - 1)
-            if seconds > 2 { parts.append("About \(Int(seconds / 60))m \(Int(seconds) % 60)s left") }
+            if seconds > 2 { parts.append(tr("About {0}m {1}s left", Int(seconds / 60), Int(seconds) % 60)) }
         }
-        if source > 0 { parts.append("~\(Int64(source).formatted(.byteCount(style: .file))) source") }
-        if output > 0 { parts.append("~\(Int64(output).formatted(.byteCount(style: .file))) output") }
+        if source > 0 { parts.append(tr("~{0} source", Int64(source).formatted(.byteCount(style: .file)))) }
+        if output > 0 { parts.append(tr("~{0} output", Int64(output).formatted(.byteCount(style: .file)))) }
         return parts.joined(separator: " · ")
     }
 
@@ -116,11 +116,11 @@ extension WorkspaceModel {
         if isTransferring {
             let active = transfers.contains { if case .active = $0.status { true } else { false } }
             if !active, lastBatch?.automated == true, let reason = automation.pauseReason(at: outputDirectory) { return reason }
-            return "Downloads and conversions. \(finishedCount) of \(transfers.count) finished."
+            return tr("Downloads and conversions. {0} of {1} finished.", finishedCount, transfers.count)
         }
-        if maintenanceBusy { return "Updating archive…" }
-        if isRefreshing { return "Refreshing library…" }
-        if readOnlyLibrary { return "Library open read only" }
+        if maintenanceBusy { return tr("Updating archive…") }
+        if isRefreshing { return tr("Refreshing library…") }
+        if readOnlyLibrary { return tr("Library open read only") }
         return automationSummary
     }
 
@@ -189,7 +189,7 @@ extension WorkspaceModel {
                   account == activeAccountID, revision == libraryDocument?.revision,
                   automation.pauseReason(at: outputDirectory) == nil else { return }
             let count = complete(rows, automatic: true)
-            automationSummary = count == 0 ? "Automatic backup checked. No jobs needed." : "Queued \(count) automatic jobs."
+            automationSummary = count == 0 ? tr("Automatic backup checked. No jobs needed.") : tr("Queued {0} automatic jobs.", count)
         } catch { automationSummary = error.localizedDescription }
     }
 

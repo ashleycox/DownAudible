@@ -360,7 +360,7 @@ final class HelpCapture {
             if pane == .files { model.outputDirectory = URL(filePath: "/Volumes/Books/Audiobooks") }
             defer { if pane == .files { model.outputDirectory = directory } }
             if pane == .general { model.seedHelpScreenshotTitleRules(suppressedConfirmations: [.hidden]) }
-            try capture("settings-" + name, title: "DownAudible Settings", size: (908, name == "general" ? 770 : 600)) {
+            try capture("settings-" + name, title: "DownAudible Settings", size: (908, name == "general" ? 890 : 600)) {
                 PreferencesView(model: model, softwareUpdater: updater, selection: pane)
             }
             if pane == .general { model.seedHelpScreenshotTitleRules() }

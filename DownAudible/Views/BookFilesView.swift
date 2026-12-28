@@ -40,38 +40,38 @@ struct BookFilesView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Manage Book Files").font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
+                Text(tr("Manage Book Files")).font(.title2.weight(.semibold)).accessibilityAddTraits(.isHeader)
                 Text(request.book.title).font(.headline)
             }
             .padding([.horizontal, .top], 20)
 
             Table(copies, selection: $selection) {
-                TableColumn("Copy") { copy in
+                TableColumn(tr("Copy")) { copy in
                     Text(copy.kind.title).lineLimit(1)
                 }
                 .width(min: 112, ideal: 132)
-                TableColumn("Format") { Text($0.format) }
+                TableColumn(tr("Format")) { Text($0.format) }
                     .width(min: 48, ideal: 56)
-                TableColumn("Files") { Text($0.members.count, format: .number) }
+                TableColumn(tr("Files")) { Text($0.members.count, format: .number) }
                     .width(min: 34, ideal: 42)
-                TableColumn("Size") { Text($0.bytes, format: .byteCount(style: .file)) }
+                TableColumn(tr("Size")) { Text($0.bytes, format: .byteCount(style: .file)) }
                     .width(min: 64, ideal: 82)
-                TableColumn("Status") { copy in
+                TableColumn(tr("Status")) { copy in
                     Text(copy.status)
                 }
                 .width(min: 96, ideal: 116)
-                TableColumn("Location") { copy in
+                TableColumn(tr("Location")) { copy in
                     Text(copy.location).lineLimit(1).truncationMode(.middle).appHelp(copy.location)
                 }
                 .width(min: 120, ideal: 210)
             }
-            .accessibilityLabel("Saved copies and companion files")
+            .accessibilityLabel(tr("Saved copies and companion files"))
             .frame(minHeight: 160, maxHeight: .infinity)
             .overlay {
-                if loading { ProgressView("Checking book files…") }
+                if loading { ProgressView(tr("Checking book files…")) }
                 else if copies.isEmpty {
-                    ContentUnavailableView("No Saved Files", systemImage: "folder",
-                                           description: Text("Download the book or link audio files you already have."))
+                    ContentUnavailableView(tr("No Saved Files"), systemImage: "folder",
+                                           description: Text(tr("Download the book or link audio files you already have.")))
                 }
             }
 
@@ -104,18 +104,18 @@ struct BookFilesView: View {
                 BookFileConversionView(model: model, request: request, copy: copy)
             }
         }
-        .alert("Move Book Files to Trash?", isPresented: $showTrashConfirmation, presenting: pendingTrash) { copy in
-            Button("Cancel", role: .cancel) { pendingTrash = nil }
-            Button("Move to Trash", role: .destructive) {
+        .alert(tr("Move Book Files to Trash?"), isPresented: $showTrashConfirmation, presenting: pendingTrash) { copy in
+            Button(tr("Cancel"), role: .cancel) { pendingTrash = nil }
+            Button(tr("Move to Trash"), role: .destructive) {
                 let warned = copy.isCompleteAudio && copies.filter(\.isCompleteAudio).count == 1
                 perform { try await model.trashBookFileCopy(copy, request: request, warnedLastCopy: warned) }
                 pendingTrash = nil
             }
         } message: { copy in
             if copy.isCompleteAudio, copies.filter(\.isCompleteAudio).count == 1 {
-                Text("This is the last complete audio copy DownAudible knows about. You can recover these files from Trash.")
+                Text(tr("This is the last complete audio copy DownAudible knows about. You can recover these files from Trash."))
             } else {
-                Text("You can recover the selected files for “\(request.book.title)” from Trash.")
+                Text(tr("You can recover the selected files for “{0}” from Trash.", request.book.title))
             }
         }
         .interactiveDismissDisabled(working)
@@ -127,10 +127,10 @@ struct BookFilesView: View {
                 Text(copy.kind.title).font(.headline).accessibilityAddTraits(.isHeader)
                 Spacer()
                 if let added = copy.added, copy.kind == .converted || copy.kind == .edited {
-                    Text("Converted \(added.formatted(date: .abbreviated, time: .shortened))")
+                    Text(tr("Converted {0}", added.formatted(date: .abbreviated, time: .shortened)))
                         .foregroundStyle(.secondary)
                 } else if copy.isExternal {
-                    Text("Linked file\(copy.members.count == 1 ? "" : "s")").foregroundStyle(.secondary)
+                    Text(tr("Linked file{0}", copy.members.count == 1 ? "" : "s")).foregroundStyle(.secondary)
                 }
             }
             ScrollView {
@@ -140,14 +140,14 @@ struct BookFilesView: View {
                             Text(member.url.path(percentEncoded: false)).textSelection(.enabled)
                                 .lineLimit(1).truncationMode(.middle).appHelp(member.url.path)
                             if !member.isAvailable {
-                                Label(member.isMissing ? "Missing" : "Changed", systemImage: "exclamationmark.circle")
+                                Label(member.isMissing ? tr("Missing") : tr("Changed"), systemImage: "exclamationmark.circle")
                                     .foregroundStyle(.secondary).fixedSize()
                             }
                         }
                         .contextMenu {
-                            Button("Open File") { NSWorkspace.shared.open(member.url) }.disabled(!member.isAvailable)
-                            Button("Show in Finder") { reveal([member.url]) }.disabled(member.revision == nil)
-                            Button("Copy Path") { copyPaths([member.url]) }
+                            Button(tr("Open File")) { NSWorkspace.shared.open(member.url) }.disabled(!member.isAvailable)
+                            Button(tr("Show in Finder")) { reveal([member.url]) }.disabled(member.revision == nil)
+                            Button(tr("Copy Path")) { copyPaths([member.url]) }
                         }
                     }
                 }
@@ -155,30 +155,30 @@ struct BookFilesView: View {
                 .padding(.vertical, 4)
             }
             .frame(minHeight: 28, maxHeight: 100)
-            .accessibilityLabel("Files in this copy")
+            .accessibilityLabel(tr("Files in this copy"))
         }
         .padding(.horizontal, 20)
     }
 
     @ViewBuilder private var fileControls: some View {
-        Button("Link Audio Files…") {
+        Button(tr("Link Audio Files…")) {
             let paths = Panels.openAudio(allowFolders: false)
             if !paths.isEmpty { perform { try await model.linkBookFileCopy(paths, request: request) } }
         }
         .disabled(!canChange)
-        Button("Recheck") { Task { await refresh(offerMissingReview: true) } }.disabled(loading || working)
-        Menu("File Actions") {
+        Button(tr("Recheck")) { Task { await refresh(offerMissingReview: true) } }.disabled(loading || working)
+        Menu(tr("File Actions")) {
             if let copy = selected {
-                Button(copy.members.count == 1 ? "Open" : "Open First File") {
+                Button(copy.members.count == 1 ? tr("Open") : tr("Open First File")) {
                     if let first = copy.availableFiles.first { NSWorkspace.shared.open(first) }
                 }
                 .disabled(copy.availableFiles.isEmpty)
-                Button("Show in Finder") { reveal(copy.availableFiles) }.disabled(copy.availableFiles.isEmpty)
-                Button(copy.members.count == 1 ? "Copy Path" : "Copy Paths") { copyPaths(copy.files) }
+                Button(tr("Show in Finder")) { reveal(copy.availableFiles) }.disabled(copy.availableFiles.isEmpty)
+                Button(copy.members.count == 1 ? tr("Copy Path") : tr("Copy Paths")) { copyPaths(copy.files) }
                 if copy.kind.isAudio {
                     Divider()
-                    Button("Convert…") { detail = .conversion(copy) }.disabled(!canChange || !copy.isComplete)
-                    Button("Edit This Copy…") {
+                    Button(tr("Convert…")) { detail = .conversion(copy) }.disabled(!canChange || !copy.isComplete)
+                    Button(tr("Edit This Copy…")) {
                         if let request = model.bookFileEditorRequest(copy, request: request) { detail = .editor(request) }
                     }
                     .disabled(!canChange || !copy.isComplete || !model.canOpenBookEditor)
@@ -187,21 +187,21 @@ struct BookFilesView: View {
                     Divider()
                     if copy.hasUnavailableFiles {
                         if copy.missingFiles.isEmpty {
-                            Button("Locate Files…") { locate(copy) }.disabled(!canChange)
+                            Button(tr("Locate Files…")) { locate(copy) }.disabled(!canChange)
                         } else {
-                            Button("Resolve Missing Files…") { reviewMissing(copy) }.disabled(!canChange)
+                            Button(tr("Resolve Missing Files…")) { reviewMissing(copy) }.disabled(!canChange)
                         }
                         if copy.archiveRoot != nil {
-                            Button("Repair from Backup…") { repair(copy) }.disabled(!canChange)
+                            Button(tr("Repair from Backup…")) { repair(copy) }.disabled(!canChange)
                         }
                     }
                     if copy.isExternal {
-                        Button("Unlink") { perform { try await model.unlinkBookFileCopy(copy, request: request) } }
+                        Button(tr("Unlink")) { perform { try await model.unlinkBookFileCopy(copy, request: request) } }
                             .disabled(!canChange)
-                            .appHelp("Remove this reference and keep the files on disk.")
+                            .appHelp(tr("Remove this reference and keep the files on disk."))
                     }
                     if copy.canTrash {
-                        Button("Move to Trash…", role: .destructive) {
+                        Button(tr("Move to Trash…"), role: .destructive) {
                             pendingTrash = copy
                             showTrashConfirmation = true
                         }
@@ -214,8 +214,8 @@ struct BookFilesView: View {
     }
 
     @ViewBuilder private var finishControls: some View {
-        Button("Copy to Device or Drive…", action: copyToDevice).disabled(!canChange || deviceCopy == nil)
-        Button("Close") { dismiss() }.keyboardShortcut(.cancelAction).disabled(working)
+        Button(tr("Copy to Device or Drive…"), action: copyToDevice).disabled(!canChange || deviceCopy == nil)
+        Button(tr("Close")) { dismiss() }.keyboardShortcut(.cancelAction).disabled(working)
     }
 
     private func refresh(offerMissingReview: Bool = false) async {
@@ -254,7 +254,7 @@ struct BookFilesView: View {
 
     private func locate(_ copy: BookFileCopy) {
         let formats = Set(copy.members.filter { !$0.isAvailable }.map { $0.url.pathExtension })
-        let files = Panels.openBookFiles(extensions: formats.sorted(), prompt: "Link")
+        let files = Panels.openBookFiles(extensions: formats.sorted(), prompt: tr("Link"))
         if !files.isEmpty { perform { try await model.locateBookFileCopy(copy, paths: files, request: request) } }
     }
 
@@ -276,14 +276,14 @@ struct BookFilesView: View {
     static func missingFilesAlert(for title: String, copy: BookFileCopy) -> NSAlert {
         let alert = NSAlert()
         alert.alertStyle = .warning
-        alert.messageText = "Book Files Missing"
+        alert.messageText = tr("Book Files Missing")
         let missing = copy.missingFiles.count
-        let summary = missing == 1 ? "One saved file for “\(title)” is missing."
-            : "\(missing.formatted()) saved files for “\(title)” are missing."
-        alert.informativeText = "\(summary) Locate the files or remove their entries. Existing files stay on disk. If the files are on a disconnected drive, reconnect it and recheck."
-        alert.addButton(withTitle: "Locate Files…")
-        alert.addButton(withTitle: "Remove Missing Entries").hasDestructiveAction = true
-        alert.addButton(withTitle: "Keep for Later").keyEquivalent = "\u{1b}"
+        let summary = missing == 1 ? tr("One saved file for “{0}” is missing.", title)
+            : tr("{0} saved files for “{1}” are missing.", missing.formatted(), title)
+        alert.informativeText = tr("{0} Locate the files or remove their entries. Existing files stay on disk. If the files are on a disconnected drive, reconnect it and recheck.", summary)
+        alert.addButton(withTitle: tr("Locate Files…"))
+        alert.addButton(withTitle: tr("Remove Missing Entries")).hasDestructiveAction = true
+        alert.addButton(withTitle: tr("Keep for Later")).keyEquivalent = "\u{1b}"
         return alert
     }
 

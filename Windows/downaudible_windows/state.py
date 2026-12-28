@@ -6,6 +6,7 @@ import tempfile
 from copy import deepcopy
 from pathlib import Path
 
+from .localization import tr
 from .desktop import LINUX, xdg_path
 
 DEFAULT_FOLDER_TEMPLATE = "{format}/{author}/{title}" if LINUX else r"{format}\{author}\{title}"
@@ -99,13 +100,13 @@ def output_id(profile):
 def output_labels(profile):
     labels = []
     for item in conversion_outputs(profile):
-        name = item["format"].upper() + (" · by chapter" if item["chapter_mode"] == "separate" else " · one file")
+        name = item["format"].upper() + (tr(" · by chapter") if item["chapter_mode"] == "separate" else tr(" · one file"))
         if item["format"] == "mp3" and item.get("mp3_bitrate_mode") == "variable":
             name += f" · V{item['mp3_quality']}"
         elif item.get("bitrate"):
-            name += f" · {item['bitrate']} kbps"
+            name += tr(" · {0} kbps", item['bitrate'])
         if item.get("channels"):
-            name += " · Mono" if item["channels"] == 1 else " · Stereo"
+            name += tr(" · Mono") if item["channels"] == 1 else tr(" · Stereo")
         custom = item.get("name", "").strip()
         labels.append(f"{custom} — {name}" if custom else name)
     return [f"{name} ({i + 1})" if labels.count(name) > 1 else name for i, name in enumerate(labels)]
@@ -148,7 +149,7 @@ def write_json(path: Path, value, *, max_bytes: int | None = None) -> None:
             stream.write("\n")
             stream.flush()
             if max_bytes is not None and os.fstat(stream.fileno()).st_size > max_bytes:
-                raise ValueError(f"{path.name} is too large.")
+                raise ValueError(tr("{0} is too large.", path.name))
             os.fsync(stream.fileno())
         os.replace(temp, path)
     finally:

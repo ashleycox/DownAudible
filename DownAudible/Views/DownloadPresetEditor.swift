@@ -17,17 +17,17 @@ struct DownloadPresetEditor: View {
     }
 
     private var error: String? {
-        guard options.hasSelection else { return "Choose audio or at least one companion file." }
+        guard options.hasSelection else { return tr("Choose audio or at least one companion file.") }
         return conversion.presetError
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Edit Preset “\(preset.name)”")
+            Text(tr("Edit Preset “{0}”", preset.name))
                 .font(.title2.bold())
                 .accessibilityAddTraits(.isHeader)
             if model.defaultDownloadPreset == .saved(preset.id) {
-                Text("This is your default preset. Saving changes also updates future downloads.")
+                Text(tr("This is your default preset. Saving changes also updates future downloads."))
                     .foregroundStyle(.secondary)
             }
             ScrollView {
@@ -40,8 +40,8 @@ struct DownloadPresetEditor: View {
             }
             HStack {
                 Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button("Save") {
+                Button(tr("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(tr("Save")) {
                     save(DownloadPreset(id: preset.id, name: preset.name, options: options, conversion: conversion))
                     dismiss()
                 }

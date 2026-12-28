@@ -116,13 +116,13 @@ nonisolated struct AudibleRetryDelay: Codable, Sendable {
         let duration: TimeInterval
         switch audible {
         case .rateLimited:
-            reason = "Audible is limiting requests."
+            reason = tr("Audible is limiting requests.")
             duration = 15 * 60
         case .licenseThrottled:
-            reason = "Audible is limiting download licenses."
+            reason = tr("Audible is limiting download licenses.")
             duration = 60 * 60
         case .serverUnavailable:
-            reason = "Audible returned a temporary server error."
+            reason = tr("Audible returned a temporary server error.")
             duration = 5 * 60
         default: return nil
         }

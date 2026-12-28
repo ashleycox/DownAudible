@@ -14,6 +14,7 @@ from pathlib import Path
 from threading import BoundedSemaphore, Lock
 from uuid import uuid4
 
+from .localization import tr
 from .desktop import LINUX, TRASH
 from .archive import ArchiveLayout, recorded_file
 from .book_files import receipt_rows, save_output_group, saved_output_group
@@ -62,7 +63,7 @@ class Staging:
     def prepare(self, restart=False):
         self.root.mkdir(parents=True, exist_ok=True)
         if is_reparse(self.root) or is_reparse(self.path):
-            raise ValueError("The partial download folder points outside DownAudible data.")
+            raise ValueError(tr("The partial download folder points outside DownAudible data."))
         if restart and self.path.exists():
             shutil.rmtree(self.path)
         self.path.mkdir(exist_ok=True)
@@ -71,10 +72,10 @@ class Staging:
 
 def staged_file(folder, value, *, must_exist=True):
     if not isinstance(value, str) or not value or Path(value).name != value or any(c in value for c in "/\\:"):
-        raise ValueError("The helper returned an invalid output filename.")
+        raise ValueError(tr("The helper returned an invalid output filename."))
     path = folder / value
     if is_reparse(path) or (must_exist and not path.is_file()):
-        raise ValueError("The helper did not save a usable file.")
+        raise ValueError(tr("The helper did not save a usable file."))
     return path
 
 
@@ -83,16 +84,16 @@ def copy_atomic(source, destination):
     directory = destination.parent
     initial = directory.stat()
     if is_reparse(directory) or directory.resolve() != directory:
-        raise ValueError("The archive folder points to another location.")
+        raise ValueError(tr("The archive folder points to another location."))
     revision = source_revision(source)
     temporary = destination.with_name(f".{uuid4().hex}.partial")
     try:
         shutil.copyfile(source, temporary)
         current = directory.stat()
         if (current.st_dev, current.st_ino) != (initial.st_dev, initial.st_ino) or directory.resolve() != directory:
-            raise ValueError("The archive folder changed before the file could be saved.")
+            raise ValueError(tr("The archive folder changed before the file could be saved."))
         if source_revision(source) != revision:
-            raise ValueError("The source changed before the file could be saved.")
+            raise ValueError(tr("The source changed before the file could be saved."))
         if os.name == "nt":
             temporary.rename(destination)
         else:
@@ -189,15 +190,15 @@ class JobRunner:
         with self.limits_lock:
             available = self.limits.setdefault((kind, limit), BoundedSemaphore(limit))
         if stop.is_set():
-            raise InterruptedError("Transfer cancelled.")
+            raise InterruptedError(tr("Transfer cancelled."))
         if not available.acquire(blocking=False):
-            update(f"Waiting for an available {kind} slot")
+            update(tr("Waiting for an available {0} slot", tr(kind)))
             while not available.acquire(timeout=0.15):
                 if stop.is_set():
-                    raise InterruptedError("Transfer cancelled.")
+                    raise InterruptedError(tr("Transfer cancelled."))
         try:
             if stop.is_set():
-                raise InterruptedError("Transfer cancelled.")
+                raise InterruptedError(tr("Transfer cancelled."))
             yield
         finally:
             available.release()
@@ -240,7 +241,7 @@ class JobRunner:
                 outputs = [dict(o, move_aax_to_trash=False) for o in conversion_outputs(profile)
                            if output_id(o) in job["required_outputs"]]
                 if not outputs:
-                    raise ValueError("The requested conversion is no longer available.")
+                    raise ValueError(tr("The requested conversion is no longer available."))
                 settings = dict(settings, conversion=dict(outputs[0], additional=outputs[1:],
                                 upload_id=profile.get("upload_id", output_id(profile))))
             return self.download(job, settings, stop, update)
@@ -285,7 +286,7 @@ class JobRunner:
             for i, output in enumerate(outputs):
                 ConversionOptions.read(output).validate()
                 if recipes[i] in recipes[:i]:
-                    raise ValueError("Change or remove the duplicate conversion in Settings.")
+                    raise ValueError(tr("Change or remove the duplicate conversion in Settings."))
                 if i:
                     extra_id = stable_id(receipt_id, recipes[i])
                     receipts.append(DownloadReceipt(directory / f"{extra_id}.json", account, asin, layout.root, update))
@@ -298,7 +299,7 @@ class JobRunner:
 
         def call(command, **fields):
             if stop.is_set():
-                raise InterruptedError("Transfer cancelled.")
+                raise InterruptedError(tr("Transfer cancelled."))
             if command in {"download", "extras", "jsonExtras"}:
                 with self.transfer_slot("download", settings, stop, update):
                     if self.demo:
@@ -335,7 +336,7 @@ class JobRunner:
                                   **protection)
                     parts = result.get("parts", [])
                     if not parts:
-                        raise ValueError("Audible did not return an audio file.")
+                        raise ValueError(tr("Audible did not return an audio file."))
                     sources = [(staged_file(directory, part.get("file")), part.get("credentials") or {},
                                 part.get("originalFilename")) for part in parts]
                     received = 0
@@ -345,7 +346,7 @@ class JobRunner:
                     record(received)
                     choices = list(dict.fromkeys(item["sourceChoice"] for item in parts if item.get("sourceChoice")))
                     if choices:
-                        detail = "Auto selected " + " ".join(choices)
+                        detail = tr("Auto selected ") + " ".join(choices)
                     return sources
             finally:
                 if reserved:
@@ -369,7 +370,7 @@ class JobRunner:
                     archive_audio = self.archived_originals(account, asin, layout.root)
                 matches = [Path(path) for path in job.get("matched_sources", ())] if use_other_originals else []
                 if not archive_audio and matches and not all(path.is_file() for path in matches):
-                    raise ValueError("One or more matched audio files are missing. Change the file match or reconnect the drive.")
+                    raise ValueError(tr("One or more matched audio files are missing. Change the file match or reconnect the drive."))
                 local = archive_audio or matches
                 parts = [(path, {}, None) for path in local] if local else download_sources(folder, api, "Downloading audio")
                 source_format = parts[0][0].suffix.lstrip(".").casefold()
@@ -404,7 +405,7 @@ class JobRunner:
                         if result is not receipt and cleanup:
                             receipt.save()
                         if len(converted) == 1 and output["chapter_mode"] == "separate":
-                            warnings.append(f"Only one {output['format'].upper()} file was produced. Check the chapter information.")
+                            warnings.append(tr("Only one {0} file was produced. Check the chapter information.", output['format'].upper()))
                         update("Conversion completed", 1, files=converted, milestone="conversionCompleted")
 
             if receipt.cleanup and all(item.groups.get("conversion") and
@@ -414,7 +415,7 @@ class JobRunner:
                     if self.recycle_record(Path(record[0]), record[1]):
                         receipt.cleanup.remove(record)
                     else:
-                        warnings.append(f"The MP3 was saved, but the archived AAX could not move to the {TRASH}.")
+                        warnings.append(tr("The MP3 was saved, but the archived AAX could not move to the {0}.", tr(TRASH)))
                 receipt.save()
 
             if options.get("downloadAudio") and options.get("convert") and not options.get("keepOriginal"):
@@ -430,7 +431,7 @@ class JobRunner:
                 book, options, api, folder, folder_format, receipt, save_file, call, update,
             ))
             if stop.is_set():
-                raise InterruptedError("Transfer cancelled.")
+                raise InterruptedError(tr("Transfer cancelled."))
             files = list(dict.fromkeys(path for item in receipts for path in item.files))
             playback = options.get("open_after_saving", "off")
             group = None
@@ -454,7 +455,7 @@ class JobRunner:
                         chosen.sizes.update(receipt.sizes)
                     self.completed_download(book, chosen)
                 elif settings.get("audiobookshelf", {}).get("auto_upload") and not settings.get("completing"):
-                    warnings.append("Choose a replacement conversion in Audiobookshelf settings.")
+                    warnings.append(tr("Choose a replacement conversion in Audiobookshelf settings."))
             return files, warnings
         except Exception:
             update("Saved files", files=files)
@@ -469,7 +470,7 @@ class JobRunner:
                 try:
                     self._open_in_player(path)
                 except OSError:
-                    return f"The saved {'original' if group == 'audio' else 'converted audio'} could not open in your player."
+                    return tr("The saved {0} could not open in your player.", 'original' if group == 'audio' else 'converted audio')
                 receipt.mark(marker)
                 break
         return None
@@ -544,7 +545,7 @@ class JobRunner:
         fallback = folder / "Conversion Source"
         fallback.mkdir(exist_ok=True)
         if is_reparse(fallback):
-            raise ValueError("The conversion source folder is a link.")
+            raise ValueError(tr("The conversion source folder is a link."))
         alternative = download_sources(fallback, dict(api, format="aaxcOnly"), "Downloading an AAXC copy for conversion")
         assets["alternative"] = alternative
         update("Audio downloaded", milestone="downloadCompleted")
@@ -554,7 +555,7 @@ class JobRunner:
 
     def _save_download_file(self, layout, book, files, stop, source, **naming):
         if stop.is_set():
-            raise InterruptedError("Transfer cancelled.")
+            raise InterruptedError(tr("Transfer cancelled."))
         format_name = source.suffix.lstrip(".").lower()
         with self.output_lock:
             destination = layout.destination(book, format_name, occupied=[*files, *self.reserved_outputs], **naming)
@@ -603,19 +604,19 @@ class JobRunner:
                     except InterruptedError:
                         raise
                     except (OSError, ValueError) as error:
-                        warnings.append(f"Could not save cover art. {error}")
+                        warnings.append(tr("Could not save cover art. {0}", error))
                         continue
                     receipt.mark(identifier, [saved], managed=[saved])
                     update("Cover saved", files=receipt.files, milestone="downloadCompleted")
                 expected = {f"cover-{size}" for size in missing_sizes} if cover_sizes else {"cover"}
                 if expected - receipt.completed:
-                    warnings.append("Some requested cover art was unavailable.")
+                    warnings.append(tr("Some requested cover art was unavailable."))
             for name, enabled in missing.items():
                 if not enabled:
                     continue
                 label, suffix = names[name]
                 if not result.get(name):
-                    warnings.append(f"{label} unavailable.")
+                    warnings.append(tr("{0} unavailable.", tr(label)))
                     continue
                 try:
                     source = staged_file(folder, result[name])
@@ -623,7 +624,7 @@ class JobRunner:
                 except InterruptedError:
                     raise
                 except (OSError, ValueError) as error:
-                    warnings.append(f"Could not save {label.lower()}. {error}")
+                    warnings.append(tr("Could not save {0}. {1}", tr(label).lower(), error))
                     continue
                 receipt.mark(name, [saved], managed=[saved])
                 update(f"{label} saved", files=receipt.files, milestone="downloadCompleted")
@@ -703,7 +704,7 @@ class JobRunner:
             outputs = conversion_outputs(options)
             recipes = [ConversionOptions.read(item).output_recipe() for item in outputs]
             if any(recipe in recipes[:i] for i, recipe in enumerate(recipes)):
-                raise ValueError("Change or remove the duplicate conversion in Settings.")
+                raise ValueError(tr("Change or remove the duplicate conversion in Settings."))
             paths, warnings = [], []
             cleanup = []
             if CAN_RECYCLE and not association and any(
@@ -732,7 +733,7 @@ class JobRunner:
                 try:
                     save_output_group(self.data_dir, job["id"], association, root, previous, edited=edited)
                 except (OSError, ValueError) as error:
-                    return previous, [f"The audio was saved, but could not be linked to the book. {error}"]
+                    return previous, [tr("The audio was saved, but could not be linked to the book. {0}", error)]
             else:
                 return previous, self.retry_cleanup(receipt, previous, saved.get("cleanup", []))
             return previous, []
@@ -740,12 +741,12 @@ class JobRunner:
         source_stats = {}
         for path in sources:
             if not path.is_file():
-                raise ValueError("The source file could not be found.")
+                raise ValueError(tr("The source file could not be found."))
             revision = revisions.get(str(path)) or (job.get("revision") if path == source else None)
             stat = path.stat()
             source_stats[path] = stat
             if revision and revision not in (file_revision(stat), [stat.st_size, stat.st_mtime_ns]):
-                raise ValueError("The source file changed after this edit was prepared.")
+                raise ValueError(tr("The source file changed after this edit was prepared."))
         book = dict(job.get("book") or {})
         if not book:
             scanned = self.tools.scan(source, cancel=stop)
@@ -807,7 +808,7 @@ class JobRunner:
                     write_json(receipt, {"files": [str(path) for path in paths], "cleanup": []})
                 except OSError:
                     pass
-                return paths, [f"The audio was saved, but could not be linked to the book. {error}"]
+                return paths, [tr("The audio was saved, but could not be linked to the book. {0}", error)]
         cleanup = []
         if (job["kind"] == "Conversion" and options.get("move_aax_to_trash") and options.get("format") == "mp3"
                 and CAN_RECYCLE):
@@ -822,7 +823,7 @@ class JobRunner:
         pending = [item for item in cleanup if not self.recycle_record(Path(item[0]), item[1])]
         if cleanup:
             write_json(receipt, {"files": [str(path) for path in paths], "cleanup": pending})
-        return [f"The converted audio was saved, but the original could not move to the {TRASH}."] if pending else []
+        return [tr("The converted audio was saved, but the original could not move to the {0}.", tr(TRASH))] if pending else []
 
     def demo_download(self, command, book, folder, **fields):
         if command == "download":

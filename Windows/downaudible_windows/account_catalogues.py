@@ -3,6 +3,7 @@
 import threading
 from contextlib import nullcontext
 
+from .localization import tr
 from .audible import MARKETPLACES, AudibleError
 from .audible_dialogs import run_async, show_error
 from .library_catalog import HIDDEN_BOOKS, IGNORED_BOOKS, profile_id, tagged_book
@@ -228,7 +229,7 @@ class AccountCatalogues:
         try:
             self.catalogue.remove(account_id, keep_pending=keep_pending, persist=not self.frame.demo)
         except OSError:
-            self.frame.error("The saved library could not be removed from the local data folder.")
+            self.frame.error(tr("The saved library could not be removed from the local data folder."))
 
     def library_options(self, *, filter_purchases=False):
         options = dict(self.frame.settings.get("api", {}))
@@ -246,7 +247,7 @@ class AccountCatalogues:
                 self.frame.store.verify()
             except (OSError, ValueError):
                 if not background:
-                    self.frame.set_status("Use File > Choose Library to open a writable library.")
+                    self.frame.set_status(tr("Use File > Choose Library to open a writable library."))
                 return
         if background and (not self.frame.settings.get("background_library_refresh") or self.frame.queue.pending):
             return
@@ -273,7 +274,7 @@ class AccountCatalogues:
 
         self._refresh_request = request = threading.Event()
         self.refresh_button.Enable(False)
-        self._fetch_message = "Refreshing all Audible accounts…" if all_accounts else "Loading Audible library…"
+        self._fetch_message = tr("Refreshing all Audible accounts…") if all_accounts else tr("Loading Audible library…")
         self.update_visibility()
         self.update_status()
 
@@ -312,7 +313,7 @@ class AccountCatalogues:
                 except AudibleError:
                     continue
                 except OSError:
-                    failures.append(f"{current[identifier]}: Could not save the offline library.")
+                    failures.append(tr("{0}: Could not save the offline library.", current[identifier]))
             self._fetch_message = ""
             self.show_cached_catalogue()
             if loaded and getattr(self.frame, "store", None):
@@ -321,9 +322,9 @@ class AccountCatalogues:
                 except (OSError, ValueError) as exc:
                     failures.append(str(exc))
             if failures:
-                message = failures[0] if len(failures) == 1 else f"Could not refresh {len(failures)} Audible accounts."
+                message = failures[0] if len(failures) == 1 else tr("Could not refresh {0} Audible accounts.", len(failures))
                 if self.books:
-                    message = f"Showing available saved titles. {message}"
+                    message = tr("Showing available saved titles. {0}", message)
                 self.show_fetch_error(message)
             if loaded:
                 if getattr(self.frame, "background", None):

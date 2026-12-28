@@ -4,11 +4,15 @@ Choose **File > Settings…** or press **Ctrl+Comma**. **Help > Set Up DownAudib
 
 ## General
 
+**App language** defaults to **Follow system language**. DownAudible uses the first supported language in your system preferences, or English (US) if none match. You can choose English (US), English (UK), Français, Español, Deutsch or Italiano. Choose **OK** in Settings or **Continue** in setup to save your choice.
+
+Quit and reopen DownAudible to change languages. If it keeps running in the background, choose **Quit DownAudible** from its system tray icon. Your choice applies across accounts and libraries. It does not change your Audible marketplace, book language or filenames. The manual and screenshots are in English.
+
 **Check for updates automatically** checks for newer Windows releases. **Install updates automatically** downloads a verified update and installs it when you exit with the transfer queue idle. Installation through the app requires an installed copy configured with a trusted Windows publisher. **Check for Updates…** runs the check immediately. **Show Tooltips** displays short descriptions when you point to supported controls.
 
 Choose **Reset Confirmations** to ask again before hiding books or ignoring their downloads. This takes effect immediately.
 
-![General settings showing update options, Show Tooltips, and Reset Confirmations.](images/settings-general.png)
+![General settings showing App language, update options, Show Tooltips, and Reset Confirmations.](images/settings-general.png)
 
 Turn on **Start DownAudible at login** to open the app when you sign in. **Start in the system tray without opening a window** starts DownAudible hidden. With **Keep running in the system tray on close or Exit**, closing the window or choosing Exit leaves transfers and scheduled checks running. Double-click the icon or launch DownAudible again to show the existing window.
 

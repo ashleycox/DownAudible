@@ -46,13 +46,13 @@ struct ConversionPreferences: Codable, Hashable, Sendable {
     var uploadOutput: Self? { outputs.first { $0.outputID == uploadID } }
     var formats: String { outputs.map { $0.format.displayName }.joined(separator: " + ") }
     var presetError: String? {
-        configurationError ?? (uploadOutput == nil ? "Choose a conversion to upload to Audiobookshelf." : nil)
+        configurationError ?? (uploadOutput == nil ? tr("Choose a conversion to upload to Audiobookshelf.") : nil)
     }
 
     var configurationError: String? {
-        if Set(outputs.map(\.outputID)).count != outputs.count { return "Each conversion must have a unique identifier." }
-        if outputs.contains(where: \.hasIncompatibleBitrate) { return "Choose a compatible bitrate and sample rate." }
-        if Set(outputs.map(\.outputRecipe)).count != outputs.count { return "Change or remove the duplicate conversion." }
+        if Set(outputs.map(\.outputID)).count != outputs.count { return tr("Each conversion must have a unique identifier.") }
+        if outputs.contains(where: \.hasIncompatibleBitrate) { return tr("Choose a compatible bitrate and sample rate.") }
+        if Set(outputs.map(\.outputRecipe)).count != outputs.count { return tr("Change or remove the duplicate conversion.") }
         return nil
     }
 
@@ -173,8 +173,8 @@ enum ConversionChapterMode: String, Codable, CaseIterable, Identifiable, Hashabl
     var id: Self { self }
     var displayName: String {
         switch self {
-        case .single: "One file"
-        case .separate: "Separate chapter files"
+        case .single: tr("One file")
+        case .separate: tr("Separate chapter files")
         }
     }
 }
@@ -185,8 +185,8 @@ enum ConversionAudioMode: String, Codable, CaseIterable, Identifiable, Hashable,
     var id: Self { self }
     var displayName: String {
         switch self {
-        case .automatic: "Copy audio when possible"
-        case .encode: "Always encode"
+        case .automatic: tr("Copy audio when possible")
+        case .encode: tr("Always encode")
         }
     }
 }
@@ -207,7 +207,7 @@ enum ConversionBitrate: Int, Codable, CaseIterable, Identifiable, Hashable, Send
     case kbps320 = 320
 
     var id: Self { self }
-    var displayName: String { self == .automatic ? "Automatic" : "\(rawValue) kbps" }
+    var displayName: String { self == .automatic ? tr("Automatic") : "\(rawValue) kbps" }
 }
 
 enum ConversionChannels: Int, Codable, CaseIterable, Identifiable, Hashable, Sendable {
@@ -218,9 +218,9 @@ enum ConversionChannels: Int, Codable, CaseIterable, Identifiable, Hashable, Sen
     var id: Self { self }
     var displayName: String {
         switch self {
-        case .automatic: "Match source"
-        case .mono: "Mono"
-        case .stereo: "Stereo"
+        case .automatic: tr("Match source")
+        case .mono: tr("Mono")
+        case .stereo: tr("Stereo")
         }
     }
 }
@@ -239,7 +239,7 @@ enum ConversionSampleRate: Int, Codable, CaseIterable, Identifiable, Hashable, S
 
     var id: Self { self }
     var displayName: String {
-        guard self != .automatic else { return "Match source" }
+        guard self != .automatic else { return tr("Match source") }
         let kiloHertz = Double(rawValue) / 1_000
         return "\(kiloHertz.formatted(.number.precision(.fractionLength(0...3)))) kHz"
     }
@@ -251,9 +251,9 @@ enum MP3BitrateMode: String, Codable, CaseIterable, Identifiable, Hashable, Send
     var id: Self { self }
     var displayName: String {
         switch self {
-        case .automatic: "Automatic"
-        case .constant: "Constant (CBR)"
-        case .variable: "Variable (VBR)"
+        case .automatic: tr("Automatic")
+        case .constant: tr("Constant (CBR)")
+        case .variable: tr("Variable (VBR)")
         }
     }
 }
@@ -268,11 +268,11 @@ enum MP3Quality: Int, Codable, CaseIterable, Identifiable, Hashable, Sendable {
     var id: Self { self }
     var displayName: String {
         switch self {
-        case .highest: "Highest quality (V0)"
-        case .high: "High quality (V2)"
-        case .medium: "Medium quality (V4)"
-        case .small: "Smaller file (V6)"
-        case .smallest: "Smallest file (V8)"
+        case .highest: tr("Highest quality (V0)")
+        case .high: tr("High quality (V2)")
+        case .medium: tr("Medium quality (V4)")
+        case .small: tr("Smaller file (V6)")
+        case .smallest: tr("Smallest file (V8)")
         }
     }
 }

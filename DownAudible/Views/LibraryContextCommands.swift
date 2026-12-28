@@ -6,12 +6,12 @@ struct RescanFilesButton: View {
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
-        Button("Re-scan Files for Changes") {
+        Button(tr("Re-scan Files for Changes")) {
             openWindow(id: "workspace")
             Task { await model.reviewAudio(in: model.outputDirectory) }
         }
         .disabled(!model.canReviewAudio)
-        .appHelp("Check saved files and review unrecognised audiobooks in the Save to folder for the selected account.")
+        .appHelp(tr("Check saved files and review unrecognised audiobooks in the Save to folder for the selected account."))
     }
 }
 
@@ -36,38 +36,38 @@ struct LibraryContextCommands: View {
     var body: some View {
         if let actions {
             let selection = actions.visibleBooks.filter { model.selectedBooks.contains($0.id) }
-            Button("Find in Library", action: actions.find)
+            Button(tr("Find in Library"), action: actions.find)
                 .keyboardShortcut("f")
                 .disabled(!model.signedIn)
-                .appHelp("Focus the search field for finding books in this library.")
-            Button("Library Changes…", action: actions.showChanges)
+                .appHelp(tr("Focus the search field for finding books in this library."))
+            Button(tr("Library Changes…"), action: actions.showChanges)
                 .disabled(model.currentCatalog == nil && !model.hasPendingDownloads)
-            Button("Refresh All Accounts") { Task { await model.refreshAllAccounts() } }
+            Button(tr("Refresh All Accounts")) { Task { await model.refreshAllAccounts() } }
                 .disabled(!model.canSwitchAccounts)
 
-            Menu("Selected Books") {
+            Menu(tr("Selected Books")) {
                 LibraryBookActions(model: model, books: selection, inMenuBar: true, editTags: actions.editTags)
             }
             .disabled(selection.isEmpty)
-            .appHelp("Show actions for the currently selected audiobooks.")
+            .appHelp(tr("Show actions for the currently selected audiobooks."))
 
-            Menu("Audible Accounts") {
-                Button("All Accounts…", action: actions.showAllAccounts)
+            Menu(tr("Audible Accounts")) {
+                Button(tr("All Accounts…"), action: actions.showAllAccounts)
                     .disabled(model.accounts.isEmpty)
-                Button(model.signedIn ? "Add Account…" : "Sign In…", action: actions.signIn)
+                Button(model.signedIn ? tr("Add Account…") : tr("Sign In…"), action: actions.signIn)
                     .keyboardShortcut("a", modifiers: [.control, .shift])
                     .disabled(!model.canSwitchAccounts)
-                    .appHelp("Start connecting an Audible account.")
-                Button("Import Account…", action: actions.importAccount)
+                    .appHelp(tr("Start connecting an Audible account."))
+                Button(tr("Import Account…"), action: actions.importAccount)
                     .keyboardShortcut("i", modifiers: [.control, .shift])
                     .disabled(!model.canSwitchAccounts)
-                    .appHelp("Connect an account using a saved Audible CLI or OpenAudible sign-in.")
-                Button("Sign Out", action: model.signOut)
+                    .appHelp(tr("Connect an account using a saved Audible CLI or OpenAudible sign-in."))
+                Button(tr("Sign Out"), action: model.signOut)
                     .keyboardShortcut("q", modifiers: [.control, .shift])
                     .disabled(!model.signedIn || !model.canRemoveAccounts)
-                    .appHelp("Clear the saved sign-in for this account.")
+                    .appHelp(tr("Clear the saved sign-in for this account."))
             }
-            .appHelp("Connect another Audible account or manage the current sign-in.")
+            .appHelp(tr("Connect another Audible account or manage the current sign-in."))
         }
     }
 }
@@ -88,18 +88,18 @@ struct LibraryVisibleExportMenu: View {
     let books: [AudibleBook]
 
     var body: some View {
-        Menu("Export Visible Results") {
+        Menu(tr("Export Visible Results")) {
             ForEach(LibraryExportFormat.allCases) { format in
                 Button("\(format.rawValue.uppercased())…") {
                     Task { await model.exportLibrary(format, visibleBooks: books) }
                 }
-                .appHelp("Save the audiobooks shown in the table as \(format.rawValue.uppercased()).")
+                .appHelp(tr("Save the audiobooks shown in the table as {0}.", format.rawValue.uppercased()))
             }
-            Button("Goodreads CSV…") { model.goodreadsExport = GoodreadsExport(books) }
-                .appHelp("Review the visible titles and save a CSV for Goodreads.")
+            Button(tr("Goodreads CSV…")) { model.goodreadsExport = GoodreadsExport(books) }
+                .appHelp(tr("Review the visible titles and save a CSV for Goodreads."))
         }
         .disabled(books.isEmpty || model.isRefreshing)
-        .appHelp("Export the titles shown in the library table in their current order.")
+        .appHelp(tr("Export the titles shown in the library table in their current order."))
     }
 }
 
@@ -110,26 +110,26 @@ struct LibraryFolderActions: View {
     var body: some View {
         let folder = model.localMatches.directory
         let busy = !model.canReviewAudio
-        Button("Import Audiobooks from Folder…") {
+        Button(tr("Import Audiobooks from Folder…")) {
             if let folder = Panels.openFolder() { Task { await model.reviewAudio(in: folder) } }
         }
         .keyboardShortcut(shortcut("f"))
         .disabled(busy)
-        .appHelp("Review matches and link, copy or move audio into this library.")
+        .appHelp(tr("Review matches and link, copy or move audio into this library."))
         RescanFilesButton(model: model)
             .keyboardShortcut(inMenuBar ? KeyboardShortcut("r", modifiers: [.command, .shift]) : nil)
 
         if folder != nil {
-            Button("Show Matched Folder in Finder") {
+            Button(tr("Show Matched Folder in Finder")) {
                 if let folder { NSWorkspace.shared.open(folder) }
             }
             .keyboardShortcut(shortcut("o"))
             .disabled(folder == nil)
-            .appHelp("Open the matched audio folder in Finder.")
-            Button("Stop Matching This Folder", action: model.unlinkFolder)
+            .appHelp(tr("Open the matched audio folder in Finder."))
+            Button(tr("Stop Matching This Folder"), action: model.unlinkFolder)
                 .keyboardShortcut(shortcut("u"))
                 .disabled(busy || folder == nil)
-                .appHelp("Disconnect the matched folder and keep its files on disk.")
+                .appHelp(tr("Disconnect the matched folder and keep its files on disk."))
         }
     }
 
@@ -147,41 +147,41 @@ struct LibraryBookActions: View {
 
     var body: some View {
         if books.count == 1, let book = books.first {
-            Button("Check This Title…") { model.requestTitleCheck(book) }
+            Button(tr("Check This Title…")) { model.requestTitleCheck(book) }
                 .disabled(!model.signedIn)
-                .appHelp("Check the audio formats and availability Audible reports for this title.")
-            Button("View Annotations…", systemImage: "bookmark") { model.requestAnnotations(book) }
+                .appHelp(tr("Check the audio formats and availability Audible reports for this title."))
+            Button(tr("View Annotations…"), systemImage: "bookmark") { model.requestAnnotations(book) }
                 .disabled(!model.signedIn)
-                .appHelp("Browse, search, and export the bookmarks and notes Audible supplies for this book.")
-            Button("Edit Book…", systemImage: "scissors") { model.editBook(book) }
+                .appHelp(tr("Browse, search, and export the bookmarks and notes Audible supplies for this book."))
+            Button(tr("Edit Book…"), systemImage: "scissors") { model.editBook(book) }
                 .disabled(!model.canOpenBookEditor)
-                .appHelp("Preview parts or chapters and choose which sections to include in a new M4B.")
-            Button("Manage Book Files…", systemImage: "folder") { model.manageBookFiles(book) }
+                .appHelp(tr("Preview parts or chapters and choose which sections to include in a new M4B."))
+            Button(tr("Manage Book Files…"), systemImage: "folder") { model.manageBookFiles(book) }
                 .disabled(model.activeAccount == nil)
-                .appHelp("View and manage the original, converted, linked, and companion files for this book.")
+                .appHelp(tr("View and manage the original, converted, linked, and companion files for this book."))
             matchActions(book)
         }
         if model.shelfSettings.destination != nil, !books.isEmpty {
-            Button("Upload to Audiobookshelf…") { Task { await model.queueShelfBooks(books) } }
-                .appHelp("Send saved playable audio for the selected titles to your Audiobookshelf server.")
+            Button(tr("Upload to Audiobookshelf…")) { Task { await model.queueShelfBooks(books) } }
+                .appHelp(tr("Send saved playable audio for the selected titles to your Audiobookshelf server."))
         }
         if !books.isEmpty {
-            Button("Copy to Device or Drive…") {
+            Button(tr("Copy to Device or Drive…")) {
                 if let destination = Panels.openFolder() {
                     model.portableArchiveRequest = .init(action: .player(books, destination))
                 }
             }
             .disabled(model.isTransferring)
-            .appHelp("Preview copies of complete playable audiobooks for a device, drive, or folder.")
+            .appHelp(tr("Preview copies of complete playable audiobooks for a device, drive, or folder."))
         }
         if let editTags, !books.isEmpty {
-            Button("Tags…", systemImage: "tag") { editTags(books) }
-                .appHelp("Add or remove personal tags for the selected books.")
+            Button(tr("Tags…"), systemImage: "tag") { editTags(books) }
+                .appHelp(tr("Add or remove personal tags for the selected books."))
         }
         if showsTitleRules { LibraryTitleRuleActions(model: model, books: books) }
         if !books.isEmpty {
-            Button("Export Selected to Goodreads…") { model.goodreadsExport = GoodreadsExport(books) }
-                .appHelp("Review the selected titles and save a CSV for Goodreads.")
+            Button(tr("Export Selected to Goodreads…")) { model.goodreadsExport = GoodreadsExport(books) }
+                .appHelp(tr("Review the selected titles and save a CSV for Goodreads."))
         }
         let files = Array(Set(books.flatMap { model.availableLocalAudio(for: $0) + model.exportedFiles[$0.id, default: []] }))
             .filter { FileManager.default.fileExists(atPath: $0.path) }
@@ -189,13 +189,13 @@ struct LibraryBookActions: View {
         if inMenuBar || !files.isEmpty {
             let cueFiles = files.filter(CueSheet.supports)
             if books.count == 1, cueFiles.count == 1, let url = cueFiles.first {
-                Button("Export CUE Sheet…") { Task { await model.exportCue(for: url) } }
-                    .appHelp("Save a chapter sheet beside this audiobook file.")
+                Button(tr("Export CUE Sheet…")) { Task { await model.exportCue(for: url) } }
+                    .appHelp(tr("Save a chapter sheet beside this audiobook file."))
             }
-            Button("Show Audio in Finder") { NSWorkspace.shared.activateFileViewerSelecting(files) }
+            Button(tr("Show Audio in Finder")) { NSWorkspace.shared.activateFileViewerSelecting(files) }
                 .keyboardShortcut(shortcut("s"))
                 .disabled(files.isEmpty)
-                .appHelp("Reveal the available audio files for the selected audiobooks.")
+                .appHelp(tr("Reveal the available audio files for the selected audiobooks."))
             let supported = files.filter { AppleBooks.supports($0) }
             if inMenuBar || !supported.isEmpty {
                 appleBooksActions(supported, originals: Set(books.flatMap { model.originalFiles(for: $0) }))
@@ -204,31 +204,31 @@ struct LibraryBookActions: View {
         }
         Divider()
         if inMenuBar || books.count == 1 {
-            Button("Copy Title") {
+            Button(tr("Copy Title")) {
                 if let book = books.first { copy(book.title) }
             }
             .keyboardShortcut(shortcut("t"))
             .disabled(books.count != 1)
-            .appHelp("Copy the selected audiobook’s title to the clipboard.")
+            .appHelp(tr("Copy the selected audiobook’s title to the clipboard."))
         }
-        Button(books.count > 1 ? "Copy ASINs" : "Copy ASIN") {
+        Button(books.count > 1 ? tr("Copy ASINs") : tr("Copy ASIN")) {
             copy(books.map(\.asin).joined(separator: "\n"))
         }
         .keyboardShortcut(shortcut("c"))
         .disabled(books.isEmpty)
-        .appHelp("Copy the selected books’ Audible product identifiers.")
+        .appHelp(tr("Copy the selected books’ Audible product identifiers."))
     }
 
     private func appleBooksActions(_ urls: [URL], originals: Set<URL>) -> some View {
         let original = urls.filter { originals.contains($0) }
         let m4b = urls.filter { !originals.contains($0) && $0.pathExtension.lowercased() == "m4b" }
         let other = urls.filter { !originals.contains($0) && $0.pathExtension.lowercased() != "m4b" }
-        return Menu("Add to Apple Books") {
-            booksButton("Original Files", urls: original, key: "1")
-            booksButton("M4B Files", urls: m4b, key: "2")
-            booksButton("Other Audio", urls: other, key: "3")
+        return Menu(tr("Add to Apple Books")) {
+            booksButton(tr("Original Files"), urls: original, key: "1")
+            booksButton(tr("M4B Files"), urls: m4b, key: "2")
+            booksButton(tr("Other Audio"), urls: other, key: "3")
         }
-        .appHelp("Send saved audio for the selected books to Apple Books.")
+        .appHelp(tr("Send saved audio for the selected books to Apple Books."))
     }
 
     @ViewBuilder
@@ -237,25 +237,25 @@ struct LibraryBookActions: View {
             Button(title) { Task { await model.addToAppleBooks(urls) } }
                 .keyboardShortcut(shortcut(key))
                 .disabled(urls.isEmpty)
-                .appHelp("Send this type of saved audio to Apple Books.")
+                .appHelp(tr("Send this type of saved audio to Apple Books."))
         }
     }
 
     @ViewBuilder
     private func matchActions(_ book: AudibleBook) -> some View {
         let hasMatch = !model.localAudio(for: book).isEmpty
-        Button(hasMatch ? "Change Matched Files…" : "Match to Audio Files…") {
+        Button(hasMatch ? tr("Change Matched Files…") : tr("Match to Audio Files…")) {
             let urls = Panels.openAudio(allowFolders: false)
             if !urls.isEmpty { model.match(book, to: urls) }
         }
         .keyboardShortcut(shortcut("m"))
         .disabled(model.isScanning)
-        .appHelp("Choose an audio file or several parts to associate with this book.")
+        .appHelp(tr("Choose an audio file or several parts to associate with this book."))
         if inMenuBar || hasMatch {
-            Button("Remove File Match") { model.removeMatch(book) }
+            Button(tr("Remove File Match")) { model.removeMatch(book) }
                 .keyboardShortcut(shortcut(.delete))
                 .disabled(model.isScanning || !hasMatch)
-                .appHelp("Remove this book’s file association and leave the audio on disk.")
+                .appHelp(tr("Remove this book’s file association and leave the audio on disk."))
         }
     }
 
@@ -280,13 +280,13 @@ private struct LibraryTitleRuleActions: View {
             Button(LibraryTitlePreferences.Rule.hidden.enableLabel(for: visible.count), systemImage: "eye.slash") {
                 model.setTitleRule(.hidden, for: visible, enabled: true)
             }
-            .appHelp("Hide these titles from the ordinary library view.")
+            .appHelp(tr("Hide these titles from the ordinary library view."))
         }
         if !hidden.isEmpty {
             Button(LibraryTitlePreferences.Rule.hidden.undoLabel(for: hidden.count), systemImage: "eye") {
                 model.setTitleRule(.hidden, for: hidden, enabled: false)
             }
-            .appHelp("Show these titles in the ordinary library view again.")
+            .appHelp(tr("Show these titles in the ordinary library view again."))
         }
         if !books.isEmpty {
             let included = books.count { !model.hasTitleRule(.ignored, for: $0.id) }
@@ -296,7 +296,7 @@ private struct LibraryTitleRuleActions: View {
                 get: { books.allSatisfy { model.hasTitleRule(.ignored, for: $0.id) } },
                 set: { model.setTitleRule(.ignored, for: books, enabled: $0) }
             ))
-            .appHelp("Skip these titles for new audio downloads. Untick to include them again.")
+            .appHelp(tr("Skip these titles for new audio downloads. Untick to include them again."))
         }
     }
 }

@@ -60,9 +60,9 @@ struct BookEditorView: View {
     var body: some View {
         VStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 8) {
-                Text("Edit Book").font(.headline)
+                Text(tr("Edit Book")).font(.headline)
                 Text(request.origin.title).font(.title3)
-                Text("DownAudible keeps the original AAX and other source files intact. Your edits apply only to the converted M4B.")
+                Text(tr("DownAudible keeps the original AAX and other source files intact. Your edits apply only to the converted M4B."))
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)
                 if prepared != nil { chapterRepairControls }
@@ -88,13 +88,13 @@ struct BookEditorView: View {
                 HStack {
                     if let prepared {
                         let count = prepared.layout.sections.count - excluded.count
-                        Text(count == 0 ? "Include at least one section." : "\(count) of \(prepared.layout.sections.count) included")
+                        Text(count == 0 ? tr("Include at least one section.") : tr("{0} of {1} included", count, prepared.layout.sections.count))
                             .foregroundStyle(.secondary)
                     }
                     Spacer()
-                    Button("Cancel") { dismiss() }
+                    Button(tr("Cancel")) { dismiss() }
                         .keyboardShortcut(.cancelAction)
-                    Button("Convert to M4B") {
+                    Button(tr("Convert to M4B")) {
                         guard let prepared else { return }
                         preview = nil
                         if model.convertEditedBook(request, prepared: prepared, excludedSections: excluded) { dismiss() }
@@ -126,14 +126,14 @@ struct BookEditorView: View {
             sectionList(prepared)
                 .disabled(repairRequest != nil)
         } else if isReading {
-            ProgressView("Reading audio…")
+            ProgressView(tr("Reading audio…"))
         } else if let readError {
             ContentUnavailableView {
-                Label("Couldn’t Read the Audio", systemImage: "waveform.badge.exclamationmark")
+                Label(tr("Couldn’t Read the Audio"), systemImage: "waveform.badge.exclamationmark")
             } description: {
                 Text(readError)
             } actions: {
-                Button("Try Again") { readingAttempt += 1 }
+                Button(tr("Try Again")) { readingAttempt += 1 }
             }
         } else if case .active(let name, let fraction) = downloadStatus {
             if let fraction {
@@ -143,15 +143,15 @@ struct BookEditorView: View {
                 ProgressView(name)
             }
         } else if case .waiting = downloadStatus {
-            ProgressView("Preparing download…")
+            ProgressView(tr("Preparing download…"))
         } else {
             ContentUnavailableView {
-                Label("Audio Needed", systemImage: "waveform")
+                Label(tr("Audio Needed"), systemImage: "waveform")
             } description: {
                 Text(downloadMessage)
             } actions: {
                 if request.origin.book?.isDownloadable == true {
-                    Button(downloadID == nil ? "Download Original" : "Retry Download") {
+                    Button(downloadID == nil ? tr("Download Original") : tr("Retry Download")) {
                         downloadID = model.downloadOriginalForBookEdit(request)
                     }
                     .disabled(!model.canStartDownloads || !request.destination.isValid || ignoresDownloads)
@@ -170,12 +170,12 @@ struct BookEditorView: View {
     }
 
     private var downloadMessage: String {
-        if ignoresDownloads { return "Untick Ignore Downloads for this title in the Library to download its audio." }
+        if ignoresDownloads { return tr("Untick Ignore Downloads for this title in the Library to download its audio.") }
         if case .failed(let message) = downloadStatus { return message }
         return if request.origin.book?.isDownloadable == true {
-            "Download the original audio to preview and edit this book."
+            tr("Download the original audio to preview and edit this book.")
         } else {
-            "Match this book to an audio file in Library to open it in the editor."
+            tr("Match this book to an audio file in Library to open it in the editor.")
         }
     }
 
@@ -192,29 +192,29 @@ struct BookEditorView: View {
 
     private var chapterRepairControls: some View {
         HStack(spacing: 12) {
-            Menu("Repair Chapters…") {
+            Menu(tr("Repair Chapters…")) {
                 if request.chapterASIN != nil, request.account?.id == model.activeAccountID, model.signedIn {
-                    Button("Get Chapters from Audible") { beginRepair(.audible) }
+                    Button(tr("Get Chapters from Audible")) { beginRepair(.audible) }
                 }
-                Button("Choose Chapter JSON…") { choosingChapterFile = true }
+                Button(tr("Choose Chapter JSON…")) { choosingChapterFile = true }
                 if originalLayout != nil {
                     Divider()
-                    Button("Use Existing Chapters", action: restoreChapters)
+                    Button(tr("Use Existing Chapters"), action: restoreChapters)
                 }
             }
-            .appHelp("Rebuild chapter markers from Audible metadata for this recording.")
+            .appHelp(tr("Rebuild chapter markers from Audible metadata for this recording."))
 
             if chapterRepair?.separatedChapters != nil {
-                Toggle("Separate Audible Intro and Outro", isOn: Binding(
+                Toggle(tr("Separate Audible Intro and Outro"), isOn: Binding(
                     get: { separatesAnnouncements },
                     set: { beginRepair(.changeAnnouncements($0)) }
                 ))
                 .toggleStyle(.checkbox)
             }
             if repairRequest != nil {
-                ProgressView("Checking chapter data…").controlSize(.small)
+                ProgressView(tr("Checking chapter data…")).controlSize(.small)
             } else if chapterRepair != nil {
-                Text("Rebuilt Chapters").foregroundStyle(.secondary)
+                Text(tr("Rebuilt Chapters")).foregroundStyle(.secondary)
             }
         }
         .disabled(repairRequest != nil)
@@ -287,7 +287,7 @@ struct BookEditorView: View {
                         ForEach(sections) { sectionRow($0).padding(.leading, 20) }
                     } else {
                         ForEach(sections) { section in
-                            let partName = "Part \(sourceIndex + 1)"
+                            let partName = tr("Part {0}", sourceIndex + 1)
                             let label = prepared.sources.count > 1 && section.title != partName
                                 ? "\(partName) · \(section.title)" : section.title
                             sectionRow(section, label: label)
@@ -299,7 +299,7 @@ struct BookEditorView: View {
             .padding(.vertical, 8)
         }
         .accessibilityElement(children: .contain)
-        .accessibilityLabel("Book sections")
+        .accessibilityLabel(tr("Book sections"))
     }
 
     private func partRow(_ part: BookEditSection, sections: [BookEditSection]) -> some View {
@@ -309,10 +309,10 @@ struct BookEditorView: View {
             Toggle(part.title, isOn: included(ids))
                 .toggleStyle(.checkbox)
                 .font(.headline)
-                .accessibilityLabel("Include \(part.title)")
-                .accessibilityValue("\(count) of \(ids.count) sections included")
+                .accessibilityLabel(tr("Include {0}", part.title))
+                .accessibilityValue(tr("{0} of {1} sections included", count, ids.count))
             if count > 0 && count < ids.count {
-                Text("\(count) of \(ids.count) included").foregroundStyle(.secondary)
+                Text(tr("{0} of {1} included", count, ids.count)).foregroundStyle(.secondary)
             }
             Spacer()
             previewButtons(.part(part.sourceIndex), section: part, label: part.title)
@@ -326,7 +326,7 @@ struct BookEditorView: View {
         return HStack(spacing: 12) {
             Toggle(title, isOn: included([section.id]))
                 .toggleStyle(.checkbox)
-                .accessibilityLabel("Include \(title)")
+                .accessibilityLabel(tr("Include {0}", title))
             Spacer(minLength: 8)
             let duration = Duration.milliseconds(section.durationMilliseconds)
             Text(duration, format: .time(pattern: section.durationMilliseconds >= 3_600_000 ? .hourMinuteSecond : .minuteSecond))
@@ -361,21 +361,21 @@ struct BookEditorView: View {
         _ row: PreviewRow, section: BookEditSection, label: String, position: BookPreviewPosition
     ) -> some View {
         let active = preview?.row == row && preview?.position == position
-        let title = position == .start ? "Preview Start" : "Preview End"
-        let target = position == .start ? "start of \(label)" : "end of \(label)"
+        let title = position == .start ? tr("Preview Start") : tr("Preview End")
+        let target = position == .start ? tr("start of {0}", label) : tr("end of {0}", label)
         let help = position == .start
-            ? "Play up to ten seconds from the start of this section."
-            : "Play up to ten seconds from the end of this section."
-        return Button(active ? "Stop Preview" : title, systemImage: active ? "stop.fill" : "play.fill") {
+            ? tr("Play up to ten seconds from the start of this section.")
+            : tr("Play up to ten seconds from the end of this section.")
+        return Button(active ? tr("Stop Preview") : title, systemImage: active ? "stop.fill" : "play.fill") {
             previewIsPlaying = false
             previewError = nil
             preview = active ? nil : PreviewRequest(row: row, section: section, position: position)
         }
         .buttonStyle(.bordered)
         .controlSize(.small)
-        .accessibilityLabel(active ? "Stop preview of the \(target)" : "Preview \(target)")
-        .accessibilityValue(active && !previewIsPlaying ? "Preparing audio" : "")
-        .appHelp(active ? "Stop this preview." : help)
+        .accessibilityLabel(active ? tr("Stop preview of the {0}", target) : tr("Preview {0}", target))
+        .accessibilityValue(active && !previewIsPlaying ? tr("Preparing audio") : "")
+        .appHelp(active ? tr("Stop this preview.") : help)
         .frame(minWidth: 104, alignment: .trailing)
     }
 

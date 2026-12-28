@@ -13,13 +13,13 @@ enum PortableArchiveError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .invalidIndex: "The archive index is invalid or uses an unsupported version."
-        case .unsafePath(let path): "The archive index contains an unsafe file path: \(path)."
-        case .emptyArchive: "No complete saved audio or companion files were found in this archive folder."
-        case .accountMarketplace: "This archive has no books from the selected account’s marketplace."
-        case .invalidDestination: "Choose separate archive and backup folders."
-        case .changed(let name): "\(name) changed or moved after the preview. Review the operation again."
-        case .conflict(let name): "No safe location was available to preserve \(name)."
+        case .invalidIndex: tr("The archive index is invalid or uses an unsupported version.")
+        case .unsafePath(let path): tr("The archive index contains an unsafe file path: {0}.", path)
+        case .emptyArchive: tr("No complete saved audio or companion files were found in this archive folder.")
+        case .accountMarketplace: tr("This archive has no books from the selected account’s marketplace.")
+        case .invalidDestination: tr("Choose separate archive and backup folders.")
+        case .changed(let name): tr("{0} changed or moved after the preview. Review the operation again.", name)
+        case .conflict(let name): tr("No safe location was available to preserve {0}.", name)
         }
     }
 }
@@ -323,14 +323,14 @@ enum PortableArchive {
             let source = try file(member.path, in: backup)
             let target = try file(member.path, in: root)
             guard try member.matches(in: backup) else {
-                plan.skipped.append("\(member.path) needs a valid backup copy")
+                plan.skipped.append(tr("{0} needs a valid backup copy", member.path))
                 continue
             }
             let expected = try member.sha256 ?? digest(source)
             let current: String?
             if FileManager.default.fileExists(atPath: target.path) {
                 guard (try target.resourceValues(forKeys: [.isRegularFileKey])).isRegularFile == true else {
-                    plan.skipped.append("\(member.path) is blocked by an existing folder")
+                    plan.skipped.append(tr("{0} is blocked by an existing folder", member.path))
                     continue
                 }
                 current = try digest(target)
@@ -341,7 +341,7 @@ enum PortableArchive {
                 plan.copies.append(.init(source: source, target: member.path, checksum: expected, priorChecksum: current))
             }
         }
-        for path in (paths ?? []).subtracting(seen).sorted() { plan.skipped.append("\(path) needs a valid backup copy") }
+        for path in (paths ?? []).subtracting(seen).sorted() { plan.skipped.append(tr("{0} needs a valid backup copy", path)) }
         return plan
     }
 
@@ -353,7 +353,7 @@ enum PortableArchive {
             guard !book.audio.isEmpty, book.audio.allSatisfy({
                 playableAudio.contains($0.pathExtension.lowercased()) && revision($0) != nil
             }) else {
-                plan.skipped.append("\(book.title) has no complete playable copy")
+                plan.skipped.append(tr("{0} has no complete playable copy", book.title))
                 continue
             }
             let parent = "\(safeComponent(book.author ?? "Unknown Author"))/\(safeComponent(book.title)) (\(safeComponent(book.asin)))"
@@ -387,11 +387,15 @@ enum PortableArchive {
                 }
             }
             if conflict {
-                plan.skipped.append("\(book.title) conflicts with files at the destination")
+                plan.skipped.append(tr("{0} conflicts with files at the destination", book.title))
             } else {
                 plan.copies += group
                 destinations.formUnion(groupDestinations)
-                if identical > 0 { plan.skipped.append("\(book.title) already has \(identical) matching \(identical == 1 ? "file" : "files") at the destination") }
+                if identical > 0 {
+                    plan.skipped.append(identical == 1
+                        ? tr("{0} already has 1 matching file at the destination", book.title)
+                        : tr("{0} already has {1} matching files at the destination", book.title, identical))
+                }
             }
         }
         return plan

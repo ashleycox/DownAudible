@@ -9,10 +9,10 @@ nonisolated struct QueueCompletionSound: Codable, Sendable {
 
         var displayName: String {
             switch self {
-            case .off: "Off"
-            case .system: "macOS Sound"
-            case .builtIn: "Built-in Chime"
-            case .custom: "Custom Audio File"
+            case .off: tr("Off")
+            case .system: tr("macOS Sound")
+            case .builtIn: tr("Built-in Chime")
+            case .custom: tr("Custom Audio File")
             }
         }
     }
@@ -25,16 +25,16 @@ nonisolated struct QueueCompletionSound: Codable, Sendable {
 
         var displayName: String {
             switch self {
-            case .softBell: "Soft Bell"
-            case .risingNotes: "Rising Notes"
-            case .warmChord: "Warm Chord"
-            case .woodTap: "Wood Tap"
-            case .fallingNotes: "Falling Notes"
-            case .brightPing: "Bright Ping"
-            case .gentlePulse: "Gentle Pulse"
-            case .twoTone: "Two Tone"
-            case .airySweep: "Airy Sweep"
-            case .marimba: "Marimba"
+            case .softBell: tr("Soft Bell")
+            case .risingNotes: tr("Rising Notes")
+            case .warmChord: tr("Warm Chord")
+            case .woodTap: tr("Wood Tap")
+            case .fallingNotes: tr("Falling Notes")
+            case .brightPing: tr("Bright Ping")
+            case .gentlePulse: tr("Gentle Pulse")
+            case .twoTone: tr("Two Tone")
+            case .airySweep: tr("Airy Sweep")
+            case .marimba: tr("Marimba")
             }
         }
 
@@ -65,10 +65,10 @@ nonisolated enum QueueSoundError: LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .unreadableFile: "Choose an audio file that DownAudible can play, such as a WAV, AIFF, M4A or MP3."
-        case .cannotSaveFile: "DownAudible couldn’t save a copy of this sound in Application Support."
-        case .unavailable: "The selected sound is unavailable. Choose another sound in Settings > Notifications."
-        case .playback: "DownAudible couldn’t play the selected sound. Choose another sound or check your audio output."
+        case .unreadableFile: tr("Choose an audio file that DownAudible can play, such as a WAV, AIFF, M4A or MP3.")
+        case .cannotSaveFile: tr("DownAudible couldn’t save a copy of this sound in Application Support.")
+        case .unavailable: tr("The selected sound is unavailable. Choose another sound in Settings > Notifications.")
+        case .playback: tr("DownAudible couldn’t play the selected sound. Choose another sound or check your audio output.")
         }
     }
 }

@@ -36,6 +36,8 @@ build=$(awk '/^CURRENT_PROJECT_VERSION = / { print $3 }' "$root/App.xcconfig")
 
 cp "$root/AppAssets/DownAudible.png" "$app/Contents/Resources/DownAudible.png"
 
+ditto "$root/Windows/downaudible_windows/locales" "$app/Contents/Resources/locales"
+
 mkdir "$work/cli"
 touch "$work/cli/config.toml" "$work/cli/demo-account.json"
 cp "$root/Scripts/Help/demo-audible-helper.py" "$work/audible-demo-helper"

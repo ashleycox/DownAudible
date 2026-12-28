@@ -45,7 +45,7 @@ extension WorkspaceModel {
         let plan = try JSONDecoder().decode(ArchiveTransaction.self, from: Data(contentsOf: target.pendingArchive))
         let committed = saved.revision == plan.after
         guard target.root == plan.root, committed || saved.revision == plan.before else {
-            throw LiveLibrary.Failure("The library changed during maintenance. Check the original drive.")
+            throw LiveLibrary.Failure(tr("The library changed during maintenance. Check the original drive."))
         }
         if !committed {
             if let queue = plan.queue, let uploads = plan.uploads {
@@ -88,13 +88,13 @@ extension WorkspaceModel {
             if let conflict = report.conflicts?.first {
                 let file = target.local.appending(path: "Archive conflict-\(plan.after).json")
                 try manager.moveItem(at: target.pendingArchive, to: file)
-                throw LiveLibrary.Failure("Files preserved for review. \(conflict)")
+                throw LiveLibrary.Failure(tr("Files preserved for review. {0}", conflict))
             }
         }
         try manager.removeItem(at: target.pendingArchive)
         if manager.fileExists(atPath: journal.path) { try manager.removeItem(at: journal) }
         if let remaining {
-            throw LiveLibrary.Failure("Catalogue saved. Couldn’t move \(remaining.lastPathComponent) to the Trash.")
+            throw LiveLibrary.Failure(tr("Catalogue saved. Couldn’t move {0} to the Trash.", remaining.lastPathComponent))
         }
     }
 

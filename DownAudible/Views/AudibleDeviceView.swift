@@ -14,24 +14,24 @@ struct AudibleDeviceView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Audible Device Registration").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-            LabeledContent("DownAudible profile", value: account.name)
-            LabeledContent("Marketplace", value: account.marketplace.displayName)
+            Text(tr("Audible Device Registration")).font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            LabeledContent(tr("DownAudible profile"), value: account.name)
+            LabeledContent(tr("Marketplace"), value: account.marketplace.displayName)
             if let registration {
-                LabeledContent("Device", value: registration.name ?? registration.typeName)
-                if let suffix = registration.serialSuffix { LabeledContent("Serial number ending", value: suffix) }
-                Text("Deregistering this device signs this profile out. Saved books, file matches, and transfer history stay on this computer.")
+                LabeledContent(tr("Device"), value: registration.name ?? registration.typeName)
+                if let suffix = registration.serialSuffix { LabeledContent(tr("Serial number ending"), value: suffix) }
+                Text(tr("Deregistering this device signs this profile out. Saved books, file matches, and transfer history stay on this computer."))
                     .foregroundStyle(.secondary)
             } else if issue == nil {
-                ProgressView("Checking saved registration…").controlSize(.small)
+                ProgressView(tr("Checking saved registration…")).controlSize(.small)
             }
             if let issue { Label(issue, systemImage: "exclamationmark.circle").foregroundStyle(.secondary) }
             HStack {
-                if deregistering { ProgressView("Deregistering…").controlSize(.small) }
+                if deregistering { ProgressView(tr("Deregistering…")).controlSize(.small) }
                 Spacer()
-                Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(tr("Close")) { dismiss() }.keyboardShortcut(.cancelAction)
                     .disabled(deregistering)
-                Button("Deregister This Device…", role: .destructive) { confirming = true }
+                Button(tr("Deregister This Device…"), role: .destructive) { confirming = true }
                     .disabled(registration == nil || deregistering)
             }
         }
@@ -44,11 +44,11 @@ struct AudibleDeviceView: View {
             catch is CancellationError {}
             catch { issue = error.localizedDescription }
         }
-        .alert("Deregister This Device?", isPresented: $confirming) {
-            Button("Cancel", role: .cancel) {}
-            Button("Deregister", role: .destructive, action: deregister)
+        .alert(tr("Deregister This Device?"), isPresented: $confirming) {
+            Button(tr("Cancel"), role: .cancel) {}
+            Button(tr("Deregister"), role: .destructive, action: deregister)
         } message: {
-            Text("Audible will revoke the device registration for \(account.name). Sign in again to use Audible with this profile.")
+            Text(tr("Audible will revoke the device registration for {0}. Sign in again to use Audible with this profile.", account.name))
         }
     }
 

@@ -10,6 +10,7 @@ from time import monotonic
 import wx
 import wx.adv
 
+from .localization import tr
 from . import maintenance
 from .desktop import LINUX, set_autostart
 from .pacing import waiting
@@ -131,17 +132,17 @@ class Tray(wx.adv.TaskBarIcon):
 
     def CreatePopupMenu(self):
         menu = wx.Menu()
-        status = self.frame._latest_status or "Ready"
+        status = self.frame._latest_status or tr("Ready")
         batch = self.frame.queue.snapshot().get("current")
         if batch and self.frame.queue.pending:
             jobs = batch["jobs"]
             finished = sum(job["status"] not in ("Running", "Waiting") for job in jobs)
             status = next((job["detail"] for job in jobs if job.get("detail", "").startswith("Waiting for ")),
-                          f"Downloads and conversions. {finished} of {len(jobs)} finished.")
+                          tr("Downloads and conversions. {0} of {1} finished.", finished, len(jobs)))
         menu.Append(wx.ID_ANY, status.replace("&", "&&")[:120]).Enable(False)
         menu.AppendSeparator()
-        for title, action in (("Open DownAudible", self.open), ("DownAudible Settings…", self.frame.show_settings),
-                              ("Quit DownAudible", self.quit)):
+        for title, action in ((tr("Open DownAudible"), self.open), (tr("DownAudible Settings…"), self.frame.show_settings),
+                              (tr("Quit DownAudible"), self.quit)):
             item = menu.Append(wx.ID_ANY, title)
             menu.Bind(wx.EVT_MENU, lambda event, fn=action: wx.CallAfter(fn), item)
         return menu
@@ -195,7 +196,7 @@ class Background:
         self.monitor = ChangeMonitor()
         self.due = 0
         self.checking = False
-        self.status = "Ready"
+        self.status = tr("Ready")
         self.apply()
 
     def apply(self):
@@ -207,13 +208,13 @@ class Background:
         if config["hidden"] or config["tray"] or config["login"]:
             if not self.tray:
                 if LINUX and not wx.adv.TaskBarIcon.IsAvailable():
-                    frame.set_status("The system tray is unavailable. DownAudible will stay visible.")
+                    frame.set_status(tr("The system tray is unavailable. DownAudible will stay visible."))
                     return
                 self.tray = Tray(frame)
                 if not self.tray.IsIconInstalled():
                     self.tray.Destroy()
                     self.tray = None
-                    frame.set_status("The system tray is unavailable. DownAudible will stay visible.")
+                    frame.set_status(tr("The system tray is unavailable. DownAudible will stay visible."))
         elif self.tray:
             self.tray.open()
             self.tray.Destroy()
@@ -236,7 +237,7 @@ class Background:
                 or frame.library._refresh_request or frame._maintenance or frame._moving or not frame.library.is_signed_in(account)
                 or monotonic() < self.due or not (config["purchases"] or config["convert"])):
             if manual:
-                self.report("Enable automation, sign in to one writable account and finish active work first.")
+                self.report(tr("Enable automation, sign in to one writable account and finish active work first."))
             return
         reason = waiting(config, frame.settings["archive_root"])
         if reason:
@@ -250,7 +251,7 @@ class Background:
             self.report(str(error))
             return
         self.checking = True
-        self.report("Checking automatic backups…")
+        self.report(tr("Checking automatic backups…"))
         revision = frame.store.document["revision"]
         config = config.copy()
         download = frame.settings["download"].copy()
@@ -264,20 +265,20 @@ class Background:
                     download != frame.settings["download"] or conversion != frame.settings["conversion"] or
                     request["root"] != frame.settings["archive_root"]):
                 self.due = monotonic() + 30
-                self.status = "Waiting to check the active library again."
+                self.status = tr("Waiting to check the active library again.")
                 return
             if "problem" in result:
                 self.report(result["problem"])
                 return
             try:
                 count = maintenance.complete(frame, result["rows"], automatic=True)
-                self.report(f"Automatic backup queued {count} books." if count else "Automatic backup checked. No jobs needed.")
+                self.report(tr("Automatic backup queued {0} books.", count) if count else tr("Automatic backup checked. No jobs needed."))
             except (ValueError, OSError) as error:
                 self.report(str(error))
 
         def check():
             wx.CallAfter(completed, maintenance.service.run(request))
-        Thread(target=check, daemon=True, name="Check automatic backups").start()
+        Thread(target=check, daemon=True, name=tr("Check automatic backups")).start()
 
     def close(self):
         self.monitor.close()

@@ -31,14 +31,14 @@ struct AutomationPreferences: Codable, Sendable {
     }
 
     func pauseReason(at root: URL, hour: Int = Calendar.current.component(.hour, from: .now)) -> String? {
-        if !enabled { return "Automatic jobs paused in Settings." }
+        if !enabled { return tr("Automatic jobs paused in Settings.") }
         if start != end, !(start < end ? (start..<end).contains(hour) : hour >= start || hour < end) {
-            return "Waiting for scheduled hours."
+            return tr("Waiting for scheduled hours.")
         }
         let volume = FileManager.default.fileExists(atPath: root.path) ? root : root.deletingLastPathComponent()
         guard let free = try? volume.resourceValues(forKeys: [.volumeAvailableCapacityKey]).volumeAvailableCapacity else {
-            return "Waiting for library drive."
+            return tr("Waiting for library drive.")
         }
-        return free < reserve * 1_000_000_000 ? "Waiting for \(reserve) GB of free space." : nil
+        return free < reserve * 1_000_000_000 ? tr("Waiting for {0} GB of free space.", reserve) : nil
     }
 }

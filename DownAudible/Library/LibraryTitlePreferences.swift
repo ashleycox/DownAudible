@@ -4,17 +4,17 @@ struct LibraryTitlePreferences: Codable {
     enum Rule: String, Codable {
         case hidden, ignored
 
-        var undoLabel: String { self == .hidden ? "Unhide" : "Include" }
+        var undoLabel: String { self == .hidden ? tr("Unhide") : tr("Include") }
 
         func enableLabel(for count: Int, multipleSelection: Bool = false) -> String {
-            if count == 1 && !multipleSelection { return self == .hidden ? "Hide Book" : "Ignore Downloads" }
-            let verb = self == .hidden ? "Hide" : "Ignore"
-            let noun = count == 1 ? "Book" : "Books"
-            return "\(verb) \(count.formatted()) \(noun)"
+            if count == 1 && !multipleSelection { return self == .hidden ? tr("Hide Book") : tr("Ignore Downloads") }
+            if count == 1 { return self == .hidden ? tr("Hide 1 Book") : tr("Ignore 1 Book") }
+            return self == .hidden ? tr("Hide {0} Books", count.formatted()) : tr("Ignore {0} Books", count.formatted())
         }
 
         func undoLabel(for count: Int) -> String {
-            count == 1 ? undoLabel : "\(undoLabel) \(count.formatted()) Books"
+            if count == 1 { return undoLabel }
+            return self == .hidden ? tr("Unhide {0} Books", count.formatted()) : tr("Include {0} Books", count.formatted())
         }
     }
 
@@ -123,5 +123,5 @@ struct PendingLibraryDownload: Identifiable {
     var id: AudibleBook.ID { title.id }
     var name: String { title.name }
     var authors: String { title.authors.formatted(.list(type: .and)) }
-    var statusLabel: String { status.rawValue }
+    var statusLabel: String { tr(status.rawValue) }
 }

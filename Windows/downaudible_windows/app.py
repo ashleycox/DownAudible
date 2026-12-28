@@ -1,12 +1,10 @@
 """DownAudible's wxPython desktop entry point."""
 
-import argparse
 import logging
 import os
 import shutil
 import subprocess
 import sys
-import tempfile
 from collections import deque
 from copy import deepcopy
 from pathlib import Path
@@ -16,6 +14,7 @@ from uuid import uuid4
 import wx
 import wx.adv
 
+from .localization import tr
 from .desktop import FILE_MANAGER, LINUX
 from .archive import recorded_file
 from .audio_import_views import review
@@ -41,7 +40,6 @@ from .settings_views import SettingsDialog, SetupDialog, place_dialog, save_sett
 from .state import (
     DEFAULT_DOWNLOAD,
     FEEDBACK_EVENTS,
-    app_data,
     load_settings,
     write_json,
 )
@@ -95,7 +93,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
         self._maintenance = False
         self._full_exit = False
         if store and store.read_only:
-            self.SetTitle("DownAudible — Read Only")
+            self.SetTitle(tr("DownAudible — Read Only"))
         icons = ROOT.parent / "AppAssets" if LINUX else resource_dir
         self.app_icon = wx.Icon()
         icon = icons / "DownAudible.ico"
@@ -139,11 +137,11 @@ class MainFrame(ArchiveFiles, wx.Frame):
         content.SetSizer(self.content_sizer)
         inset = self.FromDIP(12)
         self.sidebar = wx.ListBox(
-            content, choices=["Library", "Convert Files", "Downloads"], name="Workspaces",
+            content, choices=[tr("Library"), tr("Convert Files"), tr("Downloads")], name=tr("Workspaces"),
             style=wx.LB_SINGLE | wx.BORDER_NONE,
         )
         if wx.Platform == "__WXMSW__":
-            self.sidebar.SetLabel("Workspaces")
+            self.sidebar.SetLabel(tr("Workspaces"))
         self.sidebar.SetBackgroundColour(content.GetBackgroundColour())
         best = self.sidebar.GetBestSize()
         # Leave room for GTK's scrollbar when the list first measures its rows.
@@ -188,9 +186,9 @@ class MainFrame(ArchiveFiles, wx.Frame):
         self.sidebar.Show(self.settings["show_sidebar"])
         self.sidebar_divider.Show(self.settings["show_sidebar"])
         self.status = self.GetStatusBar()
-        self.set_status("Ready")
+        self.set_status(tr("Ready"))
         if self.queue.recovery_warning:
-            wx.CallAfter(self.error, self.queue.recovery_warning, "Could Not Restore Transfer Queue")
+            wx.CallAfter(self.error, self.queue.recovery_warning, tr("Could Not Restore Transfer Queue"))
         if LINUX:
             # GTK initially allocates one pixel to the menu in a hidden frame.
             # Lay out the controls once, with the menu at its measured height.
@@ -255,9 +253,9 @@ class MainFrame(ArchiveFiles, wx.Frame):
     def clear_cache(self):
         from .maintenance_views import confirm
         if self._maintenance or getattr(self, "_review_open", False):
-            self.set_status("Wait for file checks to finish.")
+            self.set_status(tr("Wait for file checks to finish."))
             return
-        if confirm(self, "Clear saved file identities, checksums and dismissed file reviews? Books and accounts are kept.", "Clear Cache"):
+        if confirm(self, tr("Clear saved file identities, checksums and dismissed file reviews? Books and accounts are kept."), tr("Clear Cache")):
             for name in ("Cache", "File Identities"):
                 folder = self.data_dir / name
                 if folder.exists() and not folder.is_symlink() and folder.resolve() == folder:
@@ -269,7 +267,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
             self.save_settings()
             self.background.monitor.close()
             self._load_receipts()
-            self.set_status("Cache cleared. The library will be checked again.")
+            self.set_status(tr("Cache cleared. The library will be checked again."))
 
     def review_storage(self):
         from .maintenance_views import storage
@@ -284,7 +282,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
     def choose_library(self, requested=None):
         if (not self.store or self.queue.pending or self.library._refresh_request or self._moving
                 or any(entry["status"] == "Uploading" for entry in self.audiobookshelf.snapshot())):
-            self.set_status("Wait for active transfers or library checks to finish.")
+            self.set_status(tr("Wait for active transfers or library checks to finish."))
             return
         if requested is None:
             requested = choose(self.store.home, self)
@@ -305,14 +303,14 @@ class MainFrame(ArchiveFiles, wx.Frame):
             message = str(error) or type(error).__name__
             if message != self._last_library_save_error:
                 self._last_library_save_error = message
-                self.error(message, "Could Not Save Library")
+                self.error(message, tr("Could Not Save Library"))
 
     def writable_library(self):
         if getattr(self, "store", None):
             try:
                 self.store.verify()
             except (ValueError, OSError) as error:
-                self.error(str(error), "Library Unavailable")
+                self.error(str(error), tr("Library Unavailable"))
                 return False
         return True
 
@@ -373,12 +371,12 @@ class MainFrame(ArchiveFiles, wx.Frame):
         try:
             self.audiobookshelf.upload_automatically(book, receipt)
         except (ShelfError, OSError) as error:
-            message = str(error) if isinstance(error, ShelfError) else "A saved audio file could not be read for upload."
+            message = str(error) if isinstance(error, ShelfError) else tr("A saved audio file could not be read for upload.")
             wx.CallAfter(self.shelf_upload_changed, "Failed", message)
 
     def shelf_upload_changed(self, status, detail):
         if status == "Failed" and not self._closed:
-            self.set_status(f"Audiobookshelf upload failed. {detail}")
+            self.set_status(tr("Audiobookshelf upload failed. {0}", detail))
 
     def show_audiobookshelf(self):
         with ShelfUploadsDialog(self, position=place_dialog) as dialog:
@@ -416,129 +414,129 @@ class MainFrame(ArchiveFiles, wx.Frame):
 
         file = wx.Menu()
         from . import maintenance_views
-        item(file, "Choose Library…", self.choose_library)
-        item(file, "Archive Completeness…\tCtrl+Shift+K", lambda: self.guard(maintenance_views.review, self))
-        item(file, "Edit Metadata…", self.edit_metadata)
-        item(file, "Storage and Cleanup…", self.review_storage)
-        item(file, "Reorganise Library…", lambda: self.guard(maintenance_views.reorganise, self))
-        item(file, "Undo Reorganisation…", lambda: self.guard(maintenance_views.reorganise, self, True))
-        item(file, "Import Audiobooks from Folder…\tCtrl+Shift+F", self.import_folder)
-        item(file, "Re-scan Files for Changes\tCtrl+Shift+R", lambda: review(self))
-        item(file, f"Show Matched Folder in {FILE_MANAGER}", lambda: self.open_file(self.matched_folder()) if self.matched_folder() else None)
-        item(file, "Stop Matching This Folder", self.stop_matching_folder)
+        item(file, tr("Choose Library…"), self.choose_library)
+        item(file, tr("Archive Completeness…") + "\tCtrl+Shift+K", lambda: self.guard(maintenance_views.review, self))
+        item(file, tr("Edit Metadata…"), self.edit_metadata)
+        item(file, tr("Storage and Cleanup…"), self.review_storage)
+        item(file, tr("Reorganise Library…"), lambda: self.guard(maintenance_views.reorganise, self))
+        item(file, tr("Undo Reorganisation…"), lambda: self.guard(maintenance_views.reorganise, self, True))
+        item(file, tr("Import Audiobooks from Folder…") + "\tCtrl+Shift+F", self.import_folder)
+        item(file, tr("Re-scan Files for Changes") + "\tCtrl+Shift+R", lambda: review(self))
+        item(file, tr("Show Matched Folder in {0}", tr(FILE_MANAGER)), lambda: self.open_file(self.matched_folder()) if self.matched_folder() else None)
+        item(file, tr("Stop Matching This Folder"), self.stop_matching_folder)
         file.AppendSeparator()
-        item(file, "Add Audio Files…\tCtrl+O", self.add_audio_files)
-        item(file, "Add Audio Folder…\tCtrl+Shift+O", self.add_audio_folder)
+        item(file, tr("Add Audio Files…") + "\tCtrl+O", self.add_audio_files)
+        item(file, tr("Add Audio Folder…") + "\tCtrl+Shift+O", self.add_audio_folder)
         file.AppendSeparator()
-        item(file, "Settings…\tCtrl+,", self.show_settings)
-        item(file, "Exit\tAlt+F4", self.Close)
-        menubar.Append(file, "&File")
+        item(file, tr("Settings…") + "\tCtrl+,", self.show_settings)
+        item(file, tr("Exit") + "\tAlt+F4", self.Close)
+        menubar.Append(file, tr("&File"))
 
         view = wx.Menu()
-        item(view, "Library\tCtrl+1", lambda: self.show_workspace(0))
-        item(view, "Convert Files\tCtrl+3", lambda: self.show_workspace(1))
-        item(view, "Downloads\tCtrl+2", self.show_transfers)
+        item(view, tr("Library") + "\tCtrl+1", lambda: self.show_workspace(0))
+        item(view, tr("Convert Files") + "\tCtrl+3", lambda: self.show_workspace(1))
+        item(view, tr("Downloads") + "\tCtrl+2", self.show_transfers)
         view.AppendSeparator()
-        item(view, "Find in Library\tCtrl+F", self.find_library)
-        item(view, "Sort Library", self.library.show_sort)
-        item(view, "Reverse Sort Order", self.library.reverse_sort)
-        item(view, "Filter Library", self.library.show_filter)
+        item(view, tr("Find in Library") + "\tCtrl+F", self.find_library)
+        item(view, tr("Sort Library"), self.library.show_sort)
+        item(view, tr("Reverse Sort Order"), self.library.reverse_sort)
+        item(view, tr("Filter Library"), self.library.show_filter)
         self._title_filter_items = {
-            scope: item(view, f"Show {scope}", lambda scope=scope: self.library.toggle_title_filter(scope),
+            scope: item(view, tr("Show {0}", tr(scope)), lambda scope=scope: self.library.toggle_title_filter(scope),
                         checked=self.library.filters.get("visibility") == scope)
             for scope in (HIDDEN_TITLES, IGNORED_TITLES)
         }
-        item(view, "Clear Filters", self.library.clear_filters)
-        item(view, "Library Status…\tCtrl+Shift+S", self.library.show_library_status)
+        item(view, tr("Clear Filters"), self.library.clear_filters)
+        item(view, tr("Library Status…") + "\tCtrl+Shift+S", self.library.show_library_status)
         view.AppendSeparator()
         self._view_checks = {
             key: item(view, label, lambda key=key: self.toggle(key), checked=self.settings[key])
-            for key, label in (("show_sidebar", "Show Sidebar"), ("show_status", "Show Status Bar"))
+            for key, label in (("show_sidebar", tr("Show Sidebar")), ("show_status", tr("Show Status Bar")))
         }
-        item(view, "Show DownAudible\tCtrl+0", self.show_main_window)
-        menubar.Append(view, "&View")
+        item(view, tr("Show DownAudible") + "\tCtrl+0", self.show_main_window)
+        menubar.Append(view, tr("&View"))
 
         books = wx.Menu()
-        item(books, "Refresh Library\tCtrl+R", self.library.refresh)
-        item(books, "Refresh All Accounts", lambda: self.library.refresh(all_accounts=True))
-        item(books, "Library Changes…", self.library.show_library_changes)
-        live_submenu(books, "Saved Views", self.library.populate_saved_views)
-        item(books, "Select All Books\tCtrl+Shift+A", self.library.select_all)
+        item(books, tr("Refresh Library") + "\tCtrl+R", self.library.refresh)
+        item(books, tr("Refresh All Accounts"), lambda: self.library.refresh(all_accounts=True))
+        item(books, tr("Library Changes…"), self.library.show_library_changes)
+        live_submenu(books, tr("Saved Views"), self.library.populate_saved_views)
+        item(books, tr("Select All Books") + "\tCtrl+Shift+A", self.library.select_all)
         downloads = wx.Menu()
-        item(downloads, "Download Selected\tCtrl+D", lambda: self.request_selected_downloads(self.library.selected_books()))
-        item(downloads, "Download Selected As…\tCtrl+Alt+D", lambda: self.review_download(self.library.selected_books()))
-        item(downloads, "Download Visible Results…", lambda: self.confirm_bulk_download(
-            self.library.visible_books(), "Download Visible Results"))
+        item(downloads, tr("Download Selected") + "\tCtrl+D", lambda: self.request_selected_downloads(self.library.selected_books()))
+        item(downloads, tr("Download Selected As…") + "\tCtrl+Alt+D", lambda: self.review_download(self.library.selected_books()))
+        item(downloads, tr("Download Visible Results…"), lambda: self.confirm_bulk_download(
+            self.library.visible_books(), tr("Download Visible Results")))
         downloads.AppendSeparator()
-        item(downloads, "Download Missing\tCtrl+Shift+D", self.request_missing_downloads)
-        item(downloads, "Download Missing As…\tCtrl+Alt+Shift+D", lambda: self.request_missing_downloads(customizing=True))
-        item(downloads, "Download Missing PDFs…", self.request_missing_pdfs)
-        item(downloads, "Download New Titles…", self.library.show_pending_backups)
-        item(downloads, "Download Entire Library\tCtrl+Shift+L", lambda: self.confirm_bulk_download(
-            self.library.books, "Download Entire Library"))
-        item(downloads, "Download Entire Library As…\tCtrl+Alt+Shift+L", lambda: self.review_download(
+        item(downloads, tr("Download Missing") + "\tCtrl+Shift+D", self.request_missing_downloads)
+        item(downloads, tr("Download Missing As…") + "\tCtrl+Alt+Shift+D", lambda: self.request_missing_downloads(customizing=True))
+        item(downloads, tr("Download Missing PDFs…"), self.request_missing_pdfs)
+        item(downloads, tr("Download New Titles…"), self.library.show_pending_backups)
+        item(downloads, tr("Download Entire Library") + "\tCtrl+Shift+L", lambda: self.confirm_bulk_download(
+            self.library.books, tr("Download Entire Library")))
+        item(downloads, tr("Download Entire Library As…") + "\tCtrl+Alt+Shift+L", lambda: self.review_download(
             self.library.books))
         downloads.AppendSeparator()
-        item(downloads, "Add Selected to Queue…", lambda: self.review_add(self.library.selected_books()))
-        item(downloads, "Add Visible Results to Queue…", lambda: self.review_add(self.library.visible_books()))
-        item(downloads, "Restart Selected Incomplete Downloads…", self.library.restart_selected_downloads)
-        books.AppendSubMenu(downloads, "&Download")
-        live_submenu(books, "Selected Books", lambda menu: self.library.populate_selected_book_actions(
+        item(downloads, tr("Add Selected to Queue…"), lambda: self.review_add(self.library.selected_books()))
+        item(downloads, tr("Add Visible Results to Queue…"), lambda: self.review_add(self.library.visible_books()))
+        item(downloads, tr("Restart Selected Incomplete Downloads…"), self.library.restart_selected_downloads)
+        books.AppendSubMenu(downloads, tr("&Download"))
+        live_submenu(books, tr("Selected Books"), lambda menu: self.library.populate_selected_book_actions(
             menu, self.library.selected_books()))
-        item(books, "Edit Book…\tCtrl+E", self.edit_selected)
-        item(books, "Verify and Repair Archive…", self.media_views.verify)
-        item(books, "Export Archive Index…", self.archive_tools.export_index)
-        item(books, "Open Archive…", self.archive_tools.open_archive)
-        item(books, "Repair from Backup…", self.archive_tools.repair_from_backup)
-        item(books, "Export Library…", self.library.export_books)
+        item(books, tr("Edit Book…") + "\tCtrl+E", self.edit_selected)
+        item(books, tr("Verify and Repair Archive…"), self.media_views.verify)
+        item(books, tr("Export Archive Index…"), self.archive_tools.export_index)
+        item(books, tr("Open Archive…"), self.archive_tools.open_archive)
+        item(books, tr("Repair from Backup…"), self.archive_tools.repair_from_backup)
+        item(books, tr("Export Library…"), self.library.export_books)
         exports = wx.Menu()
         for extension in (".json", ".csv", ".tsv", ".xlsx"):
-            caption = "Excel (.xlsx)…" if extension == ".xlsx" else f"{extension[1:].upper()}…"
+            caption = tr("Excel (.xlsx)…") if extension == ".xlsx" else f"{extension[1:].upper()}…"
             item(exports, caption, lambda extension=extension: self.library.export_books(extension=extension))
-        books.AppendSubMenu(exports, "Export Library Format")
-        item(books, "Export Visible Results…", lambda: self.library.export_books(True))
-        item(books, "Export Visible Results to Goodreads…", self.library.export_to_goodreads)
-        live_submenu(books, "Conversion", self.populate_conversion_menu)
-        menubar.Append(books, "&Audiobooks")
+        books.AppendSubMenu(exports, tr("Export Library Format"))
+        item(books, tr("Export Visible Results…"), lambda: self.library.export_books(True))
+        item(books, tr("Export Visible Results to Goodreads…"), self.library.export_to_goodreads)
+        live_submenu(books, tr("Conversion"), self.populate_conversion_menu)
+        menubar.Append(books, tr("&Audiobooks"))
 
         jobs = wx.Menu()
         self._transfer_commands = {
             key: item(jobs, label, lambda action=action: self.run_transfer_action(action))
             for key, label, action in (
-                ("cancel", "Cancel Batch\tCtrl+.", self.queue.cancel),
-                ("retry", "Retry Incomplete\tCtrl+Alt+R", self.transfers.retry),
-                ("restart", "Restart Incomplete Downloads…\tCtrl+Alt+Shift+R", lambda: self.transfers.retry(restart=True)),
-                ("clear", "Clear Completed\tCtrl+Alt+K", self.transfers.clear_completed),
+                ("cancel", tr("Cancel Batch") + "\tCtrl+.", self.queue.cancel),
+                ("retry", tr("Retry Incomplete") + "\tCtrl+Alt+R", self.transfers.retry),
+                ("restart", tr("Restart Incomplete Downloads…") + "\tCtrl+Alt+Shift+R", lambda: self.transfers.retry(restart=True)),
+                ("clear", tr("Clear Completed") + "\tCtrl+Alt+K", self.transfers.clear_completed),
             )
         }
-        live_submenu(jobs, "Selected Transfers", lambda menu: self.transfers.populate_actions(menu, shortcut_labels=False))
-        menubar.Append(jobs, "&Downloads")
+        live_submenu(jobs, tr("Selected Transfers"), lambda menu: self.transfers.populate_actions(menu, shortcut_labels=False))
+        menubar.Append(jobs, tr("&Downloads"))
 
         tools = wx.Menu()
-        item(tools, "Audible Accounts…", self.library.manage_accounts)
-        live_submenu(tools, "Account Actions", self.library.populate_account_actions)
-        item(tools, "Audible Tools…", self.library.audible_tools)
-        item(tools, "Wish List…", self.library.wishlist)
-        item(tools, "Listening Statistics…", self.library.show_listening_stats)
-        item(tools, "Check for Better-Quality Audio…", self.library.show_quality_audit)
-        item(tools, "Audiobookshelf Uploads…", self.show_audiobookshelf)
-        menubar.Append(tools, "&Tools")
+        item(tools, tr("Audible Accounts…"), self.library.manage_accounts)
+        live_submenu(tools, tr("Account Actions"), self.library.populate_account_actions)
+        item(tools, tr("Audible Tools…"), self.library.audible_tools)
+        item(tools, tr("Wish List…"), self.library.wishlist)
+        item(tools, tr("Listening Statistics…"), self.library.show_listening_stats)
+        item(tools, tr("Check for Better-Quality Audio…"), self.library.show_quality_audit)
+        item(tools, tr("Audiobookshelf Uploads…"), self.show_audiobookshelf)
+        menubar.Append(tools, tr("&Tools"))
 
         help_menu = wx.Menu()
-        item(help_menu, "DownAudible Help\tF1", self.show_help)
-        item(help_menu, "Keyboard Shortcuts", lambda: self.show_help(10))
-        item(help_menu, "Settings Reference", lambda: self.show_help(12))
+        item(help_menu, tr("DownAudible Help") + "\tF1", self.show_help)
+        item(help_menu, tr("Keyboard Shortcuts"), lambda: self.show_help(10))
+        item(help_menu, tr("Settings Reference"), lambda: self.show_help(12))
         item(help_menu, "Widevine Stereo", lambda: self.show_help(13))
         item(help_menu, "Audiobookshelf", lambda: self.show_help(14))
-        item(help_menu, "Set Up DownAudible…", self.setup)
+        item(help_menu, tr("Set Up DownAudible…"), self.setup)
         if LINUX:
-            item(help_menu, "View Releases…", self.check_updates)
+            item(help_menu, tr("View Releases…"), self.check_updates)
         else:
-            item(help_menu, "Check for Updates…", self.check_updates)
-        item(help_menu, "Donate…", lambda: wx.LaunchDefaultBrowser(DONATION))
+            item(help_menu, tr("Check for Updates…"), self.check_updates)
+        item(help_menu, tr("Donate…"), lambda: wx.LaunchDefaultBrowser(DONATION))
         help_menu.AppendSeparator()
-        item(help_menu, "About DownAudible", self.about)
-        menubar.Append(help_menu, "&Help")
+        item(help_menu, tr("About DownAudible"), self.about)
+        menubar.Append(help_menu, tr("&Help"))
         self.SetMenuBar(menubar)
         self.refresh_transfer_menu()
 
@@ -578,16 +576,16 @@ class MainFrame(ArchiveFiles, wx.Frame):
         selected = converter.selected_files()
         player_ready = any(audio.format in {"m4a", "m4b", "mp3"} for audio in selected)
         entries = (
-            ("Conversion Options…", converter.conversion_options, True),
-            ("Choose Destination…", converter.choose_destination, True),
-            ("Convert Selected" if selected else "Convert All", converter.convert_selection, converter.convert_button.IsEnabled()),
-            ("Edit Book…", converter.edit, converter.edit_button.IsEnabled()),
-            (f"Show in {FILE_MANAGER}", converter.reveal_selection, bool(selected)),
-            ("Open Audio in Default Player", converter.open_selection, player_ready),
-            ("Export CUE Sheet…", converter.export_cue, converter.can_export_cue()),
-            ("Copy Path", converter.copy_paths, bool(selected)),
-            ("Remove from List", converter.remove, bool(selected)),
-            ("Clear List", converter.clear, converter.clear_button.IsEnabled()),
+            (tr("Conversion Options…"), converter.conversion_options, True),
+            (tr("Choose Destination…"), converter.choose_destination, True),
+            (tr("Convert Selected") if selected else tr("Convert All"), converter.convert_selection, converter.convert_button.IsEnabled()),
+            (tr("Edit Book…"), converter.edit, converter.edit_button.IsEnabled()),
+            (tr("Show in {0}", tr(FILE_MANAGER)), converter.reveal_selection, bool(selected)),
+            (tr("Open Audio in Default Player"), converter.open_selection, player_ready),
+            (tr("Export CUE Sheet…"), converter.export_cue, converter.can_export_cue()),
+            (tr("Copy Path"), converter.copy_paths, bool(selected)),
+            (tr("Remove from List"), converter.remove, bool(selected)),
+            (tr("Clear List"), converter.clear, converter.clear_button.IsEnabled()),
         )
         for caption, action, enabled in entries:
             self.library._menu_action(menu, caption, action, enabled)
@@ -606,12 +604,12 @@ class MainFrame(ArchiveFiles, wx.Frame):
     def about(self):
         info = wx.adv.AboutDialogInfo()
         info.SetName("DownAudible")
-        info.SetVersion(f"{VERSION} (build {RELEASE.build})")
-        info.SetDescription("Download, archive and convert audiobooks from your Audible library.")
-        info.SetCopyright("Copyright © Ashley Cox")
-        info.SetWebSite(PROJECT, "DownAudible on GitHub")
+        info.SetVersion(tr("{0} (build {1})", VERSION, RELEASE.build))
+        info.SetDescription(tr("Download, archive and convert audiobooks from your Audible library."))
+        info.SetCopyright(tr("Copyright © Ashley Cox"))
+        info.SetWebSite(PROJECT, tr("DownAudible on GitHub"))
         info.AddDeveloper("Ashley Cox")
-        info.SetLicence("GNU Affero General Public License, version 3")
+        info.SetLicence(tr("GNU Affero General Public License, version 3"))
         wx.adv.AboutBox(info, self)
 
     def show_workspace(self, index, *, focus=True):
@@ -662,14 +660,14 @@ class MainFrame(ArchiveFiles, wx.Frame):
             and any(copy.original and copy.is_complete() for copy in self.archived_audio_copies(book)))]
 
     def bulk_download_dialog(self, title, count):
-        noun = "book" if count == 1 else "books"
+        noun = tr("book") if count == 1 else tr("books")
         dialog = wx.Dialog(self, title=title)
         layout = wx.BoxSizer(wx.VERTICAL)
-        message = wx.StaticText(dialog, label=f"Download {count} {noun} using your saved download options?")
+        message = wx.StaticText(dialog, label=tr("Download {0} {1} using your saved download options?", count, noun))
         layout.Add(message, 0, wx.ALL, 16)
         buttons = wx.StdDialogButtonSizer()
         cancel = wx.Button(dialog, wx.ID_CANCEL)
-        download = wx.Button(dialog, wx.ID_OK, "Download")
+        download = wx.Button(dialog, wx.ID_OK, tr("Download"))
         buttons.AddButton(cancel)
         buttons.AddButton(download)
         buttons.Realize()
@@ -683,7 +681,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
     def request_missing_downloads(self, *, customizing=False):
         scope = self.library.all_accounts, self.library.active_account_id
         if not self.library.browsing or self.queue.pending:
-            self.set_status("Open an Audible library and wait for any active transfers before downloading missing audio.")
+            self.set_status(tr("Open an Audible library and wait for any active transfers before downloading missing audio."))
             return
         request = object()
         self._missing_download_request = request
@@ -696,17 +694,17 @@ class MainFrame(ArchiveFiles, wx.Frame):
                 return
             missing = self.library.missing_books()
             if not missing:
-                self.set_status("Every downloadable title has a saved or matched audio file.")
+                self.set_status(tr("Every downloadable title has a saved or matched audio file."))
             elif customizing:
                 self.review_download(missing, ensure_audio=True)
             else:
-                self.confirm_bulk_download(missing, "Download Missing", ensure_audio=True)
+                self.confirm_bulk_download(missing, tr("Download Missing"), ensure_audio=True)
 
         self.recheck_saved_files(on_complete=finish)
 
     def request_missing_pdfs(self):
         if self.queue.pending:
-            self.set_status("Wait for the current batch before downloading missing PDFs.")
+            self.set_status(tr("Wait for the current batch before downloading missing PDFs."))
             return
         self._load_receipts()
         root = self.selected_archive_root()
@@ -721,11 +719,11 @@ class MainFrame(ArchiveFiles, wx.Frame):
             if owner in signed_in and not any(recorded_file(path, sizes) for path, sizes in saved):
                 books.append(book)
         if not books:
-            self.set_status("No missing PDFs for signed-in accounts in this library view.")
+            self.set_status(tr("No missing PDFs for signed-in accounts in this library view."))
             return
-        with wx.MessageDialog(self, f"Download missing companion PDFs for {len(books):,} books? Saved audio stays in place.",
-                              "Download Missing PDFs", wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION) as confirmation:
-            confirmation.SetYesNoLabels("Download PDFs", "Cancel")
+        with wx.MessageDialog(self, tr("Download missing companion PDFs for {0} books? Saved audio stays in place.", f'{len(books):,}'),
+                              tr("Download Missing PDFs"), wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION) as confirmation:
+            confirmation.SetYesNoLabels(tr("Download PDFs"), tr("Cancel"))
             if confirmation.ShowModal() == wx.ID_YES:
                 self.enqueue_books(books, {**DEFAULT_DOWNLOAD, "downloadAudio": False, "downloadPDF": True}, pdf_backfill=True)
 
@@ -735,7 +733,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
             return
         eligible = self.downloadable_books(books, audio=True if ensure_audio else None)
         if not eligible:
-            self.set_status("No downloadable books are available for this action.")
+            self.set_status(tr("No downloadable books are available for this action."))
             return
         if not ensure_audio and not any(self.settings["download"][key] for key in CHECKED_DOWNLOAD_OUTPUTS):
             self.enqueue_books(eligible)
@@ -748,7 +746,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
         if self.queue.pending:
             self.review_add(books)
         elif len(books) > 1:
-            self.confirm_bulk_download(books, "Download Selected")
+            self.confirm_bulk_download(books, tr("Download Selected"))
         else:
             self.enqueue_books(books)
 
@@ -757,18 +755,18 @@ class MainFrame(ArchiveFiles, wx.Frame):
         if restart:
             eligible = [book for book in eligible if self.has_incomplete_download(book)]
         if not eligible:
-            self.set_status("No partial audio is available to restart." if restart else "Select at least one downloadable book.")
+            self.set_status(tr("No partial audio is available to restart.") if restart else tr("Select at least one downloadable book."))
             return
         if self.queue.pending:
             if restart:
-                self.error("Wait for the current batch before restarting downloads.")
+                self.error(tr("Wait for the current batch before restarting downloads."))
             else:
                 self.review_add(eligible)
             return
         options = {"downloadAudio": True} if ensure_audio or restart else {}
         if restart:
             options["restart"] = True
-        with DownloadDialog(self, eligible, options, "Restart Incomplete Downloads" if restart else "Download As") as dialog:
+        with DownloadDialog(self, eligible, options, tr("Restart Incomplete Downloads") if restart else tr("Download As")) as dialog:
             if dialog.ShowModal() != wx.ID_OK:
                 return
             if dialog.remember.IsChecked() and not self.save_download_choices(dialog.options):
@@ -787,7 +785,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
                 else:
                     self.settings.pop("default_download_preset", None)
         except (OSError, ValueError) as error:
-            self.error(str(error), "Download Options Could Not Be Saved")
+            self.error(str(error), tr("Download Options Could Not Be Saved"))
             return False
         return True
 
@@ -812,20 +810,20 @@ class MainFrame(ArchiveFiles, wx.Frame):
         account = self.library.active_account_id
         state = self.queue.download_addition_state(account)
         if state is None:
-            self.set_status("The current batch cannot accept more downloads from this account.")
+            self.set_status(tr("The current batch cannot accept more downloads from this account."))
             return
         eligible = self.download_queue_additions(books, state)
         if not eligible:
-            self.set_status("No new downloadable books are available to add.")
+            self.set_status(tr("No new downloadable books are available to add."))
             return
-        with wx.MessageDialog(self, f"Add {len(eligible)} books using the current batch’s destination and options?",
-                              "Add to Download Queue", wx.YES_NO | wx.ICON_QUESTION) as dialog:
+        with wx.MessageDialog(self, tr("Add {0} books using the current batch’s destination and options?", len(eligible)),
+                              tr("Add to Download Queue"), wx.YES_NO | wx.ICON_QUESTION) as dialog:
             if dialog.ShowModal() == wx.ID_YES:
                 current = self.queue.download_addition_state(account)
                 if account != self.library.active_account_id or current is None or current[0] != state[0] or (
                     self.download_queue_additions(eligible, current) != eligible
                 ):
-                    self.error("The running batch changed or finished. Review the titles and try again.")
+                    self.error(tr("The running batch changed or finished. Review the titles and try again."))
                     return
                 self.enqueue_books(eligible, expected_batch=state[0])
 
@@ -840,17 +838,17 @@ class MainFrame(ArchiveFiles, wx.Frame):
         account = options.pop("account_id", None) or self.library.active_account_id
         restart = options.pop("restart", False)
         if not account:
-            self.error("Connect an Audible account in Settings > Accounts before downloading.")
+            self.error(tr("Connect an Audible account in Settings > Accounts before downloading."))
             return
         if expected_batch is None and not any(options[key] for key in CHECKED_DOWNLOAD_OUTPUTS):
-            self.error("Use a Download As command or choose what to save in Downloads settings.", "Choose What to Download")
+            self.error(tr("Use a Download As command or choose what to save in Downloads settings."), tr("Choose What to Download"))
             return
         if pdf_backfill:
             eligible = [book for book in books if book.get("hasPDF") and self.library.is_signed_in(profile_id(book, account))]
         else:
             audio = self.queue.download_addition_audio(expected_batch) if expected_batch else options["downloadAudio"]
             if expected_batch is not None and audio is None:
-                self.error("The running batch changed or finished. Review the titles and try again.")
+                self.error(tr("The running batch changed or finished. Review the titles and try again."))
                 return
             eligible = [book for book in self.downloadable_books(books, audio=audio)
                         if not upgrade or book.get("isDownloadable") is True]
@@ -877,7 +875,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
                 try:
                     validate_conversions(settings["conversion"], require_upload=settings["audiobookshelf"].get("auto_upload"))
                 except ValueError as error:
-                    self.error(str(error), "Check Conversion Settings")
+                    self.error(str(error), tr("Check Conversion Settings"))
                     return
             count = self.guard(self.queue.submit, jobs, settings, add=expected_batch is not None,
                                expected_batch=expected_batch)
@@ -886,7 +884,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
                     self.show_transfers()
                 return count
         else:
-            self.set_status("No downloadable books are selected.")
+            self.set_status(tr("No downloadable books are selected."))
 
     def queue_settings(self):
         excluded = {"edits", "collections", "reviewed_files", "profile_ids", "library_revision", "matches", "match_folders", "automatic_matches", "audible_accounts", "audible_account", "library_sort",
@@ -915,7 +913,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
     def enqueue_book_conversion(self, book, group, options):
         account = profile_id(book, self.library.active_account_id)
         if not account or not group.is_audio or group.is_incomplete or not group.is_available:
-            raise ValueError("Select an available audio copy to convert.")
+            raise ValueError(tr("Select an available audio copy to convert."))
         association = {"account_id": account, "asin": book["asin"], "complete": group.counts_as_backup}
         job = dict(kind="Conversion", title=book["title"], book=book, source=str(group.files[0]),
                    sources=list(map(str, group.files)), options=options, account_id=account, book_file=association)
@@ -966,7 +964,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
         from .maintenance_views import edit_metadata
         selection = self.library.selected_books()
         if len(selection) != 1 or self.library.all_accounts:
-            raise ValueError("Select one book in the active account.")
+            raise ValueError(tr("Select one book in the active account."))
         edit_metadata(self, selection[0])
 
     def edit_selected(self):
@@ -977,7 +975,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
         if len(books) == 1 and profile_id(books[0], self.library.active_account_id) == self.library.active_account_id:
             self.media_views.edit(books[0])
         else:
-            self.set_status("Select one book to edit.")
+            self.set_status(tr("Select one book to edit."))
 
     def queue_changed(self):
         if not self._refresh_pending and not self._closed:
@@ -1003,7 +1001,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
                 self.library.clear_finished_backups(state["current"])
             self.library.render()
         if self.queue.persistence_error:
-            self.set_status("The transfer queue could not be saved.")
+            self.set_status(tr("The transfer queue could not be saved."))
         if self._restart_for_update and not self.queue.pending and not self._exit_pending:
             self.Close()
 
@@ -1020,7 +1018,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
             return
         if batch.get("settings", {}).get("automated"):
             done = sum(job["status"] == "Completed" for job in batch["jobs"])
-            self.set_status(f"Automatic backup finished. {done} completed, {len(batch['jobs']) - done} need attention.")
+            self.set_status(tr("Automatic backup finished. {0} completed, {1} need attention.", done, len(batch['jobs']) - done))
         sounds = []
         for event, label in FEEDBACK_EVENTS.items():
             identifiers = events.get(event, ())
@@ -1030,8 +1028,8 @@ class MainFrame(ArchiveFiles, wx.Frame):
             delivery = config.get("delivery", "off")
             if delivery in {"notificationOnly", "both"} and identifiers:
                 jobs = [job for job in batch["jobs"] if job["id"] in identifiers]
-                message = jobs[0]["title"] if len(jobs) == 1 else f"{len(identifiers):,} jobs. Open Downloads for details."
-                self.notify(message, label,
+                message = jobs[0]["title"] if len(jobs) == 1 else tr("{0} jobs. Open Downloads for details.", f'{len(identifiers):,}')
+                self.notify(message, tr(label),
                             on_click=lambda b=batch_id, i=identifiers: self.open_notification(b, i))
             if delivery in {"soundOnly", "both"}:
                 sounds.append((config.get("sound", "softBell"), config.get("custom_sound", self.settings.get("custom_sound", ""))))
@@ -1111,13 +1109,13 @@ class MainFrame(ArchiveFiles, wx.Frame):
             self.set_status(message)
         else:
             self._notifications.pop(token, None)
-            self.set_status("Could not show the notification. Check your notification settings.")
+            self.set_status(tr("Could not show the notification. Check your notification settings."))
 
     def open_notification_settings(self):
         if os.name == "nt":
             os.startfile("ms-settings:notifications")
         else:
-            self.set_status("Windows notification settings are available in Windows.")
+            self.set_status(tr("Windows notification settings are available in Windows."))
 
     def show_help(self, chapter=None):
         if self._help_root is None:
@@ -1172,8 +1170,8 @@ class MainFrame(ArchiveFiles, wx.Frame):
         return dialog
 
     def update_choice_dialog(self):
-        return self._update_dialog("Check for Updates Automatically", "Allow DownAudible to check for updates automatically?",
-                                   "Check Automatically", "Don’t Check")
+        return self._update_dialog(tr("Check for Updates Automatically"), tr("Allow DownAudible to check for updates automatically?"),
+                                   tr("Check Automatically"), tr("Don’t Check"))
 
     def start_update_checks(self):
         if self._closed or not self.settings["setup_complete"]:
@@ -1188,7 +1186,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
                 self.save_settings()
             except OSError as error:
                 self.settings.update(update_choice_made=False, check_updates=False)
-                self.error(str(error), "Update Settings Could Not Be Saved")
+                self.error(str(error), tr("Update Settings Could Not Be Saved"))
                 return
         if self.settings["check_updates"]:
             self.check_updates(quiet=True)
@@ -1199,14 +1197,14 @@ class MainFrame(ArchiveFiles, wx.Frame):
                 wx.LaunchDefaultBrowser(PROJECT + "/releases")
             return
         if self.demo:
-            self.set_status("The demo session uses sample data and does not contact GitHub.")
+            self.set_status(tr("The demo session uses sample data and does not contact GitHub."))
             return
         if self._update_checking:
-            self.set_status("DownAudible is checking for updates…")
+            self.set_status(tr("DownAudible is checking for updates…"))
             return
         self._update_checking = True
         if not quiet:
-            self.set_status("Checking for updates…")
+            self.set_status(tr("Checking for updates…"))
 
         def check():
             try:
@@ -1215,7 +1213,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
             except UpdateError as error:
                 wx.CallAfter(self._update_error, str(error), quiet)
 
-        Thread(target=check, daemon=True, name="Update check").start()
+        Thread(target=check, daemon=True, name=tr("Update check")).start()
 
     def update_publisher(self):
         if os.name != "nt" or self.demo or not (self.resource_dir.parent / "Uninstall.exe").is_file():
@@ -1228,7 +1226,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
     def _update_error(self, message, quiet):
         self._update_checking = False
         if not self._closed and not quiet:
-            self.error(message, "DownAudible Update")
+            self.error(message, tr("DownAudible Update"))
 
     def _update_result(self, update, quiet):
         self._update_checking = False
@@ -1236,7 +1234,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
             return
         if update is None:
             if not quiet:
-                self.notify("No newer Windows installer was found.", "DownAudible Update")
+                self.notify(tr("No newer Windows installer was found."), tr("DownAudible Update"))
             return
         publisher = self.update_publisher()
         if quiet and publisher and self.settings["check_updates"] and self.settings["install_updates"]:
@@ -1245,14 +1243,14 @@ class MainFrame(ArchiveFiles, wx.Frame):
             self._offer_update(update, publisher)
 
     def update_available_dialog(self, version, can_install):
-        message = f"DownAudible {version} is available for Windows."
+        message = tr("DownAudible {0} is available for Windows.", version)
         if can_install:
-            message += " DownAudible will finish any active transfers before installing the update and reopening."
-            action = "Download and Install"
+            message += tr(" DownAudible will finish any active transfers before installing the update and reopening.")
+            action = tr("Download and Install")
         else:
-            message += " Open the release page to get the new version."
-            action = "Open Release Page"
-        return self._update_dialog("DownAudible Update", message, action, "Later")
+            message += tr(" Open the release page to get the new version.")
+            action = tr("Open Release Page")
+        return self._update_dialog(tr("DownAudible Update"), message, action, tr("Later"))
 
     def _offer_update(self, update, publisher):
         with self.update_available_dialog(update.version, bool(publisher)) as dialog:
@@ -1274,7 +1272,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
         self._restart_for_update = False
         self._update_checking = True
         if restart:
-            self.set_status(f"Downloading DownAudible {update.version}…")
+            self.set_status(tr("Downloading DownAudible {0}…", update.version))
 
         def stage():
             try:
@@ -1283,7 +1281,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
             except UpdateError as error:
                 wx.CallAfter(self._update_error, str(error), not restart)
 
-        Thread(target=stage, daemon=True, name="Update download").start()
+        Thread(target=stage, daemon=True, name=tr("Update download")).start()
 
     def _update_staged(self, update, installer, restart):
         self._update_checking = False
@@ -1294,11 +1292,11 @@ class MainFrame(ArchiveFiles, wx.Frame):
         if restart:
             self._restart_for_update = True
             if self.queue.pending:
-                self.set_status("The update will install after the current transfers finish.")
+                self.set_status(tr("The update will install after the current transfers finish."))
             else:
                 self.Close()
         elif self.settings["check_updates"] and self.settings["install_updates"]:
-            self.notify(f"DownAudible {update.version} is ready to install when you exit.", "DownAudible Update")
+            self.notify(tr("DownAudible {0} is ready to install when you exit.", update.version), tr("DownAudible Update"))
 
     def install_on_exit(self, *, restart):
         automatic = self.settings["check_updates"] and self.settings["install_updates"]
@@ -1306,19 +1304,19 @@ class MainFrame(ArchiveFiles, wx.Frame):
             return True
         launcher = os.environ.get("DOWNAUDIBLE_LAUNCHER_PID", "")
         if not launcher.isdecimal():
-            self.error("DownAudible could not locate the installed app’s launcher.", "DownAudible Update")
+            self.error(tr("DownAudible could not locate the installed app’s launcher."), tr("DownAudible Update"))
             return False
         try:
             self.queue.save()
         except OSError as error:
-            self.error(f"DownAudible could not save its transfer queue before updating.\n\n{error}",
-                       "DownAudible Update")
+            self.error(tr("DownAudible could not save its transfer queue before updating.\n\n{0}", error),
+                       tr("DownAudible Update"))
             return False
         try:
             schedule_verified_install(self._staged_update, self.resource_dir.parent, expected_publisher=self.update_publisher(),
                                       launcher_pid=int(launcher), restart=restart)
         except UpdateError as error:
-            self.error(str(error), "DownAudible Update")
+            self.error(str(error), tr("DownAudible Update"))
             return False
         return True
 
@@ -1338,9 +1336,9 @@ class MainFrame(ArchiveFiles, wx.Frame):
             event.Veto()
             return
         if self.queue.pending and can_veto and not self.test_mode:
-            with wx.MessageDialog(self, "A batch has unfinished work. Save your progress and exit DownAudible?",
-                                  "Exit DownAudible", wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION) as dialog:
-                dialog.SetYesNoLabels("Exit and Save Progress", "Keep DownAudible Open")
+            with wx.MessageDialog(self, tr("A batch has unfinished work. Save your progress and exit DownAudible?"),
+                                  tr("Exit DownAudible"), wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION) as dialog:
+                dialog.SetYesNoLabels(tr("Exit and Save Progress"), tr("Keep DownAudible Open"))
                 if dialog.ShowModal() != wx.ID_YES:
                     event.Veto()
                     return
@@ -1356,7 +1354,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
                         return
                     save = choice == wx.ID_YES
             self._exit_pending = True
-            self.set_status("Stopping transfers and saving progress…" if save else "Stopping transfers…")
+            self.set_status(tr("Stopping transfers and saving progress…") if save else tr("Stopping transfers…"))
             wx.CallLater(100, self._finish_transfer_close, save)
             return
         if self.library.save_columns():
@@ -1372,7 +1370,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
             try:
                 self.save_library()
             except (OSError, ValueError) as exc:
-                self.error(str(exc), "Could Not Save Library")
+                self.error(str(exc), tr("Could Not Save Library"))
         self._closed = True
         if getattr(self, "background", None):
             self.background.close()
@@ -1389,9 +1387,9 @@ class MainFrame(ArchiveFiles, wx.Frame):
         event.Skip()
 
     def _quit_save_choice(self, error):
-        with wx.MessageDialog(self, f"DownAudible could not save the transfer queue.\n\n{error}",
-                              "Could Not Save Progress", wx.YES_NO | wx.CANCEL | wx.CANCEL_DEFAULT | wx.ICON_WARNING) as dialog:
-            dialog.SetYesNoCancelLabels("Try Saving Again", "Exit Without Saving", "Keep DownAudible Open")
+        with wx.MessageDialog(self, tr("DownAudible could not save the transfer queue.\n\n{0}", error),
+                              tr("Could Not Save Progress"), wx.YES_NO | wx.CANCEL | wx.CANCEL_DEFAULT | wx.ICON_WARNING) as dialog:
+            dialog.SetYesNoCancelLabels(tr("Try Saving Again"), tr("Exit Without Saving"), tr("Keep DownAudible Open"))
             return dialog.ShowModal()
 
     def _finish_transfer_close(self, save):
@@ -1409,7 +1407,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
                 if choice == wx.ID_CANCEL:
                     self.queue.reopen()
                     self._exit_pending = False
-                    self.set_status("DownAudible is still open. Retry interrupted transfers from Downloads.")
+                    self.set_status(tr("DownAudible is still open. Retry interrupted transfers from Downloads."))
                     return
                 save = choice == wx.ID_YES
         self._exit_pending = False
@@ -1417,25 +1415,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
         self.Close()
 
 
-def arguments():
-    parser = argparse.ArgumentParser(description="DownAudible")
-    parser.add_argument("--login", action="store_true", help=argparse.SUPPRESS)
-    parser.add_argument("--demo", action="store_true", help="Use synthetic data in an isolated profile.")
-    parser.add_argument("--data-dir", type=Path, help="Use an alternate profile directory.")
-    parser.add_argument("--capture-help", type=Path, help="Capture the manual using synthetic data.")
-    parser.add_argument("--smoke-test", type=Path, help="Write a local synthetic verification report.")
-    return parser.parse_args()
-
-
-def main():
-    args = arguments()
-    demo = args.demo or args.capture_help is not None or args.smoke_test is not None
-    if args.data_dir is not None:
-        data = args.data_dir.resolve()
-    elif demo:
-        data = Path(tempfile.mkdtemp(prefix="DownAudible-Demo-"))
-    else:
-        data = app_data()
+def main(args, data, demo):
     data.mkdir(parents=True, exist_ok=True)
     logging.basicConfig(filename=data / "Application.log", level=logging.INFO,
                         format="%(asctime)s %(levelname)s %(message)s", encoding="utf-8")
@@ -1452,7 +1432,7 @@ def main():
         profile_lock = wx.SingleInstanceChecker(f"DownAudible-{profile_key}", str(data))
         already_open = profile_lock.IsAnotherRunning()
     if already_open:
-        message = "DownAudible is already open for this profile."
+        message = tr("DownAudible is already open for this profile.")
         signalled = False
         if signal:
             try:
@@ -1499,12 +1479,8 @@ def main():
                 if store:
                     store.close()
     except Exception:
-        LOG.exception("DownAudible could not start")
+        LOG.exception(tr("DownAudible could not start"))
         raise
     finally:
         if signal:
             signal.close()
-
-
-if __name__ == "__main__":
-    main()

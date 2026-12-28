@@ -4,14 +4,14 @@ struct ArchiveVerificationButton: View {
     let model: WorkspaceModel
 
     var body: some View {
-        Button("Verify and Repair Archive…") {
+        Button(tr("Verify and Repair Archive…")) {
             model.showingArchiveVerification = true
         }
         .disabled(!model.canVerifyArchive)
-        .appHelp("Check the current account’s saved audio and queue repairs for selected titles.")
-        Button("Check for Better-Quality Audio…") { model.qualityAudit = model.qualityAuditScope() }
+        .appHelp(tr("Check the current account’s saved audio and queue repairs for selected titles."))
+        Button(tr("Check for Better-Quality Audio…")) { model.qualityAudit = model.qualityAuditScope() }
             .disabled(!model.canVerifyArchive)
-            .appHelp("Compare the current account’s saved audio with the source Audible can supply.")
+            .appHelp(tr("Compare the current account’s saved audio with the source Audible can supply."))
     }
 }
 
@@ -33,7 +33,7 @@ struct ArchiveVerificationView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Verify and Repair Archive")
+            Text(tr("Verify and Repair Archive"))
                 .font(.title2)
                 .fontWeight(.semibold)
                 .accessibilityAddTraits(.isHeader)
@@ -49,12 +49,12 @@ struct ArchiveVerificationView: View {
         .padding(20)
         .frame(minWidth: 560, idealWidth: 640, minHeight: 360, idealHeight: 480)
         .task(id: scan) { await verify() }
-        .alert("Couldn’t Start Repair", isPresented: Binding(
+        .alert(tr("Couldn’t Start Repair"), isPresented: Binding(
             get: { repairError != nil },
             set: { if !$0 { repairError = nil } }
         )) {
             Button("OK", role: .cancel) { repairError = nil }
-                .appHelp("Close this error and return to the archive report.")
+                .appHelp(tr("Close this error and return to the archive report."))
         } message: {
             Text(repairError ?? "")
         }
@@ -65,19 +65,19 @@ struct ArchiveVerificationView: View {
             Spacer()
             if totalCount > 0 {
                 ProgressView(value: Double(checkedCount), total: Double(totalCount)) {
-                    Text("Checking \(checkedCount) of \(totalCount) audiobooks")
+                    Text(tr("Checking {0} of {1} audiobooks", checkedCount, totalCount))
                 }
-                .appHelp("Progress through the current account’s audiobooks.")
+                .appHelp(tr("Progress through the current account’s audiobooks."))
             } else {
-                ProgressView("Preparing to check audio…")
-                    .appHelp("DownAudible is locating files for this account.")
+                ProgressView(tr("Preparing to check audio…"))
+                    .appHelp(tr("DownAudible is locating files for this account."))
             }
             Spacer()
             HStack {
                 Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }
+                Button(tr("Cancel"), role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                    .appHelp("Stop checking files and close the archive report.")
+                    .appHelp(tr("Stop checking files and close the archive report."))
             }
         }
     }
@@ -88,16 +88,16 @@ struct ArchiveVerificationView: View {
         return VStack(alignment: .leading, spacing: 12) {
             if report.issues.isEmpty {
                 ContentUnavailableView(
-                    "No Archive Issues Found", systemImage: "checkmark.circle",
-                    description: Text("Checked \(report.checkedCount) audiobooks.")
+                    tr("No Archive Issues Found"), systemImage: "checkmark.circle",
+                    description: Text(tr("Checked {0} audiobooks.", report.checkedCount))
                 )
             } else {
-                Text("\(report.issues.count) of \(report.checkedCount) checked audiobooks need attention.")
+                Text(tr("{0} of {1} checked audiobooks need attention.", report.issues.count, report.checkedCount))
                     .foregroundStyle(.secondary)
                 List(report.issues, selection: $selection) { issue in
                     VStack(alignment: .leading, spacing: 4) {
                         Text(issue.book.title).fontWeight(.medium)
-                        Text(issue.canRepair ? issue.kind.title : "\(issue.kind.title) · Unavailable from Audible")
+                        Text(issue.canRepair ? issue.kind.title : tr("{0} · Unavailable from Audible", issue.kind.title))
                             .foregroundStyle(.secondary)
                         ForEach(issue.files, id: \.self) { file in
                             Text(file.path(percentEncoded: false))
@@ -110,23 +110,23 @@ struct ArchiveVerificationView: View {
                     }
                     .padding(.vertical, 4)
                     .tag(issue.id)
-                    .appHelp("Select this title to include it in the repair.")
+                    .appHelp(tr("Select this title to include it in the repair."))
                 }
-                .accessibilityLabel("Archive issues")
-                .appHelp("Shows titles without a complete readable copy and the affected file paths.")
+                .accessibilityLabel(tr("Archive issues"))
+                .appHelp(tr("Shows titles without a complete readable copy and the affected file paths."))
             }
             HStack {
                 if !repairable.isEmpty {
-                    Button("Select All Repairable") { selection = repairable }
+                    Button(tr("Select All Repairable")) { selection = repairable }
                         .disabled(selected == repairable)
-                        .appHelp("Select every title Audible can supply again.")
+                        .appHelp(tr("Select every title Audible can supply again."))
                 }
                 Spacer()
-                Button("Close", role: .cancel) { dismiss() }
+                Button(tr("Close"), role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                    .appHelp("Close the report.")
+                    .appHelp(tr("Close the report."))
                 if !repairable.isEmpty {
-                    Button(selected.count > 1 ? "Repair \(selected.count) Titles" : "Repair Selected") {
+                    Button(selected.count > 1 ? tr("Repair {0} Titles", selected.count) : tr("Repair Selected")) {
                         do {
                             try model.startArchiveRepair(report, selecting: selected)
                             dismiss()
@@ -135,7 +135,7 @@ struct ArchiveVerificationView: View {
                         }
                     }
                     .disabled(selected.isEmpty)
-                    .appHelp("Queue the selected titles using your download and conversion settings.")
+                    .appHelp(tr("Queue the selected titles using your download and conversion settings."))
                 }
             }
         }
@@ -144,15 +144,15 @@ struct ArchiveVerificationView: View {
     private func failure(_ error: String) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             ContentUnavailableView(
-                "Couldn’t Verify the Archive", systemImage: "exclamationmark.triangle", description: Text(error)
+                tr("Couldn’t Verify the Archive"), systemImage: "exclamationmark.triangle", description: Text(error)
             )
             HStack {
                 Spacer()
-                Button("Close", role: .cancel) { dismiss() }
+                Button(tr("Close"), role: .cancel) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                    .appHelp("Close the archive report.")
-                Button("Retry") { scan = UUID() }
-                    .appHelp("Try checking the current account’s archive again.")
+                    .appHelp(tr("Close the archive report."))
+                Button(tr("Retry")) { scan = UUID() }
+                    .appHelp(tr("Try checking the current account’s archive again."))
             }
         }
     }

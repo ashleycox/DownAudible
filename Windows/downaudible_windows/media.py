@@ -15,6 +15,9 @@ from io import BytesIO
 from pathlib import Path
 from threading import Event
 
+from .localization import tr
+
+
 AUDIO_FORMATS = frozenset({'aa', 'aax', 'aaxc', 'm4a', 'm4b', 'mp3'})
 PROTECTED_FORMATS = frozenset({'aa', 'aax', 'aaxc'})
 OUTPUT_FORMATS = frozenset({'m4a', 'm4b', 'mp3'})
@@ -29,12 +32,12 @@ class MediaError(ValueError):
 
 class MediaCancelled(MediaError):
     def __init__(self):
-        super().__init__('The operation was cancelled.')
+        super().__init__(tr('The operation was cancelled.'))
 
 
 class ActivationRequired(MediaError):
     def __init__(self):
-        super().__init__('This AAX file needs the eight activation characters from the account that downloaded it.')
+        super().__init__(tr('This AAX file needs the eight activation characters from the account that downloaded it.'))
 
 
 @dataclass(frozen=True)
@@ -217,9 +220,9 @@ class ConversionOptions:
                 or self.channels not in {0, 1, 2} or self.sample_rate not in (0, *SAMPLE_RATES)
                 or self.mp3_quality not in range(10) or not isinstance(self.bitrate, int)
                 or not 0 <= self.bitrate <= 320):
-            raise MediaError('Check the output format and audio settings before converting.')
+            raise MediaError(tr('Check the output format and audio settings before converting.'))
         if self.has_incompatible_bitrate:
-            raise MediaError('Choose a lower bitrate or a higher sample rate for these audio settings.')
+            raise MediaError(tr('Choose a lower bitrate or a higher sample rate for these audio settings.'))
 
 
 @dataclass(frozen=True)
@@ -251,7 +254,7 @@ class AudioEncoding:
                                              and bitrate <= options.maximum_bitrate(rate, channels)), preferred_rate)
         max_bitrate = options.maximum_bitrate(rate, channels)
         if bitrate > max_bitrate:
-            raise MediaError('Choose a lower bitrate or a higher sample rate for these audio settings.')
+            raise MediaError(tr('Choose a lower bitrate or a higher sample rate for these audio settings.'))
         arguments = ['-c:a', 'libmp3lame' if codec == 'mp3' else codec, '-ar', str(rate), '-ac', str(channels)]
         if options.variable_mp3:
             arguments += ['-q:a', str(options.mp3_quality)]
@@ -299,15 +302,15 @@ def source_revision(path: Path) -> tuple[int, int, int, int]:
     try:
         attributes = path.stat()
     except OSError:
-        raise MediaError('The source audio file is missing or unavailable.') from None
+        raise MediaError(tr('The source audio file is missing or unavailable.')) from None
     if not stat.S_ISREG(attributes.st_mode):
-        raise MediaError('Choose a regular audio file.')
+        raise MediaError(tr('Choose a regular audio file.'))
     return attributes.st_dev, attributes.st_ino, attributes.st_size, attributes.st_mtime_ns
 
 
 def check_source_revision(path: Path, revision):
     if source_revision(path) != tuple(revision):
-        raise MediaError('The source audio changed. Select the file again or reopen Edit Book.')
+        raise MediaError(tr('The source audio changed. Select the file again or reopen Edit Book.'))
 
 
 def milliseconds(value) -> int:
@@ -346,9 +349,9 @@ def _media_inputs(sources: Path | str | MediaInput | Iterable[Path | MediaInput]
         sources = [sources]
     result = [source if isinstance(source, MediaInput) else MediaInput(source) for source in sources]
     if not result:
-        raise MediaError('Choose at least one audio file.')
+        raise MediaError(tr('Choose at least one audio file.'))
     if any(source.format not in AUDIO_FORMATS for source in result):
-        raise MediaError('Choose an AA, AAX, AAXC, M4A, M4B or MP3 audio file.')
+        raise MediaError(tr('Choose an AA, AAX, AAXC, M4A, M4B or MP3 audio file.'))
     return result
 
 
@@ -390,8 +393,8 @@ def _run(executable: Path, arguments: Sequence[str], cancel: Event | None, *,
             return process.returncode, output, diagnostics.read(65536)
     except OSError as error:
         if error.errno == 28 or getattr(error, 'winerror', 0) in {39, 112}:
-            raise MediaError('The destination ran out of space.') from None
-        raise MediaError('DownAudible could not start its bundled media tool.') from None
+            raise MediaError(tr('The destination ran out of space.')) from None
+        raise MediaError(tr('DownAudible could not start its bundled media tool.')) from None
 
 
 def _read_progress(process: subprocess.Popen, progress: Progress, duration: int, cancel: Event | None):
@@ -464,7 +467,7 @@ class MediaTools:
               arguments: Sequence[str] | None = None) -> AudioProbe:
         path = Path(path).absolute()
         if not path.is_file():
-            raise MediaError('The source audio file is missing or unavailable.')
+            raise MediaError(tr('The source audio file is missing or unavailable.'))
         mode = ['-nofind_stream_info'] if metadata_only else ['-analyzeduration', '1000000', '-probesize', '65536']
         command = ['-v', 'error', *mode, '-show_format', '-show_streams', '-show_chapters',
                    '-show_data_hash', 'sha256', '-of', 'json', *(arguments or _source_arguments(path))]
@@ -473,16 +476,16 @@ class MediaTools:
         if path.suffix.lower() == '.aax' and _activation_failure(errors):
             raise ActivationRequired()
         if status and b'permission denied' in diagnostic:
-            raise MediaError('DownAudible does not have permission to read the source audio.')
+            raise MediaError(tr('DownAudible does not have permission to read the source audio.'))
         if status:
-            raise MediaError('DownAudible could not read the audio file.')
+            raise MediaError(tr('DownAudible could not read the audio file.'))
         try:
             probe = AudioProbe(json.loads(output))
             audio = probe.audio
         except (ValueError, AttributeError):
-            raise MediaError('DownAudible could not read the audio file.') from None
+            raise MediaError(tr('DownAudible could not read the audio file.')) from None
         if not audio:
-            raise MediaError('The file does not contain an audio track.')
+            raise MediaError(tr('The file does not contain an audio track.'))
         return probe
 
     def audio_paths(self, path: Path, *, cancel: Event | None = None) -> list[Path]:
@@ -497,7 +500,7 @@ class MediaTools:
                                   and name.casefold() != 'downaudible library' and not _is_link(Path(folder) / name)]
                 files.extend(Path(folder) / name for name in names if not name.startswith('.'))
         else:
-            raise MediaError('Choose an audio file or a folder that contains audio.')
+            raise MediaError(tr('Choose an audio file or a folder that contains audio.'))
         return [file for file in files if file.suffix.lower().lstrip('.') in AUDIO_FORMATS
                  and file.is_file() and not _is_link(file)]
 
@@ -613,7 +616,7 @@ class MediaTools:
             if not (_hex(key, 32) and _hex(iv, 32)):
                 key, iv = read_voucher(source.path) or ('', '')
             if not (_hex(key, 32) and _hex(iv, 32)):
-                raise MediaError('This AAXC file needs the saved licence or a compatible .voucher beside the audio.')
+                raise MediaError(tr('This AAXC file needs the saved licence or a compatible .voucher beside the audio.'))
             private_options = self._private_arguments(workspace, index, {'audible_key': key, 'audible_iv': iv})
         arguments = _source_arguments(source.path, private_options)
         probe = self.probe(source.path, cancel=cancel, arguments=arguments)
@@ -624,8 +627,8 @@ class MediaTools:
                 raise ActivationRequired()
             if status:
                 if source.format == 'aaxc':
-                    raise MediaError('DownAudible could not read the AAXC audio with the saved licence.')
-                raise MediaError('DownAudible could not decode the AAX audio. Check that the source file is complete.')
+                    raise MediaError(tr('DownAudible could not read the AAXC audio with the saved licence.'))
+                raise MediaError(tr('DownAudible could not decode the AAX audio. Check that the source file is complete.'))
         check_source_revision(source.path, revision)
         return PreparedInput(source, probe, arguments, revision)
 
@@ -649,12 +652,12 @@ class MediaTools:
                 activation_bytes='', refresh_activation=None, cancel: Event | None = None) -> Path:
         inputs = _media_inputs(inputs)
         if not 0 <= section.source_index < len(inputs):
-            raise MediaError('The source audio has changed. Open Edit Book again.')
+            raise MediaError(tr('The source audio has changed. Open Edit Book again.'))
         with tempfile.TemporaryDirectory(prefix='DownAudible-') as directory:
             workspace = Path(directory)
             source, = self._prepare([inputs[section.source_index]], workspace, activation_bytes, refresh_activation, cancel)
             if not 0 <= section.start_ms < section.end_ms <= source.probe.duration_ms:
-                raise MediaError('The source audio has changed. Open Edit Book again.')
+                raise MediaError(tr('The source audio has changed. Open Edit Book again.'))
             length = min(10000, section.end_ms - section.start_ms)
             start = section.end_ms - length if end else section.start_ms
             destination = Path(destination).absolute()
@@ -675,7 +678,7 @@ class MediaTools:
         profile.validate()
         excluded = set(excluded_sections)
         if (excluded or chapter_repair is not None) and (profile.format != 'm4b' or profile.chapter_mode != 'single'):
-            raise MediaError('Book edits require a single M4B file.')
+            raise MediaError(tr('Book edits require a single M4B file.'))
         if chapter_repair is not None:
             profile = replace(profile, embed_chapters=True)
         activation = options.get('activation_bytes', '') if isinstance(options, Mapping) else ''
@@ -696,7 +699,7 @@ class MediaTools:
             layout = _section_layout(sources, markers)
             if expected_sections is not None and layout != [section if isinstance(section, BookSection)
                                                             else BookSection(**section) for section in expected_sections]:
-                raise MediaError('The source audio or chapters have changed. Open Edit Book again.')
+                raise MediaError(tr('The source audio or chapters have changed. Open Edit Book again.'))
             if excluded:
                 segments, markers = _select_sections(layout, excluded)
                 duration = sum(end - start for _, start, end in segments)
@@ -717,9 +720,9 @@ class MediaTools:
                 path = destination / path.relative_to(selected)
             final_paths.append(path)
         if len(final_paths) != len(clips) or len({_path_key(path) for path in final_paths}) != len(clips):
-            raise MediaError('The conversion needs a different destination for each output file.')
+            raise MediaError(tr('The conversion needs a different destination for each output file.'))
         if any(os.path.lexists(path) for path in final_paths):
-            raise MediaError('The conversion destination is already in use.')
+            raise MediaError(tr('The conversion destination is already in use.'))
         stage_dirs = {}
         directory_ids = {}
         staged = []
@@ -872,10 +875,10 @@ class MediaTools:
         if status:
             diagnostic = errors.lower()
             if b'no space left' in diagnostic or b'disk full' in diagnostic:
-                raise MediaError('The destination ran out of space.')
+                raise MediaError(tr('The destination ran out of space.'))
             if b'permission denied' in diagnostic:
-                raise MediaError('DownAudible does not have permission to write the conversion.')
-            raise MediaError('DownAudible could not convert the selected audio.')
+                raise MediaError(tr('DownAudible does not have permission to write the conversion.'))
+            raise MediaError(tr('DownAudible could not convert the selected audio.'))
 
 
 def _is_link(path: Path) -> bool:
@@ -888,7 +891,7 @@ def _directory_identity(path: Path) -> tuple[int, int]:
     name_surrogate = getattr(attributes, 'st_reparse_tag', 0) & 0x20000000
     if (not stat.S_ISDIR(attributes.st_mode) or path != path.resolve() or _is_link(path)
             or name_surrogate):
-        raise MediaError('An output folder is a link or was moved. Choose a different destination.')
+        raise MediaError(tr('An output folder is a link or was moved. Choose a different destination.'))
     return attributes.st_dev, attributes.st_ino
 
 
@@ -901,13 +904,13 @@ def _same_directory(path: Path, identity) -> bool:
 
 def _prepare_output_folder(root: Path, parent: Path) -> tuple[int, int]:
     if not parent.is_relative_to(root) or parent != parent.resolve():
-        raise MediaError('The conversion output must stay inside the destination folder.')
+        raise MediaError(tr('The conversion output must stay inside the destination folder.'))
     if os.name == 'nt':
         from .archive import WINDOWS_PATH_UNITS, windows_path_units
 
         # The temporary directory and numbered output filename need room within MAX_PATH.
         if windows_path_units(parent) > WINDOWS_PATH_UNITS - 34:
-            raise MediaError('The output folder path is too long. Choose a shorter destination.')
+            raise MediaError(tr('The output folder path is too long. Choose a shorter destination.'))
     root.mkdir(parents=True, exist_ok=True)
     identity = _directory_identity(root)
     directory = root
@@ -982,10 +985,10 @@ def _publish(staged: Sequence[Path], final: Sequence[Path], directory_ids, cance
             check_cancel(cancel)
             for folder in (source.parent, destination.parent):
                 if folder in directory_ids and not _same_directory(folder, directory_ids[folder]):
-                    raise MediaError('An output folder was moved or replaced during conversion.')
+                    raise MediaError(tr('An output folder was moved or replaced during conversion.'))
             identity = source.lstat()
             if not stat.S_ISREG(identity.st_mode) or _is_link(source):
-                raise MediaError('A temporary output changed during conversion.')
+                raise MediaError(tr('A temporary output changed during conversion.'))
             if os.name == 'nt':
                 source.rename(destination)
             else:
@@ -1001,7 +1004,7 @@ def _publish(staged: Sequence[Path], final: Sequence[Path], directory_ids, cance
             except OSError:
                 pass
         if isinstance(error, FileExistsError):
-            raise MediaError('The conversion destination is already in use.') from None
+            raise MediaError(tr('The conversion destination is already in use.')) from None
         raise
 
 
@@ -1105,23 +1108,23 @@ def _tagged_identifier(tags):
 
 def _repair_markers(sources, repair):
     if not sources or any(_is_edited(source.probe.tags) for source in sources):
-        raise MediaError('Chapter repair needs the complete audiobook. Open the original or an unabridged copy before repairing it.')
+        raise MediaError(tr('Chapter repair needs the complete audiobook. Open the original or an unabridged copy before repairing it.'))
     asin = repair.get('asin')
     if asin and any(tag != asin.upper() for source in sources if (tag := _tagged_identifier(source.probe.tags))):
-        raise MediaError('The chapter data belongs to a different Audible edition.')
+        raise MediaError(tr('The chapter data belongs to a different Audible edition.'))
     runtime = repair.get('runtimeMilliseconds')
     chapters = repair.get('chapters')
     max_runtime = 30 * 24 * 60 * 60 * 1000
-    invalid = 'The chapter data has invalid or overlapping time ranges.'
+    invalid = tr('The chapter data has invalid or overlapping time ranges.')
     if type(runtime) is not int or not 0 < runtime <= max_runtime or not isinstance(chapters, list) or not chapters:
         raise MediaError(invalid)
     lengths = [source.probe.duration_ms for source in sources]
     duration = sum(lengths)
     if not all(0 < length <= max_runtime for length in lengths) or duration > max_runtime:
-        raise MediaError('DownAudible couldn’t determine the duration of the source audio.')
+        raise MediaError(tr('DownAudible couldn’t determine the duration of the source audio.'))
     tolerance = min(2000, max(250, runtime // 1000))
     if abs(runtime - duration) > tolerance:
-        raise MediaError('The chapter runtime does not match this audio. Choose chapter data for this edition and make sure every part is present.')
+        raise MediaError(tr('The chapter runtime does not match this audio. Choose chapter data for this edition and make sure every part is present.'))
     markers, prior_end = [], 0
     for raw in chapters:
         if not isinstance(raw, Mapping):
@@ -1146,7 +1149,7 @@ def _section_layout(sources: Sequence[PreparedInput], chapters: Sequence[Chapter
                     else chapter.end_ms for index, chapter in enumerate(chapters)]
     for index, source in enumerate(sources):
         if source.probe.duration_ms <= 0:
-            raise MediaError('DownAudible could not determine the source audio duration.')
+            raise MediaError(tr('DownAudible could not determine the source audio duration.'))
         part_end = offset + source.probe.duration_ms
         position = offset
         while position < part_end:
@@ -1174,7 +1177,7 @@ def _section_layout(sources: Sequence[PreparedInput], chapters: Sequence[Chapter
 
 def _select_sections(layout: Sequence[BookSection], excluded: set[int]):
     if not excluded.issubset(section.id for section in layout):
-        raise MediaError('The source audio or chapters have changed. Open Edit Book again.')
+        raise MediaError(tr('The source audio or chapters have changed. Open Edit Book again.'))
     segments = []
     markers = []
     position = 0
@@ -1196,7 +1199,7 @@ def _select_sections(layout: Sequence[BookSection], excluded: set[int]):
         prior_chapter = section.chapter_index
         position += duration
     if not segments:
-        raise MediaError('Keep at least one section to convert the book.')
+        raise MediaError(tr('Keep at least one section to convert the book.'))
     return segments, markers
 
 

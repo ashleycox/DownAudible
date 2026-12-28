@@ -6,10 +6,10 @@ nonisolated struct ShelfUpload: Codable, Identifiable, Sendable {
 
         var label: String {
             switch self {
-            case .waiting: "Waiting"
-            case .uploading: "Uploading"
-            case .sent: "Sent"
-            case .failed: "Needs attention"
+            case .waiting: tr("Waiting")
+            case .uploading: tr("Uploading")
+            case .sent: tr("Sent")
+            case .failed: tr("Needs attention")
             }
         }
     }
@@ -105,7 +105,7 @@ actor ShelfUploadQueue {
             let stamps = try entry.stamps ?? entry.book.files.map(ShelfFileStamp.init)
             let uploaded = try await client.upload(entry.book, to: destination, stamps: stamps)
             entry.state = .sent
-            entry.detail = uploaded ? nil : "Already in library"
+            entry.detail = uploaded ? nil : tr("Already in library")
         } catch {
             entry.state = Task.isCancelled ? .waiting : .failed
             entry.detail = Task.isCancelled ? nil : error.localizedDescription

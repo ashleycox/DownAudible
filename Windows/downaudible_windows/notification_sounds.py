@@ -10,6 +10,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 
+from .localization import tr
+
+
 def duration_ms(source: Path) -> int:
     try:
         with wave.open(str(source), "rb") as audio:
@@ -35,11 +38,11 @@ def import_notification_sound(source: Path, data_dir: Path, *, ffmpeg: Path | No
                     creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0), timeout=60,
                 )
             except subprocess.TimeoutExpired as error:
-                raise ValueError("DownAudible could not prepare this sound in time.") from error
+                raise ValueError(tr("DownAudible could not prepare this sound in time.")) from error
             if result.returncode:
-                raise ValueError("Choose an audio file DownAudible can play, such as WAV, AIFF, M4A, or MP3.")
+                raise ValueError(tr("Choose an audio file DownAudible can play, such as WAV, AIFF, M4A, or MP3."))
         if not duration_ms(staged):
-            raise ValueError("Choose an audio file DownAudible can play, such as WAV, AIFF, M4A, or MP3.")
+            raise ValueError(tr("Choose an audio file DownAudible can play, such as WAV, AIFF, M4A, or MP3."))
         with staged.open("r+b") as stream:
             digest = file_digest(stream, "sha256").hexdigest()
             os.fsync(stream.fileno())

@@ -40,6 +40,16 @@ Update the affected help chapters and screenshots when a control, label, layout,
 
 The [macOS manual](DownAudible/Help/Manual/README.md) has its own chapters. The [Windows manual](Windows/Manual/README.md) also supplies the shared text for Linux. To replace a section on Linux, use the same chapter filename and `##` heading in [Linux/Manual](Linux/Manual) and include the whole replacement section. The Linux manual uses only screenshots from `Linux/Manual/images`. Run `Linux/downaudible --capture-help <temporary-output-directory>` in a test desktop session and review each capture before adding it.
 
+## Localisation
+
+Both clients use the UTF-8 JSON files in [locales](Windows/downaudible_windows/locales). Use the English text as the key in `tr("Download {0} books", count)` in Swift and Python. Translate complete messages, including plural forms, tooltips, accessibility labels, notifications and errors. Keep numbered placeholders, filename tokens, Markdown, newlines and menu shortcuts intact. Translators can reorder arguments. Keep identifiers, stored values, account data, paths and book metadata separate from their display labels.
+
+Update French, Spanish, German and Italian together. The two English files contain only regional spelling and wording differences. Add labels looked up by value to `DYNAMIC` in [the localisation check](Scripts/check-localizations.py). Run `python3 Scripts/check-localizations.py` and the desktop tests. Review each changed view in context, including longer translations, keyboard shortcuts and screen reader labels.
+
+Both clients choose the first supported system language at launch and fall back to English (US). Test an explicit language and a return to **Follow system language** in both setup and Settings. Quit fully between tests. Check that accounts, saved queues, filenames and filters still work after switching.
+
+When adding a language, update `AppLanguage` in Swift, `localization.py`, the macOS bundle languages and permission strings, the check and the README. The Windows installer has a separate selector. Keep the wizard and uninstaller strings in `Windows/packaging/languages.nsh` in step with `installer.nsi`. The English wizard serves both English regions. Maintain one complete English manual with native screenshots per platform. Identify English help in translated interfaces.
+
 ## Library format
 
 ### Location and access

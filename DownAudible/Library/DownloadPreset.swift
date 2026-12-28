@@ -80,7 +80,7 @@ enum DownloadPresetChoice: Codable, Equatable, Sendable {
 
     func name(in presets: [DownloadPreset]) -> String? {
         switch self {
-        case .builtIn(let item): item.name
+        case .builtIn(let item): tr(item.name)
         case .saved(let id): presets.first { $0.id == id }?.name
         }
     }

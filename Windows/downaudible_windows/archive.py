@@ -9,6 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from stat import S_ISREG
 
+from .localization import tr
 from .desktop import SEPARATOR
 from .archive_ascii import ascii_name
 from .media import PROTECTED_FORMATS, LocalAudio, check_cancel
@@ -55,7 +56,7 @@ def _folder_names(root, names):
     if sum(lengths) <= budget:
         return names
     if sum(min(length, 7) for length in lengths) > budget:
-        raise ArchiveError('The archive folder path is too long. Choose a shorter destination in Settings > Files.')
+        raise ArchiveError(tr('The archive folder path is too long. Choose a shorter destination in Settings > Files.'))
     limit = 7
     while sum(min(length, limit + 1) for length in lengths) <= budget:
         limit += 1
@@ -70,14 +71,14 @@ def available_path(directory, stem, extension, *, max_bytes=230, occupied=(), su
     directory = Path(directory).absolute()
     extension = str(extension).lower().lstrip('.')
     if not re.fullmatch(r'[a-z0-9]+', extension):
-        raise ArchiveError('The output file needs a valid extension.')
+        raise ArchiveError(tr('The output file needs a valid extension.'))
     limit = min(255, max(16, int(max_bytes))) - len(extension) - 1 - len(suffix.encode('utf-8'))
     if limit < 7:
-        raise ArchiveError('The filename limit is too short for this output format.')
+        raise ArchiveError(tr('The filename limit is too short for this output format.'))
     if os.name == 'nt':
         limit = min(limit, WINDOWS_PATH_UNITS - windows_path_units(directory) - windows_path_units(f'/{suffix}.{extension}'))
         if limit < 7:
-            raise ArchiveError('The output path is too long. Choose a shorter destination.')
+            raise ArchiveError(tr('The output path is too long. Choose a shorter destination.'))
     taken = {_path_key(path) for path in occupied}
     if not preview and directory.is_dir():
         taken.update(_path_key(entry) for entry in directory.iterdir())
@@ -89,7 +90,7 @@ def available_path(directory, stem, extension, *, max_bytes=230, occupied=(), su
         candidate = directory / name
         if _path_key(candidate) not in taken and (preview or not os.path.lexists(candidate)):
             return candidate
-    raise ArchiveError('DownAudible could not find an unused filename in the destination folder.')
+    raise ArchiveError(tr('DownAudible could not find an unused filename in the destination folder.'))
 
 
 def _valid_component(pattern: str) -> bool:
@@ -202,7 +203,7 @@ class ArchiveLayout:
 
     def _directory(self, values):
         if not self.is_valid:
-            raise ArchiveError(f'Check the folder and filename templates. Use one {SEPARATOR} between folder names.')
+            raise ArchiveError(tr("Check the folder and filename templates. Use one {0} between folder names.", tr(SEPARATOR)))
         root = self.root
         directory = root
         names = []
@@ -215,10 +216,10 @@ class ArchiveLayout:
         for name in _folder_names(root, names):
             candidate = directory / name
             if candidate.is_symlink() or candidate.is_junction():
-                raise ArchiveError('A symbolic link or junction inside the archive points to another location.')
+                raise ArchiveError(tr('A symbolic link or junction inside the archive points to another location.'))
             candidate = candidate.resolve()
             if not candidate.is_relative_to(root):
-                raise ArchiveError('The output path is outside the archive destination.')
+                raise ArchiveError(tr('The output path is outside the archive destination.'))
             directory = candidate
         return directory
 

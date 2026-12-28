@@ -9,6 +9,7 @@ from pathlib import Path
 
 import wx
 
+from .localization import tr
 from .desktop import FILE_MANAGER
 from .audible import MARKETPLACES, AudibleClient, AudibleError, demo_books, write_atomic
 from .audible_dialogs import (
@@ -58,20 +59,20 @@ IGNORED_TITLES = "Ignored Titles"
 TITLE_FILTER_RULES = {HIDDEN_TITLES: HIDDEN_BOOKS, IGNORED_TITLES: IGNORED_BOOKS}
 STATUS_ORDER = ("Not downloaded", "Incomplete", "Files missing", "Downloaded", "Matched", "Unavailable")
 STATUS_GROUPS = {
-    "All Audiobooks": "Compare saved audio with the titles Audible offers for download.",
-    "To Download": "These titles are available from Audible and still need a local copy.",
-    "Downloaded": "At least one complete audio copy is saved in your archive.",
-    "Matched": "Audio is available from a file or folder you linked to the Library.",
-    "Unavailable": "These titles need a local copy and Audible marks them as unavailable to download.",
-    "Ignored": "These titles are excluded from new audio downloads.",
+    "All Audiobooks": tr("Compare saved audio with the titles Audible offers for download."),
+    "To Download": tr("These titles are available from Audible and still need a local copy."),
+    "Downloaded": tr("At least one complete audio copy is saved in your archive."),
+    "Matched": tr("Audio is available from a file or folder you linked to the Library."),
+    "Unavailable": tr("These titles need a local copy and Audible marks them as unavailable to download."),
+    "Ignored": tr("These titles are excluded from new audio downloads."),
 }
-AVAILABILITY = {"podcastSeries": "Podcast series", "offlineRestricted": "Offline restricted", "unpublished": "Unpublished"}
+AVAILABILITY = {"podcastSeries": tr("Podcast series"), "offlineRestricted": tr("Offline restricted"), "unpublished": tr("Unpublished")}
 COLUMNS = (
-    ("Title", "title", 240), ("Author", "authors", 132), ("Narrator", "narrators", 133),
-    ("Download Status", "status", 133),
-    ("Series", "series", 130), ("Purchase Date", "purchaseDate", 115), ("Release Year", "releaseYear", 92),
-    ("Length", "durationSeconds", 85),
-    ("Account", "accountName", 145),
+    (tr("Title"), "title", 240), (tr("Author"), "authors", 132), (tr("Narrator"), "narrators", 133),
+    (tr("Download Status"), "status", 133),
+    (tr("Series"), "series", 130), (tr("Purchase Date"), "purchaseDate", 115), (tr("Release Year"), "releaseYear", 92),
+    (tr("Length"), "durationSeconds", 85),
+    (tr("Account"), "accountName", 145),
 )
 LEGACY_COLUMN_FIELDS = ("title", "authors", "narrators", "series", "purchaseDate", "releaseYear", "durationSeconds", "status")
 EXPORT_COLUMNS = (
@@ -84,7 +85,8 @@ EXPORT_COLUMNS = (
 )
 LIBRARY_ONLY_COLUMNS = (("Purchased", "purchaseDate"), ("PDF Available", "hasPDF"), ("Download Available", "isDownloadable"),
                         ("Account", "accountName"), ("Marketplace", "marketplace"), ("Audible Plus", "isAudiblePlus"), ("Tags", "tags"))
-EXPORT_FORMATS = ((".json", "JSON files"), (".csv", "CSV files"), (".tsv", "TSV files"), (".xlsx", "Excel workbooks"))
+EXPORT_FORMATS = ((".json", tr("JSON files")), (".csv", tr("CSV files")), (".tsv", tr("TSV files")),
+                  (".xlsx", tr("Excel workbooks")))
 
 
 def export_data(books, extension, *, wishlist=False):
@@ -112,11 +114,11 @@ def _spreadsheet_value(value):
 def export_dialog(parent, books, *, wishlist=False, title=None, extension=None):
     formats = [(suffix, label) for suffix, label in EXPORT_FORMATS if extension is None or extension == suffix]
     if not formats:
-        raise ValueError("Choose JSON, CSV, TSV, or Excel for export.")
+        raise ValueError(tr("Choose JSON, CSV, TSV, or Excel for export."))
     choices = [suffix for suffix, _label in formats]
     filenames = "|".join(f"{label} (*{suffix})|*{suffix}" for suffix, label in formats)
-    name = ("DownAudible Wish List" if wishlist else "DownAudible Library") + (extension or "")
-    with wx.FileDialog(parent, title or "Export Library", defaultFile=name, wildcard=filenames,
+    name = (tr("DownAudible Wish List") if wishlist else tr("DownAudible Library")) + (extension or "")
+    with wx.FileDialog(parent, title or tr("Export Library"), defaultFile=name, wildcard=filenames,
                        style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as dialog:
         if dialog.ShowModal() != wx.ID_OK:
             return
@@ -128,7 +130,7 @@ def export_dialog(parent, books, *, wishlist=False, title=None, extension=None):
         except OSError:
             show_error(parent, AudibleError("fileAccess"))
         except ValueError as error:
-            wx.MessageBox(str(error), "Could Not Export", wx.OK | wx.ICON_ERROR, parent)
+            wx.MessageBox(str(error), tr("Could Not Export"), wx.OK | wx.ICON_ERROR, parent)
 
 
 def selected_rows(control):
@@ -139,7 +141,7 @@ def selected_rows(control):
 
 
 class BookList(wx.ListCtrl):
-    def __init__(self, parent, *, name="Audiobooks", columns=COLUMNS, select_all_action=None):
+    def __init__(self, parent, *, name=tr("Audiobooks"), columns=COLUMNS, select_all_action=None):
         super().__init__(parent, style=wx.LC_REPORT | wx.LC_HRULES | wx.BORDER_SUNKEN, name=name)
         if wx.Platform == "__WXMSW__":
             self.SetLabel(name)
@@ -148,8 +150,12 @@ class BookList(wx.ListCtrl):
         self._cells = []
         self.select_all_action = select_all_action or self.select_all
         self.Bind(wx.EVT_CHAR_HOOK, self.on_key)
-        for index, (title, _, width) in enumerate(columns):
-            self.InsertColumn(index, title, width=self.FromDIP(width))
+        for index, (title, field, width) in enumerate(columns):
+            minimum = self.GetTextExtent(title).width + self.FromDIP(24)
+            if field == "status":
+                minimum = max(minimum, *(self.GetTextExtent(text).width + self.FromDIP(14)
+                                         for text in (tr("Files missing"), tr("Not downloaded"), tr("Downloaded"))))
+            self.InsertColumn(index, title, width=max(self.FromDIP(width), minimum))
 
     def set_books(self, books, status_for):
         rows = list(books)
@@ -214,7 +220,7 @@ class BookList(wx.ListCtrl):
 
 class LibraryFilterDialog(wx.Dialog):
     def __init__(self, parent, field, caption, current="", values=()):
-        super().__init__(parent, title=f"Filter by {caption}")
+        super().__init__(parent, title=tr("Filter by {0}", caption))
         self.field = field
         self.candidates = filter_candidates(values)
         self.value = None
@@ -225,17 +231,17 @@ class LibraryFilterDialog(wx.Dialog):
         accessible_name(self.condition, prompt)
         box.Add(self.condition, 0, wx.EXPAND | wx.ALL, self.FromDIP(12))
         suggested = wx.BoxSizer(wx.VERTICAL)
-        suggested.Add(wx.StaticText(self, label="Suggestions"), 0, wx.BOTTOM, self.FromDIP(6))
+        suggested.Add(wx.StaticText(self, label=tr("Suggestions")), 0, wx.BOTTOM, self.FromDIP(6))
         self.suggestions = wx.ListBox(self, style=wx.LB_SINGLE, size=self.FromDIP((-1, 112)))
-        accessible_name(self.suggestions, "Filter suggestions")
+        accessible_name(self.suggestions, tr("Filter suggestions"))
         suggested.Add(self.suggestions, 0, wx.EXPAND)
         self.suggestion_group = box.Add(suggested, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, self.FromDIP(12))
         box.AddStretchSpacer()
         if current:
-            box.Add(button(self, "Remove Filter", lambda: self.finish("")), 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, self.FromDIP(12))
+            box.Add(button(self, tr("Remove Filter"), lambda: self.finish("")), 0, wx.LEFT | wx.RIGHT | wx.BOTTOM, self.FromDIP(12))
         buttons = self.CreateSeparatedButtonSizer(wx.OK | wx.CANCEL)
         self.apply_button = self.FindWindowById(wx.ID_OK)
-        self.apply_button.SetLabel("Apply Filter")
+        self.apply_button.SetLabel(tr("Apply Filter"))
         self.apply_button.SetDefault()
         box.Add(buttons, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, self.FromDIP(12))
         self.SetSizer(box)
@@ -293,7 +299,7 @@ class LibraryFilterDialog(wx.Dialog):
 
 class LibraryPanel(AccountCatalogues, WorkspacePanel):
     def __init__(self, parent, frame):
-        super().__init__(parent, name="Library")
+        super().__init__(parent, name=tr("Library"))
         self.frame = frame
         self.client = AudibleClient(frame.resource_dir, frame.data_dir, demo=frame.demo)
         self.catalogue = Catalogue(frame.data_dir / "Library Snapshots")
@@ -313,7 +319,7 @@ class LibraryPanel(AccountCatalogues, WorkspacePanel):
         if frame.demo and not self.accounts:
             frame.settings["audible_accounts"] = [
                 {"id": "demo-account", "name": "Demo Account", "marketplace": "uk"},
-                {"id": "demo-account-2", "name": "Demo Account 2", "marketplace": "us"},
+                {"id": "demo-account-2", "name": tr("Demo Account 2"), "marketplace": "us"},
             ]
             frame.settings["audible_account"] = "demo-account"
         self.signed_in = self.is_signed_in(self.active_account_id)
@@ -324,35 +330,35 @@ class LibraryPanel(AccountCatalogues, WorkspacePanel):
         row_gap = self.FromDIP(4)
         toolbar_flags = wx.ALIGN_CENTER_VERTICAL | wx.RIGHT | wx.BOTTOM
         row = wx.WrapSizer(wx.HORIZONTAL, wx.REMOVE_LEADING_SPACES)
-        self.account = wx.Choice(self, name="Active Audible account")
+        self.account = wx.Choice(self, name=tr("Active Audible account"))
         self.account.Bind(wx.EVT_CHOICE, self.account_changed)
         row.Add(self.account, 0, toolbar_flags, row_gap)
-        row.Add(button(self, "Accounts…", self.manage_accounts), 0, toolbar_flags, row_gap)
-        self.refresh_button = button(self, "Refresh Library", self.refresh)
+        row.Add(button(self, tr("Accounts…"), self.manage_accounts), 0, toolbar_flags, row_gap)
+        self.refresh_button = button(self, tr("Refresh Library"), self.refresh)
         row.Add(self.refresh_button, 0, toolbar_flags, row_gap)
-        self.search = wx.SearchCtrl(self, name="Find in Library", style=wx.TE_PROCESS_ENTER)
-        accessible_name(self.search, "Find in Library")
+        self.search = wx.SearchCtrl(self, name=tr("Find in Library"), style=wx.TE_PROCESS_ENTER)
+        accessible_name(self.search, tr("Find in Library"))
         self.search.ShowCancelButton(True)
-        self.search.SetDescriptiveText("Find in Library")
+        self.search.SetDescriptiveText(tr("Find in Library"))
         self.search.Bind(wx.EVT_TEXT, lambda event: self.render())
         self.search.Bind(wx.EVT_SEARCHCTRL_CANCEL_BTN, lambda event: self.search.Clear())
         self.search.Bind(wx.EVT_TEXT_ENTER, self.focus_results)
-        self.account.SetToolTip("Browse one saved Audible account or all accounts together.")
-        self.refresh_button.SetToolTip("Load the latest titles in the current library view.")
-        self.search.SetToolTip("Search titles, authors, narrators, series, and ASINs.")
+        self.account.SetToolTip(tr("Browse one saved Audible account or all accounts together."))
+        self.refresh_button.SetToolTip(tr("Load the latest titles in the current library view."))
+        self.search.SetToolTip(tr("Search titles, authors, narrators, series, and ASINs."))
         row.Add(self.search, 1, wx.ALIGN_CENTER_VERTICAL | wx.BOTTOM, row_gap)
         top.Add(row, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, gap)
         actions = wx.WrapSizer(wx.HORIZONTAL, wx.REMOVE_LEADING_SPACES)
-        self.download_button = button(self, "Download Selected…", self.download_selection)
-        self.missing_button = button(self, "Download Missing…", self.download_missing)
-        self.sort_button = button(self, "Sort Library", self.show_sort)
-        self.filter_button = button(self, "Filter Library", self.show_filter)
-        self.actions_button = button(self, "Library Actions", self.show_actions)
-        self.download_button.SetToolTip("Review what to save for the selected audiobooks.")
-        self.missing_button.SetToolTip("Check for audiobooks without a complete saved or matched copy.")
-        self.sort_button.SetToolTip("Choose how the audiobooks are ordered.")
-        self.filter_button.SetToolTip("Narrow the library by metadata, tags, access, progress, download status, or visibility.")
-        self.actions_button.SetToolTip("Open library status, matching, export, and other library commands.")
+        self.download_button = button(self, tr("Download Selected…"), self.download_selection)
+        self.missing_button = button(self, tr("Download Missing…"), self.download_missing)
+        self.sort_button = button(self, tr("Sort Library"), self.show_sort)
+        self.filter_button = button(self, tr("Filter Library"), self.show_filter)
+        self.actions_button = button(self, tr("Library Actions"), self.show_actions)
+        self.download_button.SetToolTip(tr("Review what to save for the selected audiobooks."))
+        self.missing_button.SetToolTip(tr("Check for audiobooks without a complete saved or matched copy."))
+        self.sort_button.SetToolTip(tr("Choose how the audiobooks are ordered."))
+        self.filter_button.SetToolTip(tr("Narrow the library by metadata, tags, access, progress, download status, or visibility."))
+        self.actions_button.SetToolTip(tr("Open library status, matching, export, and other library commands."))
         for control in (self.download_button, self.missing_button, self.sort_button, self.filter_button, self.actions_button):
             actions.Add(control, 0, toolbar_flags, row_gap)
         top.Add(actions, 0, wx.EXPAND | wx.LEFT | wx.RIGHT, gap)
@@ -361,46 +367,46 @@ class LibraryPanel(AccountCatalogues, WorkspacePanel):
         filter_row.Add(self.filter_summary, 1, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, gap)
         self.title_filter_buttons = {}
         for scope, caption, help_text in (
-            (HIDDEN_TITLES, "Unhide", "Show the selected titles in the Library again."),
-            (IGNORED_TITLES, "Include", "Include the selected titles in future audio downloads."),
+            (HIDDEN_TITLES, tr("Unhide"), tr("Show the selected titles in the Library again.")),
+            (IGNORED_TITLES, tr("Include"), tr("Include the selected titles in future audio downloads.")),
         ):
             control = button(self, caption, lambda scope=scope: self.frame.guard(self.restore_filtered_titles, scope))
             control.SetToolTip(help_text)
             filter_row.Add(control, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, row_gap)
             self.title_filter_buttons[scope] = control
-        self.clear_filter_button = button(self, "Clear Filters", self.clear_filters)
+        self.clear_filter_button = button(self, tr("Clear Filters"), self.clear_filters)
         filter_row.Add(self.clear_filter_button)
         self.filter_row = top.Add(filter_row, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, gap)
         self.filter_row.Show(False)
-        self.sign_in_panel = wx.Panel(self, name="Connect Audible account")
+        self.sign_in_panel = wx.Panel(self, name=tr("Connect Audible account"))
         welcome = wx.BoxSizer(wx.VERTICAL)
-        heading = wx.StaticText(self.sign_in_panel, label="Your Audible Library")
+        heading = wx.StaticText(self.sign_in_panel, label=tr("Your Audible Library"))
         heading.SetFont(heading.GetFont().Scale(1.25).Bold())
         welcome.AddStretchSpacer()
         welcome.Add(heading, 0, wx.ALIGN_CENTER | wx.BOTTOM, gap)
-        self.sign_in_message = "Sign in to see your audiobooks and choose what to download."
+        self.sign_in_message = tr("Sign in to see your audiobooks and choose what to download.")
         self.sign_in_note = wx.StaticText(self.sign_in_panel, label=self.sign_in_message, style=wx.ALIGN_CENTER)
         welcome.Add(self.sign_in_note, 0, wx.EXPAND | wx.BOTTOM, self.FromDIP(16))
-        self.connect_button = button(self.sign_in_panel, "Sign In…", self.reconnect)
+        self.connect_button = button(self.sign_in_panel, tr("Sign In…"), self.reconnect)
         welcome.Add(self.connect_button, 0, wx.ALIGN_CENTER | wx.BOTTOM, self.FromDIP(6))
-        welcome.Add(button(self.sign_in_panel, "Import Account…", self.import_account), 0, wx.ALIGN_CENTER)
+        welcome.Add(button(self.sign_in_panel, tr("Import Account…"), self.import_account), 0, wx.ALIGN_CENTER)
         welcome.AddStretchSpacer()
         self.sign_in_panel.SetSizer(welcome)
         top.Add(self.sign_in_panel, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, gap)
         self.load_error_panel = wx.Panel(self)
         load_error = wx.BoxSizer(wx.VERTICAL)
-        heading = wx.StaticText(self.load_error_panel, label="Could Not Load Library")
+        heading = wx.StaticText(self.load_error_panel, label=tr("Could Not Load Library"))
         heading.SetFont(heading.GetFont().Bold())
         self.load_error = wx.StaticText(self.load_error_panel)
-        self.retry_button = button(self.load_error_panel, "Retry", self.refresh)
-        self.retry_button.SetToolTip("Try to load the active Audible account’s library again.")
+        self.retry_button = button(self.load_error_panel, tr("Retry"), self.refresh)
+        self.retry_button.SetToolTip(tr("Try to load the active Audible account’s library again."))
         load_error.AddStretchSpacer()
         for control in (heading, self.load_error, self.retry_button):
             load_error.Add(control, 0, wx.ALIGN_CENTER | wx.ALL, self.FromDIP(8))
         load_error.AddStretchSpacer()
         self.load_error_panel.SetSizer(load_error)
         top.Add(self.load_error_panel, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, gap)
-        self.list = BookList(self, name="Audible Library", select_all_action=self.select_all)
+        self.list = BookList(self, name=tr("Audible Library"), select_all_action=self.select_all)
         self.list.SetMinSize(self.FromDIP((100, 100)))
         self.list.Bind(wx.EVT_LIST_COL_CLICK, self.column_clicked)
         self.list.Bind(wx.EVT_LIST_ITEM_SELECTED, lambda event: self.update_status())
@@ -413,7 +419,7 @@ class LibraryPanel(AccountCatalogues, WorkspacePanel):
                 self.list.SetColumnsOrder(order)
             self.list.Bind(wx.EVT_KILL_FOCUS, self.save_columns_on_focus)
         top.Add(self.list, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, gap)
-        self.status = wx.StaticText(self, label=" ", name="Library status")
+        self.status = wx.StaticText(self, label=" ", name=tr("Library status"))
         top.Add(self.status, 0, wx.EXPAND | wx.ALL, gap)
         self.set_content(top)
         self.Bind(wx.EVT_SIZE, self.resize_messages)
@@ -433,14 +439,14 @@ class LibraryPanel(AccountCatalogues, WorkspacePanel):
         accounts = self.accounts
         labels = [item["name"] for item in accounts]
         self.all_accounts = self.all_accounts and len(accounts) > 1
-        self.account.Set([*labels, "All Accounts"] if len(accounts) > 1 else labels or [NO_ACCOUNTS])
+        self.account.Set([*labels, tr("All Accounts")] if len(accounts) > 1 else labels or [NO_ACCOUNTS])
         width = min(self.account.GetBestSize().width, self.FromDIP(185))
         self.account.SetMinSize((width, -1))
         index = len(accounts) if self.all_accounts else next(
             (index for index, item in enumerate(accounts) if item["id"] == self.active_account_id), 0)
         self.account.SetSelection(index)
         self.account.Enable(bool(accounts))
-        accessible_name(self.account, "Library account view" if accounts else NO_ACCOUNTS)
+        accessible_name(self.account, tr("Library account view") if accounts else NO_ACCOUNTS)
         account_column = len(COLUMNS) - 1
         self.list.SetColumnWidth(account_column, self.FromDIP(COLUMNS[-1][2]) if self.all_accounts else 0)
         if wx.Platform == "__WXMSW__":
@@ -525,14 +531,19 @@ class LibraryPanel(AccountCatalogues, WorkspacePanel):
 
     def update_filter_summary(self):
         if self.filters:
-            predicates = [f'{title} “{self.filters[field]}”' for title, field in FILTER_FIELDS.items()
-                          if field in self.filters]
-            summary = "Active filters: " + ", ".join(predicates)
+            predicates = []
+            for title, field in FILTER_FIELDS.items():
+                if field in self.filters:
+                    value = self.filters[field]
+                    if field in ("visibility", "access", "status", "listeningProgress"):
+                        value = tr(value)
+                    predicates.append(f'{tr(title)} “{value}”')
+            summary = tr("Active filters: ") + ", ".join(predicates)
             self.filter_summary.SetLabel(summary)
             self.filter_summary.SetToolTip(summary)
-            self.filter_button.SetLabel(f"Filter Library ({len(self.filters)})")
+            self.filter_button.SetLabel(tr("Filter Library ({0})", len(self.filters)))
         else:
-            self.filter_button.SetLabel("Filter Library")
+            self.filter_button.SetLabel(tr("Filter Library"))
         show = self.browsing and bool(self.filters)
         changed = self.filter_row.IsShown() != show
         if changed:
@@ -549,7 +560,7 @@ class LibraryPanel(AccountCatalogues, WorkspacePanel):
         total = self._unfiltered_count
         shown = len(self.list.rows)
         total_label = f"{shown} of {total}" if shown != total else str(total)
-        status = self._fetch_message or f"{total_label} audiobooks   |   {len(selected)} selected   |   {self._missing_count} to download"
+        status = self._fetch_message or tr("{0} audiobooks   |   {1} selected   |   {2} to download", total_label, len(selected), self._missing_count)
         if not self._fetch_message and not self.all_accounts and self.catalogue.get(self.active_account_id):
             status += f"   |   {refresh_label(self.catalogue.get(self.active_account_id))}"
         self._status_message = status
@@ -561,11 +572,11 @@ class LibraryPanel(AccountCatalogues, WorkspacePanel):
         queue = getattr(self.frame, "queue", None)
         active = queue is not None and queue.pending
         adding = active and self.frame.can_add_downloads()
-        caption = "Add Selected to Queue…" if adding else "Download Selected…"
+        caption = tr("Add Selected to Queue…") if adding else tr("Download Selected…")
         if self.download_button.GetLabel() != caption:
             self.download_button.SetLabel(caption)
-            self.download_button.SetToolTip("Add books using the current batch’s options." if adding else
-                                            "Review what to save for the selected audiobooks.")
+            self.download_button.SetToolTip(tr("Add books using the current batch’s options.") if adding else
+                                            tr("Review what to save for the selected audiobooks."))
             self.Layout()
         eligible = self.frame.download_queue_additions(selected) if adding else self.frame.downloadable_books(selected, audio=False)
         self.download_button.Enable(bool(eligible) and (adding or not active))
@@ -656,11 +667,11 @@ class LibraryPanel(AccountCatalogues, WorkspacePanel):
             missing = sorted({path.name for path in self.frame.missing_output_files(book)}, key=str.casefold)
             if missing:
                 count = len(missing)
-                noun = "file" if count == 1 else "files"
-                status = f"{count} {noun} missing: {', '.join(missing)}"
+                status = (tr("1 file missing: {0}", missing[0]) if count == 1 else
+                          tr("{0} files missing: {1}", count, ", ".join(missing)))
         if book_has_rule(self.frame.settings, IGNORED_BOOKS, book):
-            return "Ignored" if status == "Not downloaded" else f"Ignored · {status}"
-        return status
+            return tr("Ignored") if status == "Not downloaded" else tr("Ignored · {0}", tr(status))
+        return tr(status)
 
     def set_sort(self, key, reverse=False):
         self.sort_field, self.sort_reverse = key, reverse
@@ -723,15 +734,15 @@ class LibraryPanel(AccountCatalogues, WorkspacePanel):
                 menu.Bind(wx.EVT_MENU, lambda event, key=field: self.set_sort(key, self.sort_reverse), item)
             menu.AppendSeparator()
             orders = {
-                "purchaseDate": ("Oldest First", "Newest First"),
-                "releaseYear": ("Oldest First", "Newest First"),
-                "durationSeconds": ("Shortest First", "Longest First"),
-            }.get(self.sort_field, ("A to Z", "Z to A"))
+                "purchaseDate": (tr("Oldest First"), tr("Newest First")),
+                "releaseYear": (tr("Oldest First"), tr("Newest First")),
+                "durationSeconds": (tr("Shortest First"), tr("Longest First")),
+            }.get(self.sort_field, (tr("A to Z"), tr("Z to A")))
             for direction, title in enumerate(orders):
                 item = menu.AppendCheckItem(wx.ID_ANY, title)
                 item.Check(bool(direction) == self.sort_reverse)
                 menu.Bind(wx.EVT_MENU, lambda event, reverse=bool(direction): self.set_sort(self.sort_field, reverse), item)
-            self._menu_action(menu, "Reverse Sort Order", self.reverse_sort)
+            self._menu_action(menu, tr("Reverse Sort Order"), self.reverse_sort)
             self.sort_button.PopupMenu(menu)
         finally:
             menu.Destroy()
@@ -744,23 +755,24 @@ class LibraryPanel(AccountCatalogues, WorkspacePanel):
             for title, field in FILTER_FIELDS.items():
                 if field in {"status", "access", "listeningProgress", "visibility"}:
                     continue
+                title = tr(title)
                 current = self.filters.get(field)
                 item = menu.Append(wx.ID_ANY, f"{title} ({current})…" if current else f"{title}…")
                 menu.Bind(wx.EVT_MENU, lambda event, key=field, caption=title: self.edit_filter(key, caption), item)
             for caption, field, default, values in (
-                ("Download Status", "status", "Any Download Status", STATUS_ORDER),
-                ("Access", "access", "Any Access", ACCESS),
-                ("Listening Progress", "listeningProgress", "Any Listening Progress", PROGRESS),
-                ("Visibility", "visibility", "Visible Titles", tuple(TITLE_FILTER_RULES)),
+                (tr("Download Status"), "status", tr("Any Download Status"), STATUS_ORDER),
+                (tr("Access"), "access", tr("Any Access"), ACCESS),
+                (tr("Listening Progress"), "listeningProgress", tr("Any Listening Progress"), PROGRESS),
+                (tr("Visibility"), "visibility", tr("Visible Titles"), tuple(TITLE_FILTER_RULES)),
             ):
                 options = wx.Menu()
                 for value in ("", *values):
-                    item = options.AppendCheckItem(wx.ID_ANY, value or default)
+                    item = options.AppendCheckItem(wx.ID_ANY, tr(value) if value else default)
                     item.Check(self.filters.get(field, "") == value)
                     options.Bind(wx.EVT_MENU, lambda event, key=field, selected=value: self.set_filter(key, selected), item)
                 menu.AppendSubMenu(options, caption)
             menu.AppendSeparator()
-            self._menu_action(menu, "Clear Filters", self.clear_filters, bool(self.filters))
+            self._menu_action(menu, tr("Clear Filters"), self.clear_filters, bool(self.filters))
             self.filter_button.PopupMenu(menu)
         finally:
             menu.Destroy()
@@ -792,7 +804,7 @@ class LibraryPanel(AccountCatalogues, WorkspacePanel):
     def export_books(self, visible=False, extension=None):
         books = self.visible_books() if visible else self.books
         if books:
-            export_dialog(self, books, title="Export Visible Results" if visible else "Export Library", extension=extension)
+            export_dialog(self, books, title=tr("Export Visible Results") if visible else tr("Export Library"), extension=extension)
 
     def export_to_goodreads(self, books=None):
         from .reading_views import GoodreadsDialog
@@ -822,24 +834,24 @@ class LibraryPanel(AccountCatalogues, WorkspacePanel):
             self._menu_action(menu, name.replace("&", "&&"), lambda selected=name: self.apply_saved_view(selected), self.browsing)
         if saved:
             menu.AppendSeparator()
-        self._menu_action(menu, "Save Current View…", self.save_current_view, self.browsing)
-        self._menu_action(menu, "Manage Saved Views…", self.manage_saved_views, bool(saved))
+        self._menu_action(menu, tr("Save Current View…"), self.save_current_view, self.browsing)
+        self._menu_action(menu, tr("Manage Saved Views…"), self.manage_saved_views, bool(saved))
 
     def save_current_view(self):
         saved = self.saved_views()
-        name = self.prompt_view_name("Save Current View", saved)
+        name = self.prompt_view_name(tr("Save Current View"), saved)
         if name:
             saved[name] = {"search": self.search.GetValue(), "filters": dict(self.filters),
                            "sort": self.sort_field, "reverse": self.sort_reverse}
             self.save_views(saved)
 
     def prompt_view_name(self, title, saved, current=""):
-        with wx.TextEntryDialog(self, "Enter a name for this library view.", title, value=current) as dialog:
+        with wx.TextEntryDialog(self, tr("Enter a name for this library view."), title, value=current) as dialog:
             if dialog.ShowModal() != wx.ID_OK:
                 return ""
             name = " ".join(dialog.GetValue().split())
         if not name or len(name) > 72 or any(key != current and key.casefold() == name.casefold() for key in saved):
-            raise ValueError("Enter a unique view name with up to 72 characters.")
+            raise ValueError(tr("Enter a unique view name with up to 72 characters."))
         return name
 
     def apply_saved_view(self, name):
@@ -856,18 +868,18 @@ class LibraryPanel(AccountCatalogues, WorkspacePanel):
         saved = self.saved_views()
         if not saved:
             return
-        with wx.SingleChoiceDialog(self, "Choose a saved view.", "Manage Saved Views", sorted(saved, key=str.casefold)) as dialog:
+        with wx.SingleChoiceDialog(self, tr("Choose a saved view."), tr("Manage Saved Views"), sorted(saved, key=str.casefold)) as dialog:
             if dialog.ShowModal() != wx.ID_OK:
                 return
             selected = dialog.GetStringSelection()
-        with wx.MessageDialog(self, f"Choose how to manage “{selected}”.", "Manage Saved Views",
+        with wx.MessageDialog(self, tr("Choose how to manage “{0}”.", selected), tr("Manage Saved Views"),
                               wx.YES_NO | wx.CANCEL | wx.CANCEL_DEFAULT) as actions:
-            actions.SetYesNoLabels("Rename…", "Delete")
+            actions.SetYesNoLabels(tr("Rename…"), tr("Delete"))
             choice = actions.ShowModal()
         if choice == wx.ID_CANCEL:
             return
         if choice == wx.ID_YES:
-            name = self.prompt_view_name("Rename Saved View", saved, selected)
+            name = self.prompt_view_name(tr("Rename Saved View"), saved, selected)
             if not name or name == selected:
                 return
             saved[name] = saved[selected]
@@ -887,8 +899,8 @@ class LibraryPanel(AccountCatalogues, WorkspacePanel):
         if not books:
             return
         current = ", ".join(books[0].get("tags", [])) if len(books) == 1 else ""
-        with wx.TextEntryDialog(self, "Enter comma-separated tags for the selected books. Clear the field to remove tags.",
-                                "Tags", value=current) as dialog:
+        with wx.TextEntryDialog(self, tr("Enter comma-separated tags for the selected books. Clear the field to remove tags."),
+                                tr("Tags"), value=current) as dialog:
             if dialog.ShowModal() != wx.ID_OK:
                 return
             tags = parse_tags(dialog.GetValue())
@@ -935,7 +947,7 @@ class LibraryPanel(AccountCatalogues, WorkspacePanel):
 
     def reset_book_rule_confirmations(self):
         self.save_organisation(SKIP_CONFIRMATIONS, {})
-        self.frame.set_status("Library confirmations reset.")
+        self.frame.set_status(tr("Library confirmations reset."))
 
     def pending_backup_entries(self):
         rows = []
@@ -955,17 +967,17 @@ class LibraryPanel(AccountCatalogues, WorkspacePanel):
                     continue
                 ready = False
                 if asin in ignored:
-                    status = "Ignored for downloads"
+                    status = tr("Ignored for downloads")
                 elif (owner, asin) in transfers:
-                    status = "In download queue"
+                    status = tr("In download queue")
                 elif not signed_in:
-                    status = "Sign in to download"
+                    status = tr("Sign in to download")
                 elif book is None:
-                    status = "Not in current library"
+                    status = tr("Not in current library")
                 elif not book.get("isDownloadable", True):
                     status = "Unavailable"
                 else:
-                    ready, status = True, "Ready to download"
+                    ready, status = True, tr("Ready to download")
                 rows.append({"_account_id": owner, "asin": asin, "title": title, "accountName": account["name"],
                              "status": status, "ready": ready, "book": book})
             if complete:
@@ -993,7 +1005,7 @@ class LibraryPanel(AccountCatalogues, WorkspacePanel):
             try:
                 self.catalogue.clear_pending(owner, asins, persist=not self.frame.demo)
             except OSError as error:
-                self.frame.set_status(f"Could not update new titles: {error}")
+                self.frame.set_status(tr("Could not update new titles: {0}", error))
 
     def dismiss_pending_backups(self, entries):
         grouped = {}
@@ -1005,7 +1017,7 @@ class LibraryPanel(AccountCatalogues, WorkspacePanel):
 
     def queue_pending_backups(self, entries):
         if self.frame.queue.pending:
-            self.frame.set_status("Wait for the current batch before downloading new titles.")
+            self.frame.set_status(tr("Wait for the current batch before downloading new titles."))
             return False
         selected = {book_identity(entry) for entry in entries}
         books = [entry["book"] for entry in self.pending_backup_entries()
@@ -1021,16 +1033,16 @@ class LibraryPanel(AccountCatalogues, WorkspacePanel):
             dialog.ShowModal()
 
     def library_changes_dialog(self):
-        dialog = wx.Dialog(self, title="Library Changes", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        dialog = wx.Dialog(self, title=tr("Library Changes"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         layout = wx.BoxSizer(wx.VERTICAL)
-        rows = report_list(dialog, "Library changes", (("Account", 155), ("Last successful refresh", 175),
-                                                      ("Change", 135), ("Title", 220)), fill=3)
+        rows = report_list(dialog, tr("Library changes"), ((tr("Account"), 155), (tr("Last successful refresh"), 175),
+                                                      (tr("Change"), 135), (tr("Title"), 220)), fill=3)
         for account in self.accounts:
             entry = self.catalogue.get(account["id"])
             changes = entry.get("changes", []) if entry else []
-            for change in changes or [{"change": "No changes" if entry else "Awaiting refresh", "title": ""}]:
+            for change in changes or [{"change": tr("No changes") if entry else tr("Awaiting refresh"), "title": ""}]:
                 index = rows.InsertItem(rows.GetItemCount(), account["name"])
-                for column, text in enumerate((refresh_label(entry, ""), change["change"], change["title"]), 1):
+                for column, text in enumerate((refresh_label(entry, ""), tr(change["change"]), change["title"]), 1):
                     rows.SetItem(index, column, text)
         layout.Add(rows, 1, wx.EXPAND | wx.ALL, dialog.FromDIP(12))
         def new_titles():
@@ -1038,10 +1050,10 @@ class LibraryPanel(AccountCatalogues, WorkspacePanel):
                 dialog.EndModal(wx.ID_OK)
 
         actions = wx.WrapSizer(wx.HORIZONTAL, 0)
-        actions.Add(button(dialog, "Download New Titles…", lambda: self.frame.guard(new_titles)),
+        actions.Add(button(dialog, tr("Download New Titles…"), lambda: self.frame.guard(new_titles)),
                     0, wx.RIGHT, dialog.FromDIP(8))
         actions.AddStretchSpacer()
-        close = button(dialog, "Close", lambda: dialog.EndModal(wx.ID_CLOSE))
+        close = button(dialog, tr("Close"), lambda: dialog.EndModal(wx.ID_CLOSE))
         dialog.SetEscapeId(close.GetId())
         actions.Add(close)
         layout.Add(actions, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, dialog.FromDIP(12))
@@ -1058,7 +1070,7 @@ class LibraryPanel(AccountCatalogues, WorkspacePanel):
             return available[0] if available else None
         choices = [f'{account["name"]} ({MARKETPLACES.get(account["marketplace"], account["marketplace"])})'
                    for account in available]
-        with wx.SingleChoiceDialog(self, "Choose an Audible account.", title, choices) as dialog:
+        with wx.SingleChoiceDialog(self, tr("Choose an Audible account."), title, choices) as dialog:
             if dialog.ShowModal() == wx.ID_OK:
                 return available[dialog.GetSelection()]
         return None
@@ -1085,7 +1097,7 @@ class LibraryPanel(AccountCatalogues, WorkspacePanel):
     def show_quality_audit(self):
         from .insights import show_quality_audit
 
-        account = self.choose_insight_account("Check for Better-Quality Audio")
+        account = self.choose_insight_account(tr("Check for Better-Quality Audio"))
         if account:
             books = [book for book in self.books if profile_id(book, self.active_account_id) == account["id"]]
             available = [(book, paths) for book in books if (paths := self.frame.files_for_book(book))]
@@ -1141,15 +1153,15 @@ class LibraryPanel(AccountCatalogues, WorkspacePanel):
     def populate_folder_actions(self, menu):
         folder = self.frame.matched_folder()
         from .audio_import_views import review
-        self._menu_action(menu, "Import Audiobooks from Folder…", self.frame.import_folder,
+        self._menu_action(menu, tr("Import Audiobooks from Folder…"), self.frame.import_folder,
                           self.browsing and not self.all_accounts)
-        self._menu_action(menu, "Re-scan Files for Changes", lambda: review(self.frame),
+        self._menu_action(menu, tr("Re-scan Files for Changes"), lambda: review(self.frame),
                           self.browsing and not self.all_accounts)
         if folder is None:
             return
-        self._menu_action(menu, f"Show Matched Folder in {FILE_MANAGER}", lambda: self.frame.open_file(folder),
+        self._menu_action(menu, tr("Show Matched Folder in {0}", tr(FILE_MANAGER)), lambda: self.frame.open_file(folder),
                           self.signed_in and folder is not None and folder.is_dir())
-        self._menu_action(menu, "Stop Matching This Folder", self.frame.stop_matching_folder,
+        self._menu_action(menu, tr("Stop Matching This Folder"), self.frame.stop_matching_folder,
                           self.signed_in and folder is not None)
 
     def populate_selected_book_actions(self, menu, books, *, title_rules=True):
@@ -1158,68 +1170,68 @@ class LibraryPanel(AccountCatalogues, WorkspacePanel):
         owners = {profile_id(selected, self.active_account_id) for selected in books}
         active_only = owners == {self.active_account_id}
         from .maintenance_views import edit_metadata
-        self._menu_action(menu, "Edit Metadata…", lambda: self.frame.guard(edit_metadata, self.frame, book), book is not None and active_only)
-        self._menu_action(menu, "Edit Book…", lambda: self.frame.media_views.edit(book), book is not None and active_only)
+        self._menu_action(menu, tr("Edit Metadata…"), lambda: self.frame.guard(edit_metadata, self.frame, book), book is not None and active_only)
+        self._menu_action(menu, tr("Edit Book…"), lambda: self.frame.media_views.edit(book), book is not None and active_only)
         if book is not None:
-            self._menu_action(menu, "Manage Book Files…", lambda: self.frame.book_files.show(book))
-        caption = "Change Matched Files…" if matches else "Match to Audio Files…"
+            self._menu_action(menu, tr("Manage Book Files…"), lambda: self.frame.book_files.show(book))
+        caption = tr("Change Matched Files…") if matches else tr("Match to Audio Files…")
         self._menu_action(menu, caption, lambda: self.frame.match_files(books), book is not None and active_only)
-        self._menu_action(menu, "Remove File Match", lambda: self.frame.remove_matches(books), bool(matches) and active_only)
+        self._menu_action(menu, tr("Remove File Match"), lambda: self.frame.remove_matches(books), bool(matches) and active_only)
         if book is not None:
             signed_in = self.is_signed_in(profile_id(book, self.active_account_id))
-            self._menu_action(menu, "Check This Title…", lambda: self.show_title_check(book), signed_in)
-            self._menu_action(menu, "View Annotations…", lambda: self.show_annotations(book), signed_in)
-        self._menu_action(menu, "Tags…", lambda: self.edit_tags(books), bool(books))
+            self._menu_action(menu, tr("Check This Title…"), lambda: self.show_title_check(book), signed_in)
+            self._menu_action(menu, tr("View Annotations…"), lambda: self.show_annotations(book), signed_in)
+        self._menu_action(menu, tr("Tags…"), lambda: self.edit_tags(books), bool(books))
         if title_rules:
             self.populate_title_rule_actions(menu, books)
-        self._menu_action(menu, "Export Selected to Goodreads…", lambda: self.export_to_goodreads(books), bool(books))
+        self._menu_action(menu, tr("Export Selected to Goodreads…"), lambda: self.export_to_goodreads(books), bool(books))
         files = sorted({path for selected in books for path in self.frame.files_for_book(selected) if path.is_file()})
         cue_files = [path for path in files if supports_cue(path)]
         if book is not None and len(cue_files) == 1:
-            self._menu_action(menu, "Export CUE Sheet…", lambda: self.frame.media_views.export_cue(cue_files[0]),
+            self._menu_action(menu, tr("Export CUE Sheet…"), lambda: self.frame.media_views.export_cue(cue_files[0]),
                               not self.frame.media_views.cue_work.running)
-        self._menu_action(menu, f"Show Audio in {FILE_MANAGER}", lambda: self.open_paths(files, self.frame.show_file), bool(files))
-        self._menu_action(menu, "Open Audio in Default Player", lambda: self.open_paths(files, self.frame.open_file), bool(files))
-        self._menu_action(menu, "Copy to Device or Drive…", lambda: self.frame.archive_tools.copy_to_device(books),
+        self._menu_action(menu, tr("Show Audio in {0}", tr(FILE_MANAGER)), lambda: self.open_paths(files, self.frame.show_file), bool(files))
+        self._menu_action(menu, tr("Open Audio in Default Player"), lambda: self.open_paths(files, self.frame.open_file), bool(files))
+        self._menu_action(menu, tr("Copy to Device or Drive…"), lambda: self.frame.archive_tools.copy_to_device(books),
                           bool(books))
         menu.AppendSeparator()
-        self._menu_action(menu, "Copy Title", lambda: self.copy_value(books, "title"), book is not None)
-        self._menu_action(menu, "Copy ASINs" if len(books) > 1 else "Copy ASIN",
+        self._menu_action(menu, tr("Copy Title"), lambda: self.copy_value(books, "title"), book is not None)
+        self._menu_action(menu, tr("Copy ASINs") if len(books) > 1 else tr("Copy ASIN"),
                           lambda: self.copy_value(books, "asin"), bool(books))
 
     def populate_account_actions(self, menu):
-        self._menu_action(menu, "Add Account…" if self.signed_in else "Sign In…", self.connect_account)
-        self._menu_action(menu, "Import Account…", self.import_account)
-        self._menu_action(menu, "Sign Out", self.sign_out_active, self.signed_in and self.can_remove_accounts())
+        self._menu_action(menu, tr("Add Account…") if self.signed_in else tr("Sign In…"), self.connect_account)
+        self._menu_action(menu, tr("Import Account…"), self.import_account)
+        self._menu_action(menu, tr("Sign Out"), self.sign_out_active, self.signed_in and self.can_remove_accounts())
 
     def show_actions(self):
         menu = wx.Menu()
         try:
             signed_in = self.is_signed_in(self.active_account_id)
-            self._menu_action(menu, "Find in Library", self.focus_search, self.browsing)
-            self._menu_action(menu, "Refresh All Accounts", lambda: self.refresh(all_accounts=True), bool(self.accounts))
-            self._menu_action(menu, "Library Changes…", self.show_library_changes, bool(self.accounts))
-            self._menu_action(menu, "Download New Titles…", self.show_pending_backups, bool(self.accounts))
+            self._menu_action(menu, tr("Find in Library"), self.focus_search, self.browsing)
+            self._menu_action(menu, tr("Refresh All Accounts"), lambda: self.refresh(all_accounts=True), bool(self.accounts))
+            self._menu_action(menu, tr("Library Changes…"), self.show_library_changes, bool(self.accounts))
+            self._menu_action(menu, tr("Download New Titles…"), self.show_pending_backups, bool(self.accounts))
             saved = wx.Menu()
             self.populate_saved_views(saved)
-            menu.AppendSubMenu(saved, "Saved Views")
+            menu.AppendSubMenu(saved, tr("Saved Views"))
             menu.AppendSeparator()
             self.populate_folder_actions(menu)
-            self._menu_action(menu, "Verify and Repair Archive…", self.frame.media_views.verify, signed_in and not self.all_accounts)
-            self._menu_action(menu, "Export Archive Index…", self.frame.archive_tools.export_index, signed_in)
-            self._menu_action(menu, "Open Archive…", self.frame.archive_tools.open_archive)
-            self._menu_action(menu, "Repair from Backup…", self.frame.archive_tools.repair_from_backup)
+            self._menu_action(menu, tr("Verify and Repair Archive…"), self.frame.media_views.verify, signed_in and not self.all_accounts)
+            self._menu_action(menu, tr("Export Archive Index…"), self.frame.archive_tools.export_index, signed_in)
+            self._menu_action(menu, tr("Open Archive…"), self.frame.archive_tools.open_archive)
+            self._menu_action(menu, tr("Repair from Backup…"), self.frame.archive_tools.repair_from_backup)
             menu.AppendSeparator()
-            self._menu_action(menu, "Export Library…", self.export_books, bool(self.books))
-            self._menu_action(menu, "Export Visible Results…", lambda: self.export_books(True), bool(self.list.rows))
-            self._menu_action(menu, "Export Visible Results to Goodreads…", self.export_to_goodreads, bool(self.list.rows))
-            self._menu_action(menu, "Library Status…", self.show_library_status)
-            self._menu_action(menu, "Audible Tools…", self.audible_tools, signed_in)
-            self._menu_action(menu, "Download Missing PDFs…", self.frame.request_missing_pdfs, bool(self.books))
+            self._menu_action(menu, tr("Export Library…"), self.export_books, bool(self.books))
+            self._menu_action(menu, tr("Export Visible Results…"), lambda: self.export_books(True), bool(self.list.rows))
+            self._menu_action(menu, tr("Export Visible Results to Goodreads…"), self.export_to_goodreads, bool(self.list.rows))
+            self._menu_action(menu, tr("Library Status…"), self.show_library_status)
+            self._menu_action(menu, tr("Audible Tools…"), self.audible_tools, signed_in)
+            self._menu_action(menu, tr("Download Missing PDFs…"), self.frame.request_missing_pdfs, bool(self.books))
             if books := self.selected_books():
                 selected = wx.Menu()
                 self.populate_selected_book_actions(selected, books, title_rules=False)
-                menu.AppendSubMenu(selected, "Selected Books")
+                menu.AppendSubMenu(selected, tr("Selected Books"))
             self.actions_button.PopupMenu(menu)
         finally:
             menu.Destroy()
@@ -1245,15 +1257,15 @@ class LibraryPanel(AccountCatalogues, WorkspacePanel):
             downloadable = self.frame.downloadable_books(books)
             if self.frame.can_add_downloads():
                 additions = self.frame.download_queue_additions(books)
-                self._menu_action(menu, "Add Selected to Queue…", lambda: self.frame.review_add(additions), bool(additions))
+                self._menu_action(menu, tr("Add Selected to Queue…"), lambda: self.frame.review_add(additions), bool(additions))
             else:
                 ready = bool(downloadable) and not self.frame.queue.pending
                 can_review = bool(self.frame.downloadable_books(books, audio=False)) and not self.frame.queue.pending
-                self._menu_action(menu, "Download Selected", lambda: self.frame.request_selected_downloads(books), ready)
-                self._menu_action(menu, "Download Selected As…", lambda: self.frame.review_download(books), can_review)
+                self._menu_action(menu, tr("Download Selected"), lambda: self.frame.request_selected_downloads(books), ready)
+                self._menu_action(menu, tr("Download Selected As…"), lambda: self.frame.review_download(books), can_review)
                 partial = any(book.get("isDownloadable") and self.frame.has_incomplete_download(book)
                               for book in self.frame.downloadable_books(books, audio=True))
-                self._menu_action(menu, "Restart Incomplete Downloads…", self.restart_selected_downloads,
+                self._menu_action(menu, tr("Restart Incomplete Downloads…"), self.restart_selected_downloads,
                                   partial and not self.frame.queue.pending)
             menu.AppendSeparator()
             self.populate_selected_book_actions(menu, books)
@@ -1334,20 +1346,20 @@ class LibraryPanel(AccountCatalogues, WorkspacePanel):
 
 class LibraryStatusDialog(wx.Dialog):
     def __init__(self, parent, library):
-        super().__init__(parent, title="Library Status", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        super().__init__(parent, title=tr("Library Status"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.library = library
         self.sort_field, self.sort_reverse = "title", False
-        self.statuses = wx.ListBox(self, choices=list(STATUS_GROUPS), name="Library status categories",
+        self.statuses = wx.ListBox(self, choices=list(map(tr, STATUS_GROUPS)), name=tr("Library status categories"),
                                    size=self.FromDIP((170, -1)))
         self.statuses.SetSelection(0)
         self.statuses.Bind(wx.EVT_LISTBOX, lambda event: self.render())
-        self.list = BookList(self, name="Library status books", columns=(
-            ("Title", "title", 177), ("Author", "authors", 107), ("Local Audio", "status", 113),
-            ("Audible Download", "availability", 125), ("Transfer", "transfer", 80),
+        self.list = BookList(self, name=tr("Library status books"), columns=(
+            (tr("Title"), "title", 177), (tr("Author"), "authors", 107), (tr("Local Audio"), "status", 113),
+            (tr("Audible Download"), "availability", 125), (tr("Transfer"), "transfer", 80),
         ))
         self.list.SetMinSize(self.FromDIP((120, 100)))
         self.list.Bind(wx.EVT_LIST_COL_CLICK, self.sort_column)
-        self.summary = wx.StaticText(self, label=" ", name="Library status details")
+        self.summary = wx.StaticText(self, label=" ", name=tr("Library status details"))
         self.account = wx.StaticText(self, label=" ")
         detail = wx.BoxSizer(wx.VERTICAL)
         detail.Add(self.account, 0, wx.BOTTOM, self.FromDIP(6))
@@ -1359,7 +1371,7 @@ class LibraryStatusDialog(wx.Dialog):
         content.Add(detail, 1, wx.EXPAND)
         box = wx.BoxSizer(wx.VERTICAL)
         box.Add(content, 1, wx.EXPAND | wx.ALL, gap)
-        close = button(self, "Close", self.Close)
+        close = button(self, tr("Close"), self.Close)
         self.SetEscapeId(close.GetId())
         box.Add(close, 0, wx.ALIGN_RIGHT | wx.RIGHT | wx.BOTTOM, gap)
         self.SetSizer(box)
@@ -1382,8 +1394,8 @@ class LibraryStatusDialog(wx.Dialog):
             status = self.library.status_for(book)
             downloadable = book.get("isDownloadable")
             ignored = book_has_rule(self.library.frame.settings, IGNORED_BOOKS, book)
-            availability = "Available" if downloadable else AVAILABILITY.get(book.get("downloadUnavailableReason"), "Unavailable")
-            row = dict(book, local_audio="No local audio" if status == "Unavailable" else status,
+            availability = tr("Available") if downloadable else AVAILABILITY.get(book.get("downloadUnavailableReason"), tr("Unavailable"))
+            row = dict(book, local_audio=tr("No local audio") if status == "Unavailable" else status,
                        availability=availability, transfer=transfers.get(book_identity(book, self.library.active_account_id), ""))
             groups["All Audiobooks"].append(row)
             if ignored:
@@ -1392,7 +1404,7 @@ class LibraryStatusDialog(wx.Dialog):
                 groups[status].append(row)
             elif not ignored:
                 groups["To Download" if downloadable else "Unavailable"].append(row)
-        labels = [f"{name} ({len(groups[name])})" for name in names]
+        labels = [f"{tr(name)} ({len(groups[name])})" for name in names]
         if self.statuses.GetStrings() != labels:
             self.statuses.Set(labels)
             self.statuses.SetSelection(selected)
@@ -1405,14 +1417,14 @@ class LibraryStatusDialog(wx.Dialog):
             if item.GetText() != heading:
                 item.SetText(heading)
                 self.list.SetColumn(column, item)
-        account = "All Accounts" if self.library.all_accounts else next(
+        account = tr("All Accounts") if self.library.all_accounts else next(
             (item["name"] for item in self.library.accounts if item["id"] == self.library.active_account_id), "")
         self.account.SetLabel(account)
         if not self.library.browsing:
-            self.summary.SetLabel("Sign in to see your audiobook status.")
+            self.summary.SetLabel(tr("Sign in to see your audiobook status."))
         elif matching:
             self.summary.SetLabel(STATUS_GROUPS[filter_by])
         else:
-            self.summary.SetLabel("No audiobooks in this category.")
+            self.summary.SetLabel(tr("No audiobooks in this category."))
         self.summary.Wrap(max(self.GetClientSize().GetWidth() - 200, 300))
         self.Layout()

@@ -11,7 +11,7 @@ struct ListeningStatisticsWindow: View {
         let account = accounts.first { $0.id == selected } ?? accounts.first
         if let account {
             VStack(alignment: .leading, spacing: 0) {
-                Picker("Audible account", selection: Binding(get: { account.id }, set: { selected = $0 })) {
+                Picker(tr("Audible account"), selection: Binding(get: { account.id }, set: { selected = $0 })) {
                     ForEach(accounts) { Text("\($0.name) (\($0.marketplace.displayName))").tag($0.id) }
                 }
                 .padding([.top, .horizontal], 20)
@@ -20,7 +20,7 @@ struct ListeningStatisticsWindow: View {
             }
             .onAppear { selected = selected ?? model.activeAccountID }
         } else {
-            ContentUnavailableView("Sign In to Audible", systemImage: "person.crop.circle")
+            ContentUnavailableView(tr("Sign In to Audible"), systemImage: "person.crop.circle")
         }
     }
 }
@@ -55,33 +55,33 @@ private struct ListeningStatisticsView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(spacing: 12) {
-                LabeledContent("Start year") {
-                    TextField("Start year", value: $startYear, format: .number.grouping(.never))
+                LabeledContent(tr("Start year")) {
+                    TextField(tr("Start year"), value: $startYear, format: .number.grouping(.never))
                         .labelsHidden()
                         .frame(width: 72)
                         .disabled(loading != nil)
                 }
                 .fixedSize()
-                Button("Load Statistics", action: load)
+                Button(tr("Load Statistics"), action: load)
                     .disabled(loading != nil || !(1997...currentYear).contains(startYear))
                 if loading != nil {
-                    ProgressView("Loading…").controlSize(.small)
-                    Button("Cancel Loading") { loading?.cancel() }
+                    ProgressView(tr("Loading…")).controlSize(.small)
+                    Button(tr("Cancel Loading")) { loading?.cancel() }
                 }
                 Spacer()
             }
             HStack(spacing: 12) {
-                Picker("Year", selection: $filterYear) {
-                    Text("All years").tag(nil as Int?)
+                Picker(tr("Year"), selection: $filterYear) {
+                    Text(tr("All years")).tag(nil as Int?)
                     ForEach(years, id: \.self) { Text(String($0)).tag(Optional($0)) }
                 }
-                Picker("Month", selection: $filterMonth) {
-                    Text("All months").tag(nil as Int?)
+                Picker(tr("Month"), selection: $filterMonth) {
+                    Text(tr("All months")).tag(nil as Int?)
                     ForEach(Array(Calendar(identifier: .gregorian).monthSymbols.enumerated()), id: \.offset) { index, name in
                         Text(name).tag(Optional(index + 1))
                     }
                 }
-                Toggle("Hide months with no listening", isOn: $hideEmpty)
+                Toggle(tr("Hide months with no listening"), isOn: $hideEmpty)
                 Spacer()
             }
             .disabled(!hasLoaded)
@@ -92,32 +92,32 @@ private struct ListeningStatisticsView: View {
             }
             if visibleMonths.isEmpty {
                 ContentUnavailableView(
-                    hasLoaded ? "No Matching Months" : "Load Listening Statistics",
+                    hasLoaded ? tr("No Matching Months") : tr("Load Listening Statistics"),
                     systemImage: "calendar",
-                    description: Text(hasLoaded ? "Change the filters or choose an earlier start year."
-                        : "Choose a start year to see your monthly listening time from Audible.")
+                    description: Text(hasLoaded ? tr("Change the filters or choose an earlier start year.")
+                        : tr("Choose a start year to see your monthly listening time from Audible."))
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 Table(visibleMonths) {
-                    TableColumn("Month", value: \.month)
-                    TableColumn("Listening Time", value: \.listeningTime)
+                    TableColumn(tr("Month"), value: \.month)
+                    TableColumn(tr("Listening Time"), value: \.listeningTime)
                 }
-                .accessibilityLabel("Monthly listening statistics")
+                .accessibilityLabel(tr("Monthly listening statistics"))
             }
             HStack {
                 let count = visibleMonths.count
                 let total = AudibleListeningMonth.description(milliseconds: visibleMonths.map(\.durationMilliseconds).reduce(0, +))
                 Text("\(count.formatted()) \(count == 1 ? "month" : "months") · \(total)").foregroundStyle(.secondary)
                 Spacer()
-                Menu("Export…") {
+                Menu(tr("Export…")) {
                     ForEach(LibraryExportFormat.allCases) { format in
-                        Button(format == .xlsx ? "Excel…" : "\(format.rawValue.uppercased())…") { export(format) }
+                        Button(format == .xlsx ? tr("Excel…") : "\(format.rawValue.uppercased())…") { export(format) }
                     }
                 }
                 .disabled(visibleMonths.isEmpty)
-                .appHelp("Export the months shown using the current filters.")
-                Button("Done") { dismiss() }.keyboardShortcut(.cancelAction)
+                .appHelp(tr("Export the months shown using the current filters."))
+                Button(tr("Done")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
         }
         .padding(20)
@@ -150,7 +150,7 @@ private struct ListeningStatisticsView: View {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [format.contentType]
         panel.nameFieldStringValue = "listening-stats.\(format.rawValue)"
-        panel.prompt = "Export"
+        panel.prompt = tr("Export")
         guard panel.runModal() == .OK, let path = panel.url else { return }
         Task {
             do { try await AudibleListeningMonth.export(visible, as: format, to: path) }

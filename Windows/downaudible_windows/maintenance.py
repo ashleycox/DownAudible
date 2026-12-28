@@ -7,6 +7,7 @@ try:
 except ImportError:
     from Scripts.Audible import archive_service as service
 
+from .localization import tr
 from .archive import ArchiveLayout
 from .archive_transaction import transaction
 from .book_files import receipt_rows, matched_groups
@@ -32,7 +33,7 @@ def edited(book, fields):
 def audit_request(frame):
     account = frame.library.active_account_id
     if not account or frame.library.all_accounts:
-        raise ValueError("Select one account in the library first.")
+        raise ValueError(tr("Select one account in the library first."))
     settings = frame.settings
     profile = settings["conversion"]
     outputs = [dict(id=output_id(item), label=label, recipe=ConversionOptions.read(item).output_recipe())
@@ -41,7 +42,7 @@ def audit_request(frame):
         profile_id = settings.get("profile_ids", {}).get(account, account)
         saved = next((p for p in frame.store.document["profiles"] if p["id"] == profile_id), None)
         if saved is None:
-            raise ValueError("Reopen this library and select the account again.")
+            raise ValueError(tr("Reopen this library and select the account again."))
     else:
         saved = dict(books=frame.library.books, groups=[])
     return dict(action="audit", root=settings["archive_root"], profile=dict(saved, books=list(frame.library.books)),
@@ -110,7 +111,7 @@ def complete(frame, rows, *, automatic=False):
 def maintenance_ready(frame):
     if (not frame.store or frame.store.read_only or frame.queue.pending or frame._moving or frame.library._refresh_request
             or any(entry["status"] in {"Waiting", "Uploading"} for entry in frame.audiobookshelf.snapshot())):
-        raise ValueError("Open a writable library and finish active jobs and uploads first.")
+        raise ValueError(tr("Open a writable library and finish active jobs and uploads first."))
     frame.store.verify()
     frame.save_library()
 
@@ -213,7 +214,7 @@ def apply_plan(frame, changes):
                if group["managed"] and group["complete"] for p in group["paths"]}
     managed.difference_update(protected(frame))
     if any(item["path"] not in managed for item in changes):
-        raise ValueError("The selected files have changed. Review them again.")
+        raise ValueError(tr("The selected files have changed. Review them again."))
     with transaction(frame, recycle_source, queues=True) as change:
         request = dict(root=str(root), changes=changes, journal=change.journal)
         items = service.prepare_changes(request)["items"]
@@ -255,13 +256,13 @@ def cleanup(frame, items, age=None):
         request["age"] = age
     files = []
     if any(not i["safe"] or i["kind"] not in {*folders, "Duplicate"} for i in items):
-        raise ValueError("This file is protected.")
+        raise ValueError(tr("This file is protected."))
     for kind, folder in folders.items():
         selected = [item for item in items if item["kind"] == kind]
         if not selected:
             continue
         if folder.resolve() != folder:
-            raise ValueError("Check the temporary folder for links.")
+            raise ValueError(tr("Check the temporary folder for links."))
         service.check_retirement(dict(request, root=str(folder), changes=selected))
         for item in selected:
             file = service.checked(folder, item["path"])
@@ -273,5 +274,5 @@ def cleanup(frame, items, age=None):
             remap_receipts(frame, {}, {}, [item["path"] for item in duplicates])
     for item, file, before in files:
         if service.stamp(file) != item["stamp"] or not recycle_source(file, before):
-            raise ValueError(f"Could not recycle {file.name}.")
+            raise ValueError(tr("Could not recycle {0}.", file.name))
     return True

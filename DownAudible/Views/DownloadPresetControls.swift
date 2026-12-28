@@ -23,9 +23,9 @@ struct DownloadPresetControls: View {
 
     var body: some View {
         HStack {
-            Menu(resetBatch == nil ? "Set Default Preset" : "Apply Preset") {
+            Menu(resetBatch == nil ? tr("Set Default Preset") : tr("Apply Preset")) {
                 ForEach(BuiltInDownloadPreset.allCases) { preset in
-                    Button(preset.name) {
+                    Button(tr(preset.name)) {
                         (options, conversion) = preset.settings(keeping: options)
                         selection = .builtIn(preset)
                     }
@@ -39,23 +39,23 @@ struct DownloadPresetControls: View {
                     }
                 }
             }
-            .appHelp(resetBatch == nil ? "Choose the audio, companion files and conversions for future downloads."
-                     : "Apply a preset to this batch.")
+            .appHelp(resetBatch == nil ? tr("Choose the audio, companion files and conversions for future downloads.")
+                     : tr("Apply a preset to this batch."))
 
-            Menu("Manage Presets") {
-                Button("Save as Preset…") {
+            Menu(tr("Manage Presets")) {
+                Button(tr("Save as Preset…")) {
                     renaming = nil
                     name = ""
                     naming = true
                 }
                 .disabled(!options.hasSelection || conversion.presetError != nil)
                 if !model.downloadPresets.isEmpty {
-                    Menu("Edit Preset…") {
+                    Menu(tr("Edit Preset…")) {
                         ForEach(model.downloadPresets) { preset in
                             Button(preset.name) { editing = preset }
                         }
                     }
-                    Menu("Rename Preset…") {
+                    Menu(tr("Rename Preset…")) {
                         ForEach(model.downloadPresets) { preset in
                             Button(preset.name) {
                                 renaming = preset
@@ -64,21 +64,21 @@ struct DownloadPresetControls: View {
                             }
                         }
                     }
-                    Menu("Remove Preset") {
+                    Menu(tr("Remove Preset")) {
                         ForEach(model.downloadPresets) { preset in
                             Button(preset.name) { removing = preset }
                         }
                     }
                 }
                 Divider()
-                Button("Restore Defaults…", action: restoreDefaults)
+                Button(tr("Restore Defaults…"), action: restoreDefaults)
             }
             if let resetBatch {
-                Button("Apply Defaults") {
+                Button(tr("Apply Defaults")) {
                     apply(model.downloadOptions, model.conversionPreferences, preset: model.defaultDownloadPreset)
                     resetBatch()
                 }
-                .appHelp("Use your current download settings, destination and folder template for this batch.")
+                .appHelp(tr("Use your current download settings, destination and folder template for this batch."))
             }
         }
         .sheet(item: $editing) { preset in
@@ -86,19 +86,19 @@ struct DownloadPresetControls: View {
         }
         .sheet(isPresented: $naming) {
             VStack(alignment: .leading, spacing: 14) {
-                Text(renaming == nil ? "Save Download Preset" : "Rename Download Preset")
+                Text(renaming == nil ? tr("Save Download Preset") : tr("Rename Download Preset"))
                     .font(.title2.weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
-                Text("Enter a unique name for these download options, conversions and Audiobookshelf choice.")
+                Text(tr("Enter a unique name for these download options, conversions and Audiobookshelf choice."))
                     .foregroundStyle(.secondary)
-                TextField("Preset name", text: $name).focused($nameFocused)
+                TextField(tr("Preset name"), text: $name).focused($nameFocused)
                 if !name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, validName == nil {
-                    Text("Use a unique name with up to 80 characters.").foregroundStyle(.secondary)
+                    Text(tr("Use a unique name with up to 80 characters.")).foregroundStyle(.secondary)
                 }
                 HStack {
                     Spacer()
-                    Button("Cancel") { naming = false }.keyboardShortcut(.cancelAction)
-                    Button(renaming == nil ? "Save" : "Rename", action: saveName)
+                    Button(tr("Cancel")) { naming = false }.keyboardShortcut(.cancelAction)
+                    Button(renaming == nil ? tr("Save") : tr("Rename"), action: saveName)
                         .keyboardShortcut(.defaultAction)
                         .disabled(validName == nil)
                 }
@@ -107,18 +107,18 @@ struct DownloadPresetControls: View {
             .frame(width: 400)
             .onAppear { nameFocused = true }
         }
-        .alert("Remove Download Preset?", isPresented: Binding(
+        .alert(tr("Remove Download Preset?"), isPresented: Binding(
             get: { removing != nil },
             set: { if !$0 { removing = nil } }
         ), presenting: removing) { preset in
-            Button("Cancel", role: .cancel) {}
-            Button("Remove", role: .destructive) {
+            Button(tr("Cancel"), role: .cancel) {}
+            Button(tr("Remove"), role: .destructive) {
                 model.downloadPresets.removeAll { $0.id == preset.id }
                 if model.defaultDownloadPreset == .saved(preset.id) { model.defaultDownloadPreset = nil }
                 if selection == .saved(preset.id) { selection = nil }
             }
         } message: { preset in
-            Text("Remove “\(preset.name)” from your presets? Your current download settings and files will stay in place.")
+            Text(tr("Remove “{0}” from your presets? Your current download settings and files will stay in place.", preset.name))
         }
     }
 
@@ -155,11 +155,11 @@ struct DownloadPresetControls: View {
 
     @MainActor static func restoreDefaultsAlert(batch: Bool = true) -> NSAlert {
         let alert = NSAlert()
-        alert.messageText = "Restore Download Defaults?"
-        let scope = batch ? "this batch and future downloads" : "future downloads"
-        alert.informativeText = "Reset the audio, companion files, and conversion options for \(scope). Your saved presets, destination, and folder template will stay in place."
-        alert.addButton(withTitle: "Cancel")
-        alert.addButton(withTitle: "Restore Defaults").hasDestructiveAction = true
+        alert.messageText = tr("Restore Download Defaults?")
+        let scope = batch ? tr("this batch and future downloads") : tr("future downloads")
+        alert.informativeText = tr("Reset the audio, companion files, and conversion options for {0}. Your saved presets, destination, and folder template will stay in place.", scope)
+        alert.addButton(withTitle: tr("Cancel"))
+        alert.addButton(withTitle: tr("Restore Defaults")).hasDestructiveAction = true
         return alert
     }
 

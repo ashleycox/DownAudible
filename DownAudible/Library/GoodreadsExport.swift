@@ -19,8 +19,8 @@ nonisolated struct GoodreadsExport: Identifiable, Sendable {
         let duplicate: Bool
 
         var status: String {
-            if duplicate { return "Duplicate edition" }
-            return identifier == nil ? "No valid ISBN or ASIN" : "Ready"
+            if duplicate { return tr("Duplicate edition") }
+            return identifier == nil ? tr("No valid ISBN or ASIN") : tr("Ready")
         }
 
         var listening: LibraryFilters.Listening {

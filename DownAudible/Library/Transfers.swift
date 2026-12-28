@@ -135,7 +135,9 @@ enum LibraryDownloadStatus: String, Codable, CaseIterable, Identifiable, Sendabl
 
     var id: Self { self }
 
-    var displayName: String {
+    var displayName: String { tr(catalogueValue) }
+
+    var catalogueValue: String {
         switch self {
         case .downloaded: "Downloaded"
         case .matched: "Matched"

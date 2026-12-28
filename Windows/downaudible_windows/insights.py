@@ -11,6 +11,7 @@ from pathlib import Path
 
 import wx
 
+from .localization import tr
 from .audible import MARKETPLACES, AudibleError, write_atomic
 from .audible_dialogs import accessible_name, add_field, button, run_async, show_error
 from .dialog_layout import place_window
@@ -20,18 +21,18 @@ from .spreadsheet import workbook_data
 
 FORMATS = ((".json", "JSON"), (".csv", "CSV"), (".tsv", "TSV"), (".xlsx", "Excel"))
 OFFER_STATES = {
-    "available": "Available",
-    "notOffered": "Unavailable",
-    "notChecked": "Not checked",
-    "denied": "Refused by Audible",
-    "error": "Could not check",
+    "available": tr("Available"),
+    "notOffered": tr("Unavailable"),
+    "notChecked": tr("Not checked"),
+    "denied": tr("Refused by Audible"),
+    "error": tr("Could not check"),
 }
 AUDIT_INTERRUPTS = {"authorization", "licenseThrottled", "rateLimited", "serverUnavailable"}
 QUALITY_FLOWS = {"aaxOnly": ("aax",), "aaxcOnly": ("aaxc",)}
 FORMAT_NAMES = {"aax": "AAX", "aaxc": "AAXC", "widevine": "Widevine stereo"}
 REASONS = {
-    "widevineDisabled": "Widevine is off for this account.",
-    "widevineUnavailable": "Audible did not offer Widevine stereo for this title.",
+    "widevineDisabled": tr("Widevine is off for this account."),
+    "widevineUnavailable": tr("Audible did not offer Widevine stereo for this title."),
 }
 
 
@@ -151,7 +152,7 @@ class _ReportDialog(wx.Dialog):
         for action in actions:
             row.Add(action, 0, wx.RIGHT, self.FromDIP(8))
         row.AddStretchSpacer()
-        close = wx.Button(self, wx.ID_CANCEL, label="Close")
+        close = wx.Button(self, wx.ID_CANCEL, label=tr("Close"))
         row.Add(close)
         self.box.Add(row, 0, wx.EXPAND | wx.ALL, self.FromDIP(12))
         self.SetEscapeId(wx.ID_CANCEL)
@@ -159,25 +160,25 @@ class _ReportDialog(wx.Dialog):
 
 class TitleCheckDialog(_ReportDialog):
     def __init__(self, parent, client, account, book, options):
-        super().__init__(parent, "Check This Title", 825, 395)
+        super().__init__(parent, tr("Check This Title"), 825, 395)
         self.client, self.account, self.book, self.options = client, account, book, options
         self.report = None
         self.add(wx.StaticText(self, label=book.get("title") or book["asin"]))
-        self.add(wx.StaticText(self, label=f"ASIN {book['asin']} · Marketplace {account.get('marketplace', '').upper()}"))
-        self.table = _table(self, (("Format", 122), ("Status", 125), ("Audio", 204), ("Details", 328)), "Audible audio offers")
+        self.add(wx.StaticText(self, label=tr("ASIN {0} · Marketplace {1}", book['asin'], account.get('marketplace', '').upper())))
+        self.table = _table(self, ((tr("Format"), 122), (tr("Status"), 125), (tr("Audio"), 204), (tr("Details"), 328)), tr("Audible audio offers"))
         self.add(self.table, 1)
-        self.status = wx.StaticText(self, label="Checking Audible…")
+        self.status = wx.StaticText(self, label=tr("Checking Audible…"))
         self.add(self.status)
-        self.copy = button(self, "Copy Redacted Report", self.copy_report)
+        self.copy = button(self, tr("Copy Redacted Report"), self.copy_report)
         self.copy.Disable()
-        self.retry = button(self, "Retry", self.read)
+        self.retry = button(self, tr("Retry"), self.read)
         self.footer(self.copy, self.retry)
         self.read()
 
     def read(self):
         self.retry.Disable()
         self.copy.Disable()
-        self.status.SetLabel("Checking Audible…")
+        self.status.SetLabel(tr("Checking Audible…"))
         run_async(self, lambda: self.client.run("checkTitle", account_id=self.account["id"], asin=self.book["asin"],
                                                 options=self.options, cancel=self.closed),
                   self.loaded, failure=self.failed, cancel=self.closed)
@@ -185,10 +186,10 @@ class TitleCheckDialog(_ReportDialog):
     def loaded(self, result):
         self.report = result.get("offers", ())
         _set_rows(self.table, [
-            (FORMAT_NAMES.get(offer["format"], offer["format"]), OFFER_STATES.get(offer.get("status"), "Unknown"),
+            (FORMAT_NAMES.get(offer["format"], offer["format"]), OFFER_STATES.get(offer.get("status"), tr("Unknown")),
              offer_details(offer), offer_reason(offer)) for offer in self.report
         ])
-        self.status.SetLabel("Title check complete.")
+        self.status.SetLabel(tr("Title check complete."))
         self.retry.Enable()
         self.copy.Enable()
 
@@ -197,22 +198,22 @@ class TitleCheckDialog(_ReportDialog):
         self.retry.Enable()
 
     def copy_report(self):
-        title = f"DownAudible title check\nASIN {self.book['asin']}\nMarketplace {self.account.get('marketplace', '').upper()}"
+        title = tr("DownAudible title check\nASIN {0}\nMarketplace {1}", self.book['asin'], self.account.get('marketplace', '').upper())
         lines = [" · ".join(value for value in (
-            FORMAT_NAMES.get(offer["format"], offer["format"]), OFFER_STATES.get(offer.get("status"), "Unknown"),
+            FORMAT_NAMES.get(offer["format"], offer["format"]), OFFER_STATES.get(offer.get("status"), tr("Unknown")),
             offer_details(offer), offer_reason(offer)
         ) if value) for offer in self.report]
         if wx.TheClipboard.Open():
             try:
                 if wx.TheClipboard.SetData(wx.TextDataObject("\n".join([title, *lines]))):
-                    self.status.SetLabel("Redacted report copied.")
+                    self.status.SetLabel(tr("Redacted report copied."))
             finally:
                 wx.TheClipboard.Close()
 
 
 class ListeningStatisticsDialog(_ReportDialog):
     def __init__(self, parent, client, account, accounts=None):
-        super().__init__(parent, "Listening Statistics", 730, 495)
+        super().__init__(parent, tr("Listening Statistics"), 730, 495)
         self.client = client
         self.accounts = list(accounts or [account])
         self.months = []
@@ -224,26 +225,26 @@ class ListeningStatisticsDialog(_ReportDialog):
         for item in self.accounts:
             marketplace = MARKETPLACES.get(item["marketplace"], item["marketplace"])
             labels.append(f'{item["name"]} ({marketplace})')
-        self.account = wx.Choice(self, choices=labels, name="Audible account")
+        self.account = wx.Choice(self, choices=labels, name=tr("Audible account"))
         self.account.SetSelection(next((index for index, item in enumerate(self.accounts) if item["id"] == account["id"]), 0))
-        accessible_name(self.account, "Audible account")
-        add_field(year_form, self, "Audible account", self.account)
+        accessible_name(self.account, tr("Audible account"))
+        add_field(year_form, self, tr("Audible account"), self.account)
         self.account.Bind(wx.EVT_CHOICE, self.account_changed)
         self.start_year = wx.SpinCtrl(self, min=1997, max=date.today().year, initial=2010,
-                                      size=self.FromDIP((96, -1)), name="Start year")
-        add_field(year_form, self, "Start year", self.start_year)
+                                      size=self.FromDIP((96, -1)), name=tr("Start year"))
+        add_field(year_form, self, tr("Start year"), self.start_year)
         self.add(year_form)
-        self.load_button = button(self, "Load Statistics", self.load)
-        self.cancel_button = button(self, "Cancel Loading", self.cancel_work)
+        self.load_button = button(self, tr("Load Statistics"), self.load)
+        self.cancel_button = button(self, tr("Cancel Loading"), self.cancel_work)
         self.cancel_button.Disable()
         action_row = wx.WrapSizer(wx.HORIZONTAL, wx.REMOVE_LEADING_SPACES)
         action_row.Add(self.load_button, 0, wx.RIGHT, self.FromDIP(8))
         action_row.Add(self.cancel_button)
         self.add(action_row)
         filter_row = wx.WrapSizer(wx.HORIZONTAL, wx.REMOVE_LEADING_SPACES)
-        self.year = wx.Choice(self, choices=["All years"], name="Year")
-        self.month = wx.Choice(self, choices=["All months", *calendar.month_name[1:]], name="Month")
-        for control, name in ((self.year, "Year"), (self.month, "Month")):
+        self.year = wx.Choice(self, choices=[tr("All years")], name=tr("Year"))
+        self.month = wx.Choice(self, choices=[tr("All months"), *calendar.month_name[1:]], name=tr("Month"))
+        for control, name in ((self.year, tr("Year")), (self.month, tr("Month"))):
             pair = wx.BoxSizer(wx.HORIZONTAL)
             caption = wx.StaticText(self, label=name)
             pair.Add(caption, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, self.FromDIP(8))
@@ -253,16 +254,16 @@ class ListeningStatisticsDialog(_ReportDialog):
             accessible_name(control, name)
             control.Bind(wx.EVT_CHOICE, lambda _event: self.render())
             control.Disable()
-        self.hide_empty = wx.CheckBox(self, label="Hide months with no listening")
+        self.hide_empty = wx.CheckBox(self, label=tr("Hide months with no listening"))
         self.hide_empty.Bind(wx.EVT_CHECKBOX, lambda _event: self.render())
         self.hide_empty.Disable()
         filter_row.Add(self.hide_empty, 0, wx.ALIGN_CENTER_VERTICAL)
         self.add(filter_row)
-        self.table = _table(self, (("Month", 155), ("Listening Time", 310)), "Monthly listening statistics")
+        self.table = _table(self, ((tr("Month"), 155), (tr("Listening Time"), 310)), tr("Monthly listening statistics"))
         self.add(self.table, 1)
-        self.status = wx.StaticText(self, label="Choose a start year to see monthly listening time.")
+        self.status = wx.StaticText(self, label=tr("Choose a start year to see monthly listening time."))
         self.add(self.status)
-        self.export_button = button(self, "Export…", self.export)
+        self.export_button = button(self, tr("Export…"), self.export)
         self.export_button.Disable()
         self.footer(self.export_button)
 
@@ -273,13 +274,13 @@ class ListeningStatisticsDialog(_ReportDialog):
     def account_changed(self, _event):
         self.months = []
         self.has_loaded = False
-        self.year.SetItems(["All years"])
+        self.year.SetItems([tr("All years")])
         self.year.SetSelection(0)
         self.month.SetSelection(0)
         self.hide_empty.SetValue(False)
         for control in (self.year, self.month, self.hide_empty):
             control.Disable()
-        self.status.SetLabel("Choose a start year to see monthly listening time.")
+        self.status.SetLabel(tr("Choose a start year to see monthly listening time."))
         self.render()
 
     def load(self):
@@ -293,7 +294,7 @@ class ListeningStatisticsDialog(_ReportDialog):
         self.load_button.Disable()
         self.start_year.Disable()
         self.cancel_button.Enable()
-        self.status.SetLabel("Loading listening statistics…")
+        self.status.SetLabel(tr("Loading listening statistics…"))
 
         def work():
             try:
@@ -315,12 +316,12 @@ class ListeningStatisticsDialog(_ReportDialog):
 
     def loaded(self, value):
         if value is None:
-            self.status.SetLabel("Loading cancelled.")
+            self.status.SetLabel(tr("Loading cancelled."))
             return
         previous = self.year.GetStringSelection()
         self.months = sorted(value["months"], key=lambda row: row["month"])
         self.years = sorted({row["month"][:4] for row in self.months}, reverse=True)
-        self.year.SetItems(["All years", *self.years])
+        self.year.SetItems([tr("All years"), *self.years])
         self.year.SetSelection(self.years.index(previous) + 1 if previous in self.years else 0)
         for control in (self.year, self.month, self.hide_empty):
             control.Enable()
@@ -338,13 +339,13 @@ class ListeningStatisticsDialog(_ReportDialog):
         if self.has_loaded:
             total = time_label(sum(row["durationMilliseconds"] for row in rows))
             months = "month" if len(rows) == 1 else "months"
-            self.status.SetLabel(f"{len(rows)} {months} · {total}" if rows else "No matching months.")
+            self.status.SetLabel(f"{len(rows)} {months} · {total}" if rows else tr("No matching months."))
         self.export_button.Enable(bool(rows))
 
     def export(self):
         rows = self.visible()
         wildcard = "|".join(f"{name} (*{suffix})|*{suffix}" for suffix, name in FORMATS)
-        with wx.FileDialog(self, "Export Listening Statistics", defaultFile="listening-stats",
+        with wx.FileDialog(self, tr("Export Listening Statistics"), defaultFile="listening-stats",
                            wildcard=wildcard, style=wx.FD_SAVE | wx.FD_OVERWRITE_PROMPT) as dialog:
             if dialog.ShowModal() != wx.ID_OK:
                 return
@@ -358,7 +359,7 @@ class ListeningStatisticsDialog(_ReportDialog):
             except OSError:
                 show_error(self, AudibleError("fileAccess"))
             except ValueError as error:
-                wx.MessageBox(str(error), "Could Not Export", wx.OK | wx.ICON_ERROR, self)
+                wx.MessageBox(str(error), tr("Could Not Export"), wx.OK | wx.ICON_ERROR, self)
 
 
 @dataclass(frozen=True)
@@ -403,7 +404,7 @@ def audit_quality(client, account_id, inputs, options, media, cancel, report_pro
         except AudibleError as error:
             if error.code == "cancelled":
                 break
-            rows.append(QualityRow(book, "Unknown", str(error)))
+            rows.append(QualityRow(book, tr("Unknown"), str(error)))
             report_progress(len(rows))
             if error.code in AUDIT_INTERRUPTS:
                 return rows, str(error)
@@ -418,18 +419,18 @@ def audit_quality(client, account_id, inputs, options, media, cancel, report_pro
             label = " · ".join(filter(None, (FORMAT_NAMES.get(offer["format"], offer["format"]), offer_details(offer))))
         else:
             failures = [entry for entry in offers if entry.get("status") in {"denied", "error"}]
-            label = next((reason for entry in (*failures, *offers) if (reason := offer_reason(entry))), "No comparable offer")
-        rows.append(QualityRow(book, offer_details(saved) or "Unknown", label, upgrade))
+            label = next((reason for entry in (*failures, *offers) if (reason := offer_reason(entry))), tr("No comparable offer"))
+        rows.append(QualityRow(book, offer_details(saved) or tr("Unknown"), label, upgrade))
         report_progress(len(rows))
         interruption = next((entry["reason"] for entry in offers if entry.get("reason") in AUDIT_INTERRUPTS), None)
         if interruption:
             return rows, str(AudibleError(interruption))
-    return rows, "Check stopped." if cancel.is_set() else ""
+    return rows, tr("Check stopped.") if cancel.is_set() else ""
 
 
 class QualityAuditDialog(_ReportDialog):
     def __init__(self, parent, client, account, inputs, options, queue_upgrades):
-        super().__init__(parent, "Check for Better-Quality Audio", 915, 492)
+        super().__init__(parent, tr("Check for Better-Quality Audio"), 915, 492)
         self.client, self.account, self.inputs = client, account, list(inputs)
         self.options = dict(options or {}, quality="best")
         self.options.setdefault("preferWidevine", account.get("widevine_enabled") is True)
@@ -438,22 +439,22 @@ class QualityAuditDialog(_ReportDialog):
         self.media = parent.tools
         self.rows = []
         self.visible = []
-        self.add(wx.StaticText(self, label=f"Audible account {account.get('name') or account.get('marketplace', '')} · Best quality"))
-        self.only_upgrades = wx.CheckBox(self, label="Show higher-bitrate offers only")
+        self.add(wx.StaticText(self, label=tr("Audible account {0} · Best quality", account.get('name') or account.get('marketplace', ''))))
+        self.only_upgrades = wx.CheckBox(self, label=tr("Show higher-bitrate offers only"))
         self.only_upgrades.Bind(wx.EVT_CHECKBOX, lambda _event: self.render())
         self.add(self.only_upgrades)
-        self.table = _table(self, (("Title", 235), ("Saved Audio", 187), ("Audible Offer", 315), ("Result", 116)),
-                            "Saved audio and Audible offers", select_many=True)
+        self.table = _table(self, ((tr("Title"), 235), (tr("Saved Audio"), 187), (tr("Audible Offer"), 315), (tr("Result"), 116)),
+                            tr("Saved audio and Audible offers"), select_many=True)
         for event_type in (wx.EVT_LIST_ITEM_SELECTED, wx.EVT_LIST_ITEM_DESELECTED):
             self.table.Bind(event_type, lambda _event: self.update_queue())
         self.add(self.table, 1)
-        self.status = wx.StaticText(self, label=f"Check {len(self.inputs)} saved titles. Queue the higher-bitrate copies you want to keep.")
+        self.status = wx.StaticText(self, label=tr("Check {0} saved titles. Queue the higher-bitrate copies you want to keep.", len(self.inputs)))
         self.add(self.status)
-        self.check_button = button(self, "Check Audio", self.check)
+        self.check_button = button(self, tr("Check Audio"), self.check)
         self.check_button.Enable(bool(self.inputs))
-        self.stop = button(self, "Stop Check", self.cancel_work)
+        self.stop = button(self, tr("Stop Check"), self.cancel_work)
         self.stop.Disable()
-        self.queue = button(self, "Queue Selected as New Copies", self.queue_selected)
+        self.queue = button(self, tr("Queue Selected as New Copies"), self.queue_selected)
         self.queue.Disable()
         self.footer(self.check_button, self.stop, self.queue)
 
@@ -477,12 +478,12 @@ class QualityAuditDialog(_ReportDialog):
 
     def progress(self, count):
         if self and not self.closed.is_set() and self.checking is not None:
-            self.status.SetLabel(f"Checked {count} of {len(self.inputs)} books.")
+            self.status.SetLabel(tr("Checked {0} of {1} books.", count, len(self.inputs)))
 
     def unbusy(self):
         self.checking = None
         self.stop.Disable()
-        self.check_button.SetLabel("Check Again")
+        self.check_button.SetLabel(tr("Check Again"))
         self.check_button.Enable(bool(self.inputs))
 
     def checked(self, result):
@@ -490,12 +491,12 @@ class QualityAuditDialog(_ReportDialog):
         self.render()
         upgrades = sum(row.upgrade for row in self.rows)
         offers = "offer" if upgrades == 1 else "offers"
-        self.status.SetLabel(issue or f"{len(self.rows)} checked · {upgrades} higher-bitrate {offers}.")
+        self.status.SetLabel(issue or tr("{0} checked · {1} higher-bitrate {2}.", len(self.rows), upgrades, offers))
 
     def render(self):
         self.visible = [row for row in self.rows if row.upgrade or not self.only_upgrades.GetValue()]
         _set_rows(self.table, [(row.book.get("title") or row.book["asin"], row.saved, row.offer,
-                               "Higher bitrate" if row.upgrade else "Review") for row in self.visible])
+                               tr("Higher bitrate") if row.upgrade else tr("Review")) for row in self.visible])
         self.update_queue()
 
     def selected(self):

@@ -12,12 +12,12 @@ enum Panels {
         panel.canChooseFiles = false
         panel.canCreateDirectories = allowCreation
         panel.allowsMultipleSelection = false
-        panel.prompt = "Choose"
+        panel.prompt = tr("Choose")
         return panel.runModal() == .OK ? panel.url : nil
     }
 
     static func openAudio(allowFolders: Bool) -> [URL] {
-        openBookFiles(extensions: extensions, allowFolders: allowFolders, prompt: "Add")
+        openBookFiles(extensions: extensions, allowFolders: allowFolders, prompt: tr("Add"))
     }
 
     static func openBookFiles(extensions: [String], allowFolders: Bool = false, prompt: String) -> [URL] {
@@ -37,7 +37,7 @@ struct DestinationPicker: View {
     @Binding var directory: URL
 
     var body: some View {
-        LabeledContent("Save to") {
+        LabeledContent(tr("Save to")) {
             HStack(spacing: 8) {
                 Label {
                     Text(directory.path(percentEncoded: false))
@@ -48,13 +48,13 @@ struct DestinationPicker: View {
                         .foregroundStyle(.secondary)
                 }
                 .appHelp(directory.path(percentEncoded: false))
-                Button("Choose…") {
+                Button(tr("Choose…")) {
                     if let selected = Panels.openFolder(allowCreation: true) { directory = selected }
                 }
                 .fixedSize()
                 .keyboardShortcut("y", modifiers: [.control, .shift])
-                .accessibilityLabel("Choose destination folder")
-                .appHelp("Choose where DownAudible saves audio and companion files.")
+                .accessibilityLabel(tr("Choose destination folder"))
+                .appHelp(tr("Choose where DownAudible saves audio and companion files."))
             }
         }
     }
@@ -112,23 +112,23 @@ struct AboutView: View {
             Text("DownAudible")
                 .font(.title2.bold())
             if let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
-                Text("Version \(version)")
+                Text(tr("Version {0}", version))
                     .foregroundStyle(.secondary)
             }
-            Link("Developed by Ashley Cox", destination: DownAudibleLinks.website)
+            Link(tr("Developed by Ashley Cox"), destination: DownAudibleLinks.website)
                 .keyboardShortcut("w", modifiers: [.control, .shift])
                 .padding(.top, 8)
-                .appHelp("Open Ashley Cox’s website in your browser.")
-            Link("View on GitHub", destination: DownAudibleLinks.repository)
+                .appHelp(tr("Open Ashley Cox’s website in your browser."))
+            Link(tr("View on GitHub"), destination: DownAudibleLinks.repository)
                 .keyboardShortcut("g", modifiers: [.control, .shift])
-                .appHelp("Open the DownAudible project on GitHub.")
+                .appHelp(tr("Open the DownAudible project on GitHub."))
             Divider()
                 .padding(.vertical, 4)
             VStack(alignment: .leading, spacing: 8) {
-                Text("If this app has helped you, a donation is one way to support my work. There’s no pressure or hard sell. DownAudible is and always will be free.")
+                Text(tr("If this app has helped you, a donation is one way to support my work. There’s no pressure or hard sell. DownAudible is and always will be free."))
                     .fixedSize(horizontal: false, vertical: true)
-                Link("Make a donation", destination: DownAudibleLinks.donation)
-                    .appHelp("Open DownAudible’s donation page in your browser.")
+                Link(tr("Make a donation"), destination: DownAudibleLinks.donation)
+                    .appHelp(tr("Open DownAudible’s donation page in your browser."))
             }
             .font(.callout)
             .frame(maxWidth: .infinity, alignment: .leading)

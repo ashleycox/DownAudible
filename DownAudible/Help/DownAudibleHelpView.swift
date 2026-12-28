@@ -65,18 +65,18 @@ struct DownAudibleHelpView: View {
     private var manual: some View {
         NavigationSplitView {
             VStack(spacing: 8) {
-                TextField("Search Help", text: $search)
+                TextField(tr("Search Help"), text: $search)
                     .textFieldStyle(.roundedBorder)
                     .padding([.horizontal, .top], 8)
-                    .appHelp("Find help chapters by their titles or text.")
+                    .appHelp(tr("Find help chapters by their titles or text."))
 
                 List(resultChapters, selection: $selection) { chapter in
                     Text(chapter.title)
                         .tag(chapter.id)
-                        .appHelp("Open the \(chapter.title) help page.")
+                        .appHelp(tr("Open the {0} help page.", chapter.title))
                 }
                 .listStyle(.sidebar)
-                .accessibilityLabel("Help chapters")
+                .accessibilityLabel(tr("Help chapters"))
             }
             .navigationSplitViewColumnWidth(min: 180, ideal: 220, max: 280)
         } detail: {
@@ -133,8 +133,8 @@ struct DownAudibleHelpView: View {
     }
 
     private var unavailable: some View {
-        ContentUnavailableView("Help Unavailable", systemImage: "book.closed",
-                               description: Text("Rebuild DownAudible to restore the help chapters."))
+        ContentUnavailableView(tr("Help Unavailable"), systemImage: "book.closed",
+                               description: Text(tr("Rebuild DownAudible to restore the help chapters.")))
     }
 
     private var resultChapters: [HelpChapter] {
@@ -209,7 +209,7 @@ private struct HelpChapter: Identifiable {
                                    title: String(heading.dropFirst(2)), searchableText: String(text[..<footerStart]))
             }
         guard DownAudibleHelp.pages != nil else { return [] }
-        return [HelpChapter(id: DownAudibleHelp.contents, title: "Contents", searchableText: "")] + chapters
+        return [HelpChapter(id: DownAudibleHelp.contents, title: tr("Contents"), searchableText: "")] + chapters
     }()
 
     func matches(_ query: String) -> Bool {

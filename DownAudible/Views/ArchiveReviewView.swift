@@ -40,67 +40,67 @@ struct ArchiveReviewView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack {
-                Text("Archive Completeness").font(.title2.bold())
+                Text(tr("Archive Completeness")).font(.title2.bold())
                 Spacer()
-                TextField("Search title or ASIN", text: $query).frame(width: 220)
+                TextField(tr("Search title or ASIN"), text: $query).frame(width: 220)
             }
             HStack {
-                Picker("Show", selection: $scope) {
-                    ForEach(scopes + collections.keys.sorted(), id: \.self) { Text($0) }
+                Picker(tr("Show"), selection: $scope) {
+                    ForEach(scopes + collections.keys.sorted(), id: \.self) { Text(scopes.contains($0) ? tr($0) : $0) }
                 }
-                Button("New Smart Collection…") { creating = true }
-                Button("Remove Collection") {
+                Button(tr("New Smart Collection…")) { creating = true }
+                Button(tr("Remove Collection")) {
                     if let id = model.activeAccountID { model.smartCollections[id]?[scope] = nil }
                     scope = scopes[0]
                 }.disabled(collections[scope] == nil || model.readOnlyLibrary)
             }
             let filtered = visible
             Table(filtered, selection: $selected) {
-                TableColumn("Book") { row in
+                TableColumn(tr("Book")) { row in
                     VStack(alignment: .leading) {
                         Text(row.title)
-                        Text(row.retired ? "No longer listed · \(row.removedOn ?? "")" : row.asin).foregroundStyle(.secondary)
+                        Text(row.retired ? tr("No longer listed · {0}", row.removedOn ?? "") : row.asin).foregroundStyle(.secondary)
                     }
                 }.width(min: 180)
-                TableColumn("Original") { Text($0.original ? "Saved" : "Missing") }.width(70)
-                TableColumn("Conversions") { row in
-                    Text(model.outputs.map { "\($0.label) · \(row.missing.contains($0.id) ? "Missing" : "Saved")" }.joined(separator: "\n"))
+                TableColumn(tr("Original")) { Text($0.original ? tr("Saved") : tr("Missing")) }.width(70)
+                TableColumn(tr("Conversions")) { row in
+                    Text(model.outputs.map { "\($0.label) · \(row.missing.contains($0.id) ? tr("Missing") : tr("Saved"))" }.joined(separator: "\n"))
                 }.width(min: 180)
-                TableColumn("PDF") { Text($0.pdf ? "Saved" : $0.hasPDF ? "Missing" : "None") }.width(70)
-                TableColumn("Audiobookshelf") { Text(shelf[$0.id] ?? "Unchecked") }.width(130)
-            }.accessibilityLabel("Archive copies")
-            Text("\(filtered.count) books. Estimated additional audio where duration is known, \(Int64(filtered.reduce(0) { $0 + $1.estimatedBytes }).formatted(.byteCount(style: .file))).")
+                TableColumn("PDF") { Text($0.pdf ? tr("Saved") : $0.hasPDF ? tr("Missing") : tr("None")) }.width(70)
+                TableColumn("Audiobookshelf") { Text(tr(shelf[$0.id] ?? "Unchecked")) }.width(130)
+            }.accessibilityLabel(tr("Archive copies"))
+            Text(tr("{0} books. Estimated additional audio where duration is known, {1}.", filtered.count, Int64(filtered.reduce(0) { $0 + $1.estimatedBytes }).formatted(.byteCount(style: .file))))
             if !message.isEmpty { Text(message).textSelection(.enabled) }
             HStack {
-                Button("Complete Selected") { complete(chosen) }.disabled(chosen.isEmpty || !model.canMaintain)
-                Button("Complete Archive…") {
+                Button(tr("Complete Selected")) { complete(chosen) }.disabled(chosen.isEmpty || !model.canMaintain)
+                Button(tr("Complete Archive…")) {
                     let pending = filtered.filter { $0.incomplete && !$0.retired && !$0.ignored }
                     let alert = NSAlert()
-                    alert.messageText = "Check \(pending.count) incomplete books for missing copies?"
-                    alert.informativeText = "DownAudible uses local audio first. Missing originals and PDFs can require downloads."
-                    alert.addButton(withTitle: "Cancel")
-                    alert.addButton(withTitle: "Queue Missing Files")
+                    alert.messageText = tr("Check {0} incomplete books for missing copies?", pending.count)
+                    alert.informativeText = tr("DownAudible uses local audio first. Missing originals and PDFs can require downloads.")
+                    alert.addButton(withTitle: tr("Cancel"))
+                    alert.addButton(withTitle: tr("Queue Missing Files"))
                     if alert.runModal() == .alertSecondButtonReturn { complete(pending) }
                 }.disabled(filtered.isEmpty || !model.canMaintain)
-                Button("Book Files…") {
+                Button(tr("Book Files…")) {
                     if let book = model.archiveBooks.first(where: { $0.id == chosen.first?.id }) {
                         dismiss()
                         Task { await Task.yield(); model.manageBookFiles(book) }
                     }
                 }.disabled(chosen.count != 1)
                 Spacer()
-                Button("Compare Audiobookshelf") { compare(filtered) }.disabled(model.shelfSettings.destination == nil || busy)
-                Button("Upload Missing…") {
+                Button(tr("Compare Audiobookshelf")) { compare(filtered) }.disabled(model.shelfSettings.destination == nil || busy)
+                Button(tr("Upload Missing…")) {
                     let ids = Set((chosen.isEmpty ? filtered : chosen).filter { shelf[$0.id] == "Missing" }.map(\.id))
                     let books = model.archiveBooks.filter { ids.contains($0.id) }
-                    guard !books.isEmpty else { message = "Compare first. Select missing titles to upload."; return }
+                    guard !books.isEmpty else { message = tr("Compare first. Select missing titles to upload."); return }
                     Task { await model.queueShelfBooks(books) }
                 }.disabled(!shelf.values.contains("Missing") || busy || !model.canMaintain)
             }
             HStack {
                 if busy { ProgressView().controlSize(.small) }
                 Spacer()
-                Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(tr("Close")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
         }
         .padding(18).frame(minWidth: 900, idealWidth: 960, minHeight: 475, idealHeight: 590)
@@ -117,20 +117,20 @@ struct ArchiveReviewView: View {
 
     private var collectionEditor: some View {
         VStack(alignment: .leading) {
-            Text("New Smart Collection").font(.title2.bold())
-            TextField("Name", text: $title)
-            Text("Match all selected conditions")
+            Text(tr("New Smart Collection")).font(.title2.bold())
+            TextField(tr("Name"), text: $title)
+            Text(tr("Match all selected conditions"))
             ScrollView {
                 VStack(alignment: .leading) {
-                    ForEach(ArchiveRow.rules, id: \.self) { rule in Toggle(rule, isOn: include(rule)) }
-                    ForEach(model.outputs, id: \.id) { choice in Toggle("Missing \(choice.label)", isOn: include(choice.id)) }
+                    ForEach(ArchiveRow.rules, id: \.self) { rule in Toggle(tr(rule), isOn: include(rule)) }
+                    ForEach(model.outputs, id: \.id) { choice in Toggle(tr("Missing {0}", choice.label), isOn: include(choice.id)) }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             }
             HStack {
-                Button("Cancel") { creating = false }.keyboardShortcut(.cancelAction)
+                Button(tr("Cancel")) { creating = false }.keyboardShortcut(.cancelAction)
                 Spacer()
                 let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
-                Button("Save") {
+                Button(tr("Save")) {
                     guard let id = model.activeAccountID else { return }
                     model.smartCollections[id, default: [:]][name] = rules.sorted()
                     scope = name
@@ -149,7 +149,7 @@ struct ArchiveReviewView: View {
 
     private func complete(_ rows: [ArchiveRow]) {
         if model.complete(rows) > 0 { dismiss() }
-        else { message = "No eligible missing copies. Check account access and the queue." }
+        else { message = tr("No eligible missing copies. Check account access and the queue.") }
     }
 
     private func compare(_ rows: [ArchiveRow]) {
@@ -169,7 +169,7 @@ struct ArchiveReviewView: View {
                     do { shelf[book.id] = try await client.contains(candidate, in: destination.library) ? "Saved" : "Missing" }
                     catch ShelfError.editionConflict { shelf[book.id] = "Different edition" }
                     count += 1
-                    message = "Checked \(count) of \(ids.count) books."
+                    message = tr("Checked {0} of {1} books.", count, ids.count)
                 }
             } catch { message = error.localizedDescription }
         }

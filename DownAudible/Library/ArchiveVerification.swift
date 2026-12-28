@@ -6,9 +6,9 @@ struct ArchiveVerificationIssue: Identifiable, Sendable {
 
         var title: String {
             switch self {
-            case .missing: "Missing audio"
-            case .incomplete: "Incomplete audio"
-            case .unreadable: "Unreadable audio"
+            case .missing: tr("Missing audio")
+            case .incomplete: tr("Incomplete audio")
+            case .unreadable: tr("Unreadable audio")
             }
         }
     }
@@ -34,11 +34,11 @@ enum ArchiveVerificationError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .folderUnavailable:
-            "DownAudible can’t open the archive folder. Reconnect its drive or check the destination in Settings > Files."
+            tr("DownAudible can’t open the archive folder. Reconnect its drive or check the destination in Settings > Files.")
         case .archiveChanged:
-            "The account or archive destination changed. Verify the archive again before starting a repair."
+            tr("The account or archive destination changed. Verify the archive again before starting a repair.")
         case .transfersRunning:
-            "Wait for the current transfers to finish, then try again."
+            tr("Wait for the current transfers to finish, then try again.")
         }
     }
 }

@@ -156,6 +156,7 @@ def run_capture(frame, directory, smoke=None):
     work = _fixture_frame(frame)
     if wx.Platform == "__WXGTK__":
         frame.settings["archive_root"] = "/home/demo/Audiobooks"
+        wx.ToolTip.Enable(False)
 
     def fail(error):
         LOG.exception("Manual capture failed", exc_info=error)
@@ -276,7 +277,7 @@ def run_capture(frame, directory, smoke=None):
     def download_options():
         dialog = DownloadDialog(frame, [sample_books[1]])
         dialog.SetSize(dialog.FromDIP((700, 760)))
-        dialog.destination.ChangeValue(r"C:\Audiobooks")
+        dialog.destination.ChangeValue("/home/demo/Audiobooks" if LINUX else r"C:\Audiobooks")
         dialog.apply_preset("M4B + MP3 by chapter")
         return dialog
 
@@ -307,8 +308,8 @@ def run_capture(frame, directory, smoke=None):
         frame.settings[SKIP_CONFIRMATIONS] = {HIDDEN_BOOKS: True}
         try:
             dialog = SettingsDialog(frame, "General")
-            if wx.Platform == "__WXGTK__":
-                place_dialog(dialog, frame, (1100, 610), (460, 320))
+            width = 1100 if wx.Platform == "__WXGTK__" else 800
+            place_dialog(dialog, frame, (width, 800), (460, 320))
             return dialog
         finally:
             frame.settings[SKIP_CONFIRMATIONS] = previous
@@ -374,6 +375,8 @@ def run_capture(frame, directory, smoke=None):
 
     def import_account():
         dialog = ImportAccountDialog(frame, frame.library)
+        if LINUX:
+            place_dialog(dialog, frame, (640, 560), (460, 320))
         dialog.password.SetValue("password12345")
         return dialog
 
@@ -381,7 +384,7 @@ def run_capture(frame, directory, smoke=None):
         dialog = ImportAccountDialog(frame, frame.library)
         dialog.mode.SetSelection(ImportAccountDialog.OPEN_AUDIBLE)
         dialog.sync_mode()
-        dialog.path.ChangeValue(r"C:\Demo\OpenAudible\credentials.json")
+        dialog.path.ChangeValue("/home/demo/OpenAudible/credentials.json" if LINUX else r"C:\Demo\OpenAudible\credentials.json")
         dialog.load_profiles()
         return dialog
 
@@ -453,12 +456,20 @@ def run_capture(frame, directory, smoke=None):
         return dialog
 
     def select_output():
+        if not frame.converter.files:
+            frame.show_converter()
+            frame.converter.files.extend(frame.tools.scan(synthetic_audio))
+            frame.converter._render_files({synthetic_audio})
+            frame.converter.status.SetLabel(frame.converter._file_count())
+        frame.converter.list.SetFocus()
         frame.converter.list.Select(0)
+        frame.converter.refresh_actions()
         return frame
 
     reveal_file = frame.show_file
 
     def converter_cue():
+        select_output()
         frame.show_file = lambda _path: None
         frame.converter.export_cue()
         return frame
@@ -468,6 +479,7 @@ def run_capture(frame, directory, smoke=None):
         frame.set_status("Ready")
 
     def converter_aax():
+        frame.show_converter()
         fixture = synthetic_audio.with_name("Demo Book 4.aax")
         frame.converter.files.append(LocalAudio(fixture, "aax", None, "Demo Book 4", "Demo Author 2", 2340))
         frame.converter._render_files({fixture})
@@ -485,9 +497,9 @@ def run_capture(frame, directory, smoke=None):
         from .audio_import_views import ReviewDialog
         from .media import LocalAudio
         book = sample_books[2]
-        item = LocalAudio(Path(r"C:\Books\New Audio\Demo Book 3.m4b"), "m4b", book["asin"], book["title"], None, None)
+        item = LocalAudio(Path("/home/demo/New Audio/Demo Book 3.m4b" if LINUX else r"C:\Books\New Audio\Demo Book 3.m4b"), "m4b", book["asin"], book["title"], None, None)
         choice = Choice([item], [], book["asin"], "Audible identifier", True, False)
-        return ReviewDialog(frame, [choice], {book["asin"]: book}, ArchiveLayout(Path(r"C:\Books\Audiobooks")))
+        return ReviewDialog(frame, [choice], {book["asin"]: book}, ArchiveLayout(Path("/home/demo/Audiobooks" if LINUX else r"C:\Books\Audiobooks")))
 
     def multiple(page="Conversion"):
         original = frame.settings["conversion"]

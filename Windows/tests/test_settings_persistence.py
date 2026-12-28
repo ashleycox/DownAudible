@@ -166,6 +166,25 @@ class DownloadConversionSettingsTests(TestCase):
         frame.Show()
         return frame
 
+    def test_language_is_shared_between_setup_and_settings_and_cancel_discards_it(self):
+        from downaudible_windows import settings_views as views
+        from downaudible_windows.localization import preference
+
+        frame = self.demo_frame()
+        index = views.PAGES.index("General")
+        with views.SettingsDialog(frame) as dialog:
+            dialog.pages[index].setters["code"]("fr")
+        self.assertEqual(preference(frame.data_dir), "system")
+        with views.SetupDialog(frame, index) as setup:
+            setup.panel.setters["code"]("de")
+            setup.move(1)
+        self.assertEqual(preference(frame.data_dir), "de")
+        with views.SettingsDialog(frame) as dialog, patch.object(dialog, "EndModal"):
+            self.assertEqual(dialog.pages[index].language["code"], "de")
+            dialog.pages[index].setters["code"]("system")
+            dialog.on_apply(None)
+        self.assertEqual(preference(frame.data_dir), "system")
+
     def test_restore_all_settings_confirms_and_preserves_the_library(self):
         import wx
         from copy import deepcopy

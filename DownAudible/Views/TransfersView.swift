@@ -18,17 +18,17 @@ struct TransfersView: View {
                     Divider()
                 }
                 if missingNotificationJobs {
-                    Label("These jobs are no longer in Downloads.", systemImage: "info.circle")
+                    Label(tr("These jobs are no longer in Downloads."), systemImage: "info.circle")
                         .foregroundStyle(.secondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 16)
                         .padding(.vertical, 8)
-                        .appHelp("The jobs were removed from Downloads or are no longer in Recent Batches.")
+                        .appHelp(tr("The jobs were removed from Downloads or are no longer in Recent Batches."))
                 }
                 if model.displayedTransfers.isEmpty {
                     ContentUnavailableView(
-                        "No Downloads", systemImage: WorkspacePage.transfers.icon,
-                        description: Text("Downloads and conversions appear here when you start them.")
+                        tr("No Downloads"), systemImage: WorkspacePage.transfers.icon,
+                        description: Text(tr("Downloads and conversions appear here when you start them."))
                     )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
@@ -51,19 +51,19 @@ struct TransfersView: View {
         .focusedSceneValue(\.transferSelection, selected)
         .toolbar {
             ToolbarItem {
-                Menu("Download Actions", systemImage: "ellipsis.circle") {
-                    Button("Restart Incomplete Downloads…", systemImage: "arrow.counterclockwise",
+                Menu(tr("Download Actions"), systemImage: "ellipsis.circle") {
+                    Button(tr("Restart Incomplete Downloads…"), systemImage: "arrow.counterclockwise",
                            action: askToRestartBatch)
                         .disabled(!model.canRestart)
-                        .appHelp("Review restarting unfinished downloads from the beginning.")
-                    Button("Clear Completed", systemImage: "checkmark.circle", action: model.clearCompletedTransfers)
+                        .appHelp(tr("Review restarting unfinished downloads from the beginning."))
+                    Button(tr("Clear Completed"), systemImage: "checkmark.circle", action: model.clearCompletedTransfers)
                         .disabled(!model.canClearCompleted)
-                        .appHelp("Remove successful jobs from the list and keep their saved files.")
+                        .appHelp(tr("Remove successful jobs from the list and keep their saved files."))
                     Divider()
                     TransferRemoveButton(selection: selected)
                 }
                 .labelStyle(.iconOnly)
-                .appHelp("Download Actions")
+                .appHelp(tr("Download Actions"))
             }
         }
         .onChange(of: requestingBatchRestart, initial: true) {
@@ -95,26 +95,26 @@ struct TransfersView: View {
 
     private var historyPicker: some View {
         HStack {
-            Picker("Show", selection: Binding { model.transferHistorySelection } set: { id in
+            Picker(tr("Show"), selection: Binding { model.transferHistorySelection } set: { id in
                 selection.removeAll()
                 notificationScrollTarget = nil
                 missingNotificationJobs = false
                 model.selectTransferHistory(id)
             }) {
-                Text("Current Batch").tag(Optional<UUID>.none)
-                Section("Recent Batches") {
+                Text(tr("Current Batch")).tag(Optional<UUID>.none)
+                Section(tr("Recent Batches")) {
                     ForEach(model.transferHistory) { entry in
                         let date = entry.date.formatted(.dateTime.month(.abbreviated).day().year().hour().minute())
                         let scope = entry.batch.work.first?.isDownload == true
-                            ? entry.batch.account?.name ?? "Audible" : "Convert Files"
+                            ? entry.batch.account?.name ?? "Audible" : tr("Convert Files")
                         let count = entry.transfers.count
-                        Text("\(date) · \(scope) · \(count.formatted()) \(count == 1 ? "job" : "jobs")")
+                        Text("\(date) · \(scope) · \(count.formatted()) \(count == 1 ? tr("job") : tr("jobs"))")
                             .tag(Optional(entry.id))
                     }
                 }
             }
             .pickerStyle(.menu)
-            .appHelp("Switch between the current batch and earlier downloads or conversions.")
+            .appHelp(tr("Switch between the current batch and earlier downloads or conversions."))
             Spacer()
         }
         .padding(.horizontal, 16)
@@ -144,30 +144,30 @@ struct TransfersView: View {
         let isRunning = model.transferHistorySelection == nil && model.isTransferring
         return HStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("\(completed.formatted()) of \(transfers.count.formatted()) completed")
+                Text(tr("{0} of {1} completed", completed.formatted(), transfers.count.formatted()))
                     .foregroundStyle(.secondary)
                     .font(.callout)
-                    .appHelp("Counts jobs that saved their output, including jobs with a warning.")
+                    .appHelp(tr("Counts jobs that saved their output, including jobs with a warning."))
                 if isRunning && model.transferPreferences.showProgress {
                     TimelineView(.periodic(from: .now, by: 5)) { tick in
                         Text(model.estimate(at: tick.date)).font(.caption).foregroundStyle(.secondary)
-                            .appHelp("Estimates use elapsed time, duration and output bitrates. Automatic quality assumes 96 kbps.")
+                            .appHelp(tr("Estimates use elapsed time, duration and output bitrates. Automatic quality assumes 96 kbps."))
                     }
                     let finished = transfers.count(where: \.isFinished)
                     ProgressView(value: Double(finished), total: Double(transfers.count))
                         .labelsHidden()
-                        .accessibilityLabel("Batch progress")
+                        .accessibilityLabel(tr("Batch progress"))
                         .frame(maxWidth: 160)
-                        .appHelp("Shows how much of the current batch has finished.")
+                        .appHelp(tr("Shows how much of the current batch has finished."))
                 }
             }
             Spacer()
             if isRunning {
-                Button("Cancel Batch", role: .cancel) { model.cancelBatch() }
-                    .appHelp("Stop running jobs and leave unfinished work available to retry.")
+                Button(tr("Cancel Batch"), role: .cancel) { model.cancelBatch() }
+                    .appHelp(tr("Stop running jobs and leave unfinished work available to retry."))
             } else if model.canRetry {
-                Button("Retry Incomplete") { model.retryBatch() }
-                    .appHelp("Retry unfinished jobs and resume usable partial downloads.")
+                Button(tr("Retry Incomplete")) { model.retryBatch() }
+                    .appHelp(tr("Retry unfinished jobs and resume usable partial downloads."))
             }
         }
         .padding(.horizontal, 16)
@@ -207,9 +207,9 @@ private struct TransferRemoveButton: View {
     let selection: TransferSelection
 
     var body: some View {
-        Button("Remove from List", systemImage: "minus.circle", action: selection.remove)
+        Button(tr("Remove from List"), systemImage: "minus.circle", action: selection.remove)
             .disabled(!selection.canRemove)
-            .appHelp("Remove the selected entries from Downloads and keep files already saved.")
+            .appHelp(tr("Remove the selected entries from Downloads and keep files already saved."))
     }
 }
 
@@ -235,58 +235,58 @@ private struct TransferSelectionActions: View {
         let canAddToBooks = files.contains(where: AppleBooks.supports)
 
         if inMenuBar || canCancel {
-            Button(items.count == 1 ? "Cancel Transfer" : "Cancel Selected Transfers") {
+            Button(items.count == 1 ? tr("Cancel Transfer") : tr("Cancel Selected Transfers")) {
                 ids.forEach { model.cancelTransfer($0) }
             }
             .keyboardShortcut(shortcut("x"))
             .disabled(!canCancel)
-            .appHelp("Stop the selected transfer jobs.")
+            .appHelp(tr("Stop the selected transfer jobs."))
         }
         if inMenuBar || !incomplete.isEmpty {
-            Button(inMenuBar ? "Retry Selected Transfers" : "Retry") {
+            Button(inMenuBar ? tr("Retry Selected Transfers") : tr("Retry")) {
                 model.retryTransfers(incomplete.map(\.id), historyID: selection.historyID)
             }
                 .keyboardShortcut(shortcut("r"))
                 .disabled(incomplete.isEmpty || !model.canRetry)
-                .appHelp("Retry the selected unfinished jobs and reuse any valid partial downloads.")
+                .appHelp(tr("Retry the selected unfinished jobs and reuse any valid partial downloads."))
         }
         if inMenuBar || !restartable.isEmpty {
-            Button(inMenuBar ? "Restart Selected Downloads…" : "Restart Download…") { selection.askToRestart(restartable) }
+            Button(inMenuBar ? tr("Restart Selected Downloads…") : tr("Restart Download…")) { selection.askToRestart(restartable) }
                 .keyboardShortcut(shortcut("d"))
                 .disabled(restartable.isEmpty || !model.canRestart)
-                .appHelp("Review restarting these selected downloads from the beginning.")
+                .appHelp(tr("Review restarting these selected downloads from the beginning."))
         }
         if inMenuBar || !files.isEmpty {
             let cueFiles = files.filter(CueSheet.supports)
             if items.count == 1, cueFiles.count == 1, let audio = cueFiles.first {
-                Button("Export CUE Sheet…") { Task { await model.exportCue(for: audio) } }
-                    .appHelp("Save a chapter sheet beside the selected audio file.")
+                Button(tr("Export CUE Sheet…")) { Task { await model.exportCue(for: audio) } }
+                    .appHelp(tr("Save a chapter sheet beside the selected audio file."))
             }
-            Button("Show Output in Finder", systemImage: "folder") { NSWorkspace.shared.activateFileViewerSelecting(files) }
+            Button(tr("Show Output in Finder"), systemImage: "folder") { NSWorkspace.shared.activateFileViewerSelecting(files) }
                 .keyboardShortcut(shortcut("f"))
                 .disabled(files.isEmpty)
-                .appHelp("Reveal saved files from the selected jobs.")
+                .appHelp(tr("Reveal saved files from the selected jobs."))
         }
         if inMenuBar || canAddToBooks {
-            Button("Add to Apple Books", systemImage: "books.vertical") { Task { await model.addToAppleBooks(files) } }
+            Button(tr("Add to Apple Books"), systemImage: "books.vertical") { Task { await model.addToAppleBooks(files) } }
                 .keyboardShortcut(shortcut("b"))
                 .disabled(!canAddToBooks)
-                .appHelp("Send the selected saved audio files to Apple Books.")
+                .appHelp(tr("Send the selected saved audio files to Apple Books."))
         }
         if inMenuBar || !partial.isEmpty {
-            Button("Show Partial Files") { NSWorkspace.shared.activateFileViewerSelecting(partial) }
+            Button(tr("Show Partial Files")) { NSWorkspace.shared.activateFileViewerSelecting(partial) }
                 .keyboardShortcut(shortcut("p"))
                 .disabled(partial.isEmpty)
-                .appHelp("Reveal the folders containing incomplete downloads.")
+                .appHelp(tr("Reveal the folders containing incomplete downloads."))
         }
         if inMenuBar || !errors.isEmpty {
-            Button(errors.count == 1 ? "Copy Error" : "Copy Errors") {
+            Button(errors.count == 1 ? tr("Copy Error") : tr("Copy Errors")) {
                 NSPasteboard.general.clearContents()
                 NSPasteboard.general.setString(errors.joined(separator: "\n\n"), forType: .string)
             }
             .keyboardShortcut(shortcut("e"))
             .disabled(errors.isEmpty)
-            .appHelp("Copy the selected job titles and error details.")
+            .appHelp(tr("Copy the selected job titles and error details."))
         }
         if inMenuBar || !items.isEmpty {
             Divider()
@@ -320,55 +320,55 @@ private struct TransferRow: View {
                 switch transfer.status {
                 case .waiting:
                     if let retry = transfer.audibleRetry {
-                        status("\(retry.reason) · Retries after \(retry.until.formatted(date: .abbreviated, time: .shortened))")
+                        status(tr("{0} · Retries after {1}", retry.reason, retry.until.formatted(date: .abbreviated, time: .shortened)))
                     } else if let retry = transfer.paceResumeAt {
-                        status("Waiting for download limit · Checks again \(retry.formatted(date: .abbreviated, time: .shortened))")
+                        status(tr("Waiting for download limit · Checks again {0}", retry.formatted(date: .abbreviated, time: .shortened)))
                     } else {
-                        status("Waiting")
+                        status(tr("Waiting"))
                     }
                 case .active(let name, let progress):
                     status(name)
                     if showProgress, let progress, progress.isFinite {
                         ProgressView(value: min(1, max(0, progress)))
                             .labelsHidden()
-                            .accessibilityLabel("Job progress")
-                            .appHelp("Shows progress for this job.")
+                            .accessibilityLabel(tr("Job progress"))
+                            .appHelp(tr("Shows progress for this job."))
                     }
                 case .done(_, let note):
                     if let note {
-                        status(note).accessibilityLabel("Finished with a warning. \(note)")
+                        status(note).accessibilityLabel(tr("Finished with a warning. {0}", note))
                     } else {
-                        status("Done")
+                        status(tr("Done"))
                     }
                 case .failed(let reason):
                     status(reason)
                         .textSelection(.enabled)
                         .accessibilityElement(children: .ignore)
-                        .accessibilityLabel("Failed. \(reason)")
+                        .accessibilityLabel(tr("Failed. {0}", reason))
                 case .cancelled:
-                    status("Cancelled")
+                    status(tr("Cancelled"))
                 case .interrupted:
-                    status("Interrupted")
+                    status(tr("Interrupted"))
                 case .stopped:
-                    status("Stopped after an error")
+                    status(tr("Stopped after an error"))
                 }
             }
             Spacer()
             if case .done(let url, _) = transfer.status {
-                Button("Show in Finder", systemImage: "folder") {
+                Button(tr("Show in Finder"), systemImage: "folder") {
                     let paths = transfer.files.isEmpty ? [url] : transfer.files
                     NSWorkspace.shared.activateFileViewerSelecting(paths)
                 }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
-                .appHelp("Show in Finder")
+                .appHelp(tr("Show in Finder"))
             }
             if canRemove {
-                Button("Remove from List", systemImage: "minus.circle", action: remove)
+                Button(tr("Remove from List"), systemImage: "minus.circle", action: remove)
                     .labelStyle(.iconOnly)
                     .buttonStyle(.borderless)
-                    .accessibilityLabel("Remove \(transfer.title) from list")
-                    .appHelp("Remove from List")
+                    .accessibilityLabel(tr("Remove {0} from list", transfer.title))
+                    .appHelp(tr("Remove from List"))
             }
         }
         .padding(.vertical, 8)

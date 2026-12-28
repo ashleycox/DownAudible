@@ -6,6 +6,7 @@ from threading import Event, Thread
 
 import wx
 
+from .localization import tr
 from .archive import recorded_file
 from .audible_dialogs import button
 from .book_files import archive_receipts, inventories, preferred_playable
@@ -29,7 +30,7 @@ class ArchiveTools:
     def idle(self):
         if not self.frame.queue.pending:
             return True
-        self.frame.error("Wait for the current transfers to finish before working with the archive.")
+        self.frame.error(tr("Wait for the current transfers to finish before working with the archive."))
         return False
 
     def choose_folder(self, caption, *, parent=None):
@@ -41,9 +42,9 @@ class ArchiveTools:
         cancelled, result, error = Event(), [], []
         with wx.Dialog(parent or self.frame, title=title) as dialog:
             layout = wx.BoxSizer(wx.VERTICAL)
-            message = wx.StaticText(dialog, label="Working with archive files…")
+            message = wx.StaticText(dialog, label=tr("Working with archive files…"))
             layout.Add(message, 0, wx.ALL, dialog.FromDIP(16))
-            cancel = wx.Button(dialog, wx.ID_CANCEL, label="Cancel")
+            cancel = wx.Button(dialog, wx.ID_CANCEL, label=tr("Cancel"))
             layout.Add(cancel, 0, wx.ALIGN_RIGHT | wx.ALL, dialog.FromDIP(12))
 
             cancel.Show(cancellable)
@@ -54,7 +55,7 @@ class ArchiveTools:
                     return
                 cancelled.set()
                 cancel.Disable()
-                message.SetLabel("Stopping after the current file…")
+                message.SetLabel(tr("Stopping after the current file…"))
                 dialog.Layout()
                 if event.GetEventType() == wx.EVT_CLOSE.typeId and event.CanVeto():
                     event.Veto()
@@ -83,7 +84,7 @@ class ArchiveTools:
             layout = wx.BoxSizer(wx.VERTICAL)
             layout.Add(wx.StaticText(dialog, label=summary), 0, wx.ALL, dialog.FromDIP(12))
             text = wx.TextCtrl(dialog, value="\n".join(rows), style=wx.TE_MULTILINE | wx.TE_READONLY,
-                               name="Archive operation details")
+                               name=tr("Archive operation details"))
             layout.Add(text, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, dialog.FromDIP(12))
             buttons = dialog.CreateStdDialogButtonSizer(wx.OK | wx.CANCEL)
             dialog.FindWindowById(wx.ID_OK).SetLabel(action)
@@ -98,17 +99,17 @@ class ArchiveTools:
             return
         root = self.frame.selected_archive_root()
         if not root.is_dir():
-            self.frame.error("Choose an existing archive folder in Files settings.")
+            self.frame.error(tr("Choose an existing archive folder in Files settings."))
             return
-        with wx.MessageDialog(self.frame, f"Update the index in {root} for the current account. Including checksums reads each file being added or updated.",
-                              "Export Archive Index", wx.YES_NO | wx.CANCEL | wx.ICON_INFORMATION) as dialog:
-            dialog.SetYesNoCancelLabels("Include Checksums", "Skip Checksums", "Cancel")
+        with wx.MessageDialog(self.frame, tr("Update the index in {0} for the current account. Including checksums reads each file being added or updated.", root),
+                              tr("Export Archive Index"), wx.YES_NO | wx.CANCEL | wx.ICON_INFORMATION) as dialog:
+            dialog.SetYesNoCancelLabels(tr("Include Checksums"), tr("Skip Checksums"), tr("Cancel"))
             choice = dialog.ShowModal()
         if choice not in (wx.ID_YES, wx.ID_NO):
             return
         account = self.frame.library.active_account
         if not account:
-            self.frame.error("Select the account whose archive you want to index.")
+            self.frame.error(tr("Select the account whose archive you want to index."))
             return
         account_id, marketplace = account["id"], account["marketplace"]
         catalog = self.frame.library.catalogue.get(account_id) or {}
@@ -116,11 +117,11 @@ class ArchiveTools:
         books.update({book["asin"]: book for book in self.frame.library.books
                       if profile_id(book, account_id) == account_id})
         matches = {asin: self.frame.match_paths(book) for asin, book in books.items()}
-        result = self.run("Export Archive Index", lambda cancel: self.export_data(
+        result = self.run(tr("Export Archive Index"), lambda cancel: self.export_data(
             root, account_id, marketplace, books, matches, choice == wx.ID_YES, cancel
         ))
         if result is not None:
-            self.frame.set_status(f"Indexed {count_label(result, 'book')}. Saved {INDEX_NAME} in the archive.")
+            self.frame.set_status(tr("Indexed {0}. Saved {1} in the archive.", count_label(result, 'book'), INDEX_NAME))
 
     def export_data(self, root, account_id, marketplace, books, matches, hashes, cancel):
         files_by_book = defaultdict(list)
@@ -175,9 +176,9 @@ class ArchiveTools:
         return len(result)
 
     def open_archive(self):
-        if not (root := self.choose_folder("Open Archive")):
+        if not (root := self.choose_folder(tr("Open Archive"))):
             return
-        books = self.run("Open Archive", lambda cancel: load_index(root))
+        books = self.run(tr("Open Archive"), lambda cancel: load_index(root))
         if books is None:
             return
         with ArchiveBrowser(self, root, books) as dialog:
@@ -188,16 +189,16 @@ class ArchiveTools:
             return
         selected = [book for book in books if book.marketplace == account["marketplace"]]
         if not selected:
-            self.frame.error("This archive has no books from the selected account’s marketplace.")
+            self.frame.error(tr("This archive has no books from the selected account’s marketplace."))
             return
-        if wx.MessageBox(f"Use this folder for downloads and link books with verified files to {account['name']}?",
-                         "Use Archive With Library", wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, parent) != wx.YES:
+        if wx.MessageBox(tr("Use this folder for downloads and link books with verified files to {0}?", account['name']),
+                         tr("Use Archive With Library"), wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION, parent) != wx.YES:
             return
-        receipts = self.run("Check Archive Files", lambda cancel: verified_receipts(root, account["id"], selected, cancel))
+        receipts = self.run(tr("Check Archive Files"), lambda cancel: verified_receipts(root, account["id"], selected, cancel))
         if receipts is None:
             return
         if not receipts:
-            self.frame.error("No complete audio copies or companion files match this archive index.")
+            self.frame.error(tr("No complete audio copies or companion files match this archive index."))
             return
         path = self.frame.data_dir / "Receipts" / f"portable-{stable_id(str(root), account['id'])}.json"
         previous = self.frame.settings["archive_root"]
@@ -215,47 +216,47 @@ class ArchiveTools:
                 else:
                     write_json(path, previous_receipt)
             except OSError as rollback:
-                message += f"\nCould not restore the previous receipt. {rollback}"
-            self.frame.error(message, "Could Not Open Archive")
+                message += tr("\nCould not restore the previous receipt. {0}", rollback)
+            self.frame.error(message, tr("Could Not Open Archive"))
             return
         self.frame.recheck_saved_files()
         count = len({receipt['asin'] for receipt in receipts})
-        self.frame.set_status(f"Opened the archive and linked {count_label(count, 'book')} to {account['name']}.")
+        self.frame.set_status(tr("Opened the archive and linked {0} to {1}.", count_label(count, 'book'), account['name']))
         parent.EndModal(wx.ID_OK)
 
     def repair_from_backup(self):
-        if not self.idle() or not (backup := self.choose_folder("Choose Backup Archive")):
+        if not self.idle() or not (backup := self.choose_folder(tr("Choose Backup Archive"))):
             return
         destination = self.frame.selected_archive_root()
-        plan = self.run("Check Backup Archive", lambda cancel: prepare_repair(
+        plan = self.run(tr("Check Backup Archive"), lambda cancel: prepare_repair(
             backup, destination, load_index(backup), cancel
         ))
         if plan is None:
             return
-        self.confirm_copies("Repair from Backup", "Restore Files", destination, plan, repair=True)
+        self.confirm_copies(tr("Repair from Backup"), tr("Restore Files"), destination, plan, repair=True)
 
     def confirm_copies(self, title, action, destination, plan, *, repair=False, parent=None):
         copies, skipped = plan
         if not copies and not skipped:
-            wx.MessageBox("The destination already has these files.", title, wx.OK | wx.ICON_INFORMATION, parent or self.frame)
+            wx.MessageBox(tr("The destination already has these files."), title, wx.OK | wx.ICON_INFORMATION, parent or self.frame)
             return
         rows = []
         for item in copies:
-            label = "Preserve damaged file and restore" if item.current_checksum else "Copy"
+            label = tr("Preserve damaged file and restore") if item.current_checksum else tr("Copy")
             rows.append(f"{label}  {item.destination.relative_to(destination)}")
-        rows.extend(f"Skipped  {reason}" for reason in skipped)
+        rows.extend(tr("Skipped  {0}", reason) for reason in skipped)
         if not copies:
-            action = "Close"
-        if self.review(title, f"{count_label(len(copies), 'file')} to copy. {len(skipped)} skipped.", rows, action,
+            action = tr("Close")
+        if self.review(title, tr("{0} to copy. {1} skipped.", count_label(len(copies), 'file'), len(skipped)), rows, action,
                        parent=parent) and copies:
             result = self.run(title, lambda cancel: perform_copies(copies, destination, cancel), parent=parent)
             if result is not None:
-                self.frame.set_status(f"Copied {count_label(result, 'file')}.")
+                self.frame.set_status(tr("Copied {0}.", count_label(result, 'file')))
             if repair:
                 self.frame.recheck_saved_files()
 
     def copy_to_device(self, books, *, selected=None, parent=None):
-        if not self.idle() or not (destination := self.choose_folder("Choose Device, Drive or Folder", parent=parent)):
+        if not self.idle() or not (destination := self.choose_folder(tr("Choose Device, Drive or Folder"), parent=parent)):
             return
         identities = [(profile_id(book, self.frame.library.active_account_id), book["asin"]) for book in books]
         available = inventories(self.frame.data_dir, self.frame.settings, identities) if selected is None else {}
@@ -267,31 +268,31 @@ class ArchiveTools:
         self.copy_sources(destination, sources, parent=parent)
 
     def copy_sources(self, destination, sources, *, parent=None):
-        plan = self.run("Check Device or Drive", lambda cancel: prepare_player(destination, sources, cancel), parent=parent)
+        plan = self.run(tr("Check Device or Drive"), lambda cancel: prepare_player(destination, sources, cancel), parent=parent)
         if plan is not None:
-            self.confirm_copies("Copy to Device or Drive", "Copy Files", destination, plan, parent=parent)
+            self.confirm_copies(tr("Copy to Device or Drive"), tr("Copy Files"), destination, plan, parent=parent)
 
 
 class ArchiveBrowser(wx.Dialog):
     def __init__(self, tools, root, books):
-        super().__init__(tools.frame, title="Open Archive", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        super().__init__(tools.frame, title=tr("Open Archive"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.tools, self.root, self.books = tools, root, books
         layout = wx.BoxSizer(wx.VERTICAL)
         count = len(books)
-        label = "1 indexed audiobook" if count == 1 else f"{count} indexed audiobooks"
+        label = tr("1 indexed audiobook") if count == 1 else tr("{0} indexed audiobooks", count)
         layout.Add(wx.StaticText(self, label=label), 0, wx.ALL, self.FromDIP(12))
-        self.titles = wx.ListBox(self, choices=[book.title for book in books], name="Archived audiobooks")
+        self.titles = wx.ListBox(self, choices=[book.title for book in books], name=tr("Archived audiobooks"))
         if books:
             self.titles.SetSelection(0)
         layout.Add(self.titles, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, self.FromDIP(12))
-        self.files = wx.TextCtrl(self, style=wx.TE_MULTILINE | wx.TE_READONLY, name="Indexed files")
+        self.files = wx.TextCtrl(self, style=wx.TE_MULTILINE | wx.TE_READONLY, name=tr("Indexed files"))
         layout.Add(self.files, 1, wx.EXPAND | wx.ALL, self.FromDIP(12))
         row = wx.WrapSizer(wx.HORIZONTAL, flags=wx.REMOVE_LEADING_SPACES)
-        row.Add(button(self, "Open Audio", self.play), 0, wx.RIGHT, self.FromDIP(6))
-        attach = button(self, "Use With Library…", lambda: tools.attach(root, books, self))
+        row.Add(button(self, tr("Open Audio"), self.play), 0, wx.RIGHT, self.FromDIP(6))
+        attach = button(self, tr("Use With Library…"), lambda: tools.attach(root, books, self))
         attach.Enable(bool(tools.frame.library.active_account))
         row.Add(attach, 0, wx.RIGHT, self.FromDIP(6))
-        row.Add(button(self, "Close", lambda: self.EndModal(wx.ID_CANCEL)))
+        row.Add(button(self, tr("Close"), lambda: self.EndModal(wx.ID_CANCEL)))
         layout.Add(row, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.BOTTOM, self.FromDIP(12))
         self.SetSizer(layout)
         from .dialog_layout import place_window
@@ -305,7 +306,7 @@ class ArchiveBrowser(wx.Dialog):
         if index != wx.NOT_FOUND:
             book = self.books[index]
             self.files.SetValue("\n".join(
-                member.path + ("" if self.available(member) else " (missing or changed)")
+                member.path + ("" if self.available(member) else tr(" (missing or changed)"))
                 for member in book.members
             ))
 
@@ -325,4 +326,4 @@ class ArchiveBrowser(wx.Dialog):
             if all(path and path.suffix.lower() in PLAYABLE for path in paths):
                 self.tools.frame.open_file(paths[0])
                 return
-        self.tools.frame.error("This title has no complete playable copy.")
+        self.tools.frame.error(tr("This title has no complete playable copy."))

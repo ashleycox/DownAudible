@@ -41,33 +41,33 @@ struct AccountPreferencesView: View {
 
     var body: some View {
         Form {
-            Section("Audible Accounts") {
+            Section(tr("Audible Accounts")) {
                 if model.accounts.isEmpty {
-                    Text("Add an account or import an existing sign-in.")
+                    Text(tr("Add an account or import an existing sign-in."))
                         .foregroundStyle(.secondary)
                 } else {
                     Table(model.accounts, selection: $selectedAccount) {
-                        TableColumn("Account") { account in
+                        TableColumn(tr("Account")) { account in
                             Text(account.name).appHelp(account.name)
                         }
-                        TableColumn("Marketplace") { account in
+                        TableColumn(tr("Marketplace")) { account in
                             Text(account.marketplace.displayName)
-                                .appHelp("This account uses the Audible marketplace in \(account.marketplace.displayName).")
+                                .appHelp(tr("This account uses the Audible marketplace in {0}.", account.marketplace.displayName))
                         }
-                        TableColumn("Status") { account in
+                        TableColumn(tr("Status")) { account in
                             if model.activeAccount?.id == account.id {
-                                Label(model.signedIn ? "Active" : "Signed out",
+                                Label(model.signedIn ? tr("Active") : tr("Signed out"),
                                       systemImage: model.signedIn ? "checkmark.circle" : "person.crop.circle.badge.exclamationmark")
                                     .foregroundStyle(.secondary)
                                     .appHelp(model.signedIn
-                                        ? "The Library is showing books from this account."
-                                        : "Sign in to this account to refresh the library or download its books.")
+                                        ? tr("The Library is showing books from this account.")
+                                        : tr("Sign in to this account to refresh the library or download its books."))
                             }
                         }
                         .width(min: 96, ideal: 112, max: 132)
                     }
                     .frame(minHeight: 160)
-                    .appHelp("Select an account to see sign-in and account management actions.")
+                    .appHelp(tr("Select an account to see sign-in and account management actions."))
                     .contextMenu(forSelectionType: SavedAudibleAccount.ID.self) { ids in
                         if let selected = model.accounts.first(where: { ids.contains($0.id) }) {
                             accountActions(selected)
@@ -76,23 +76,23 @@ struct AccountPreferencesView: View {
                 }
 
                 HStack(spacing: 8) {
-                    Button("Add Account…", systemImage: "person.badge.plus") { sheet = .add }
+                    Button(tr("Add Account…"), systemImage: "person.badge.plus") { sheet = .add }
                         .keyboardShortcut("a", modifiers: [.control, .shift])
-                        .appHelp("Connect another Audible account through your browser.")
-                    Button("Import Account…", systemImage: "square.and.arrow.down") { sheet = .importAccount }
+                        .appHelp(tr("Connect another Audible account through your browser."))
+                    Button(tr("Import Account…"), systemImage: "square.and.arrow.down") { sheet = .importAccount }
                         .keyboardShortcut("i", modifiers: [.control, .shift])
-                        .appHelp("Connect an account using a saved Audible CLI or OpenAudible sign-in.")
+                        .appHelp(tr("Connect an account using a saved Audible CLI or OpenAudible sign-in."))
                     if model.accountBusy {
                         ProgressView().controlSize(.small)
-                            .accessibilityLabel("Updating Audible accounts")
-                            .appHelp("DownAudible is updating the Audible account.")
+                            .accessibilityLabel(tr("Updating Audible accounts"))
+                            .appHelp(tr("DownAudible is updating the Audible account."))
                     }
                 }
                 .disabled(!model.canSwitchAccounts)
             }
 
             if let account {
-                Section("Selected account") {
+                Section(tr("Selected account")) {
                     accountActions(account)
                 }
             }
@@ -132,13 +132,13 @@ struct AccountPreferencesView: View {
                 AudibleDeviceView(model: model, account: account)
             }
         }
-        .alert("Remove Account?", isPresented: $showingRemove, presenting: accountToRemove) { account in
-            Button("Cancel", role: .cancel) { accountToRemove = nil }
-                .appHelp("Close this message and keep the account in DownAudible.")
-            Button("Remove Account", role: .destructive) { removeAccount(account) }
-                .appHelp("Remove this account, its saved sign-in and its file matches from DownAudible.")
+        .alert(tr("Remove Account?"), isPresented: $showingRemove, presenting: accountToRemove) { account in
+            Button(tr("Cancel"), role: .cancel) { accountToRemove = nil }
+                .appHelp(tr("Close this message and keep the account in DownAudible."))
+            Button(tr("Remove Account"), role: .destructive) { removeAccount(account) }
+                .appHelp(tr("Remove this account, its saved sign-in and its file matches from DownAudible."))
         } message: { account in
-            Text("This removes \(account.name) from DownAudible and clears its saved sign-in.")
+            Text(tr("This removes {0} from DownAudible and clears its saved sign-in.", account.name))
         }
     }
 
@@ -150,46 +150,46 @@ struct AccountPreferencesView: View {
     private func accountActions(_ account: SavedAudibleAccount) -> some View {
         if model.activeAccount?.id == account.id {
             if !model.signedIn {
-                Button("Sign In…") { sheet = .reconnect }
+                Button(tr("Sign In…")) { sheet = .reconnect }
                     .keyboardShortcut("s", modifiers: [.control, .shift])
                     .disabled(!model.canSwitchAccounts)
-                    .appHelp("Choose a sign-in method for this account.")
+                    .appHelp(tr("Choose a sign-in method for this account."))
             } else {
-                Button("Sign Out", action: model.signOut)
+                Button(tr("Sign Out"), action: model.signOut)
                     .keyboardShortcut("q", modifiers: [.control, .shift])
                     .disabled(!model.canRemoveAccounts)
-                    .appHelp("Clear this account’s saved sign-in. You can sign in to the same profile later.")
+                    .appHelp(tr("Clear this account’s saved sign-in. You can sign in to the same profile later."))
             }
         } else {
-            Button("Switch to This Account") { switchAccount(to: account) }
+            Button(tr("Switch to This Account")) { switchAccount(to: account) }
                 .keyboardShortcut("s", modifiers: [.control, .shift])
                 .disabled(!model.canSwitchAccounts)
-                .appHelp("Make this account active and load its library.")
+                .appHelp(tr("Make this account active and load its library."))
         }
-        Button("Rename…", systemImage: "pencil") { sheet = .rename(account) }
+        Button(tr("Rename…"), systemImage: "pencil") { sheet = .rename(account) }
             .keyboardShortcut("n", modifiers: [.control, .shift])
             .disabled(!model.canSwitchAccounts)
-            .appHelp("Change the name shown for this account in DownAudible.")
-        Button("Widevine Stereo…") { sheet = .widevine(account) }
-            .appHelp("Review the provider and manage Widevine for this Audible account.")
+            .appHelp(tr("Change the name shown for this account in DownAudible."))
+        Button(tr("Widevine Stereo…")) { sheet = .widevine(account) }
+            .appHelp(tr("Review the provider and manage Widevine for this Audible account."))
             .disabled(!model.canSwitchAccounts || model.isTransferring)
         let canChange = model.canChangeAndroidSignIn(for: account)
-        Button("Reconnect as Android (Advanced)…") { sheet = .android(account, separate: false) }
+        Button(tr("Reconnect as Android (Advanced)…")) { sheet = .android(account, separate: false) }
             .disabled(!canChange)
-            .appHelp("Register the same Audible account as Android while keeping this profile and its file matches.")
-        Button("Add Separate Android Profile (Advanced)…") { sheet = .android(account, separate: true) }
+            .appHelp(tr("Register the same Audible account as Android while keeping this profile and its file matches."))
+        Button(tr("Add Separate Android Profile (Advanced)…")) { sheet = .android(account, separate: true) }
             .disabled(!canChange)
-            .appHelp("Sign in to the same Audible account to add a separate profile with its own saved sign-in and file matches.")
-        Button("Deregister This Device…") { sheet = .device(account) }
+            .appHelp(tr("Sign in to the same Audible account to add a separate profile with its own saved sign-in and file matches."))
+        Button(tr("Deregister This Device…")) { sheet = .device(account) }
             .disabled(!canChange)
-            .appHelp("Review this profile’s saved device and choose whether to deregister it with Audible.")
-        Button("Remove Account…", role: .destructive) {
+            .appHelp(tr("Review this profile’s saved device and choose whether to deregister it with Audible."))
+        Button(tr("Remove Account…"), role: .destructive) {
             accountToRemove = account
             showingRemove = true
         }
         .keyboardShortcut(.delete, modifiers: [.control, .shift])
         .disabled(!model.canRemoveAccounts)
-        .appHelp("Review removal of this account and its saved sign-in from DownAudible.")
+        .appHelp(tr("Review removal of this account and its saved sign-in from DownAudible."))
     }
 
     private func switchAccount(to account: SavedAudibleAccount) {
@@ -221,29 +221,29 @@ struct WidevineAccountView: View {
 
     private var enabled: Bool { account.widevineEnabled == true }
     private let links = [
-        ("CDM provisioning server", "https://ollj0gz40d.execute-api.us-west-2.amazonaws.com/default/AudibleCdm"),
-        ("Michael Bucari’s provisioning documentation", "https://github.com/mkb79/audible-cli/issues/155#issuecomment-2788239962"),
-        ("Provider data storage", "https://github.com/mkb79/audible-cli/issues/155#issuecomment-2788472372"),
-        ("pywidevine repository", "https://github.com/devine-dl/pywidevine"),
+        (tr("CDM provisioning server"), "https://ollj0gz40d.execute-api.us-west-2.amazonaws.com/default/AudibleCdm"),
+        (tr("Michael Bucari’s provisioning documentation"), "https://github.com/mkb79/audible-cli/issues/155#issuecomment-2788239962"),
+        (tr("Provider data storage"), "https://github.com/mkb79/audible-cli/issues/155#issuecomment-2788472372"),
+        (tr("pywidevine repository"), "https://github.com/devine-dl/pywidevine"),
     ]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             Text("Widevine Stereo").font(.title2.bold()).accessibilityAddTraits(.isHeader)
-            Text("\(account.name) · \(enabled ? "Enabled" : "Off")")
-            Text("Use Android Browser (Advanced) or import a compatible Android sign-in. Widevine stereo works with AAX with fallback.")
+            Text("\(account.name) · \(enabled ? tr("Enabled") : tr("Off"))")
+            Text(tr("Use Android Browser (Advanced) or import a compatible Android sign-in. Widevine stereo works with AAX with fallback."))
                 .fixedSize(horizontal: false, vertical: true)
-            Text("The first time you enable Widevine for a sign-in, DownAudible sends a signed Audible account-information request, including its ADP token, to Michael Bucari’s third-party server. The server uses it to provision a CDM and keeps a hashed account identifier. DownAudible saves the CDM in Keychain and reuses it for future downloads.")
+            Text(tr("The first time you enable Widevine for a sign-in, DownAudible sends a signed Audible account-information request, including its ADP token, to Michael Bucari’s third-party server. The server uses it to provision a CDM and keeps a hashed account identifier. DownAudible saves the CDM in Keychain and reuses it for future downloads."))
                 .fixedSize(horizontal: false, vertical: true)
             ForEach(links.indices, id: \.self) { index in
                 if let url = URL(string: links[index].1) { Link(links[index].0, destination: url) }
             }
-            if busy { ProgressView("Preparing Widevine…").controlSize(.small) }
+            if busy { ProgressView(tr("Preparing Widevine…")).controlSize(.small) }
             if !error.isEmpty { Text(error).foregroundStyle(.secondary).textSelection(.enabled) }
             HStack {
                 Spacer()
-                Button("Cancel") { dismiss() }.keyboardShortcut(.cancelAction)
-                Button(enabled ? "Turn Off Widevine" : "Enable Widevine") { changeSetting() }
+                Button(tr("Cancel")) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button(enabled ? tr("Turn Off Widevine") : tr("Enable Widevine")) { changeSetting() }
             }
             .disabled(busy)
         }
@@ -281,24 +281,24 @@ private struct RenameAccountView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
-            Text("Rename Account")
+            Text(tr("Rename Account"))
                 .font(.title2.bold())
                 .accessibilityAddTraits(.isHeader)
-            TextField("Account name", text: $name)
+            TextField(tr("Account name"), text: $name)
                 .textFieldStyle(.roundedBorder)
-                .appHelp("Enter the name you want to see in the account switcher.")
+                .appHelp(tr("Enter the name you want to see in the account switcher."))
             HStack {
                 Spacer()
-                Button("Cancel") { dismiss() }
+                Button(tr("Cancel")) { dismiss() }
                     .keyboardShortcut(.cancelAction)
-                    .appHelp("Close this sheet and keep the current account name.")
-                Button("Save") {
+                    .appHelp(tr("Close this sheet and keep the current account name."))
+                Button(tr("Save")) {
                     model.renameAccount(account, to: trimmedName)
                     dismiss()
                 }
                 .keyboardShortcut(.defaultAction)
                 .disabled(trimmedName.isEmpty || trimmedName == account.name)
-                .appHelp("Use this name for the account in DownAudible.")
+                .appHelp(tr("Use this name for the account in DownAudible."))
             }
         }
         .padding(24)

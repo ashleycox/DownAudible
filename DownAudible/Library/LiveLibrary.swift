@@ -50,7 +50,7 @@ struct LiveLibrary: Codable, Equatable, Sendable {
             for field in LibraryFilters.Field.allCases {
                 filters[Self.names[field.rawValue] ?? field.rawValue] = saved.filters[field]
             }
-            filters["status"] = saved.filters.status?.displayName
+            filters["status"] = saved.filters.status?.catalogueValue
             filters["tags"] = saved.filters.tag
             filters["listeningProgress"] = saved.filters.listening?.rawValue
             filters["access"] = saved.filters.access?.rawValue
@@ -62,7 +62,7 @@ struct LiveLibrary: Codable, Equatable, Sendable {
             for field in LibraryFilters.Field.allCases {
                 restored[field] = filters[Self.names[field.rawValue] ?? field.rawValue]
             }
-            restored.status = LibraryDownloadStatus.allCases.first { $0.displayName == filters["status"] }
+            restored.status = LibraryDownloadStatus.allCases.first { $0.catalogueValue == filters["status"] }
             restored.tag = filters["tags"]
             restored.listening = filters["listeningProgress"].flatMap(LibraryFilters.Listening.init(rawValue:))
             restored.access = filters["access"].flatMap(LibraryFilters.Access.init(rawValue:))
@@ -114,7 +114,7 @@ struct LiveLibrary: Codable, Equatable, Sendable {
         if !FileManager.default.fileExists(atPath: database.path) {
             try CatalogueDatabase.save(self, at: database, previous: nil)
         }
-        guard try CatalogueDatabase(database).header().libraryID == libraryID else { throw Failure("Different library.") }
+        guard try CatalogueDatabase(database).header().libraryID == libraryID else { throw Failure(tr("Different library.")) }
         try FileManager.default.moveItem(at: old, to: old.deletingLastPathComponent().appending(path: "Before SQLite-\(UUID()).json"))
     }
 
@@ -122,21 +122,21 @@ struct LiveLibrary: Codable, Equatable, Sendable {
 
     private func validateStructure() throws {
         guard version == 1, Set(profiles.map(\.id)).count == profiles.count else {
-            throw Failure("Unsupported or invalid DownAudible library.")
+            throw Failure(tr("Unsupported or invalid DownAudible library."))
         }
         for profile in profiles {
             let titles = profile.books + (profile.retired ?? [])
             guard !profile.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   titles.allSatisfy({ !$0.id.isEmpty }), Set(titles.map(\.id)).count == titles.count,
                   Set(profile.groups.map(\.id)).count == profile.groups.count else {
-                throw Failure("The library contains an invalid profile or duplicate title or file identifiers.")
+                throw Failure(tr("The library contains an invalid profile or duplicate title or file identifiers."))
             }
             for group in profile.groups {
                 guard !group.id.isEmpty, !group.asin.isEmpty, !group.paths.isEmpty, group.sizes.count == group.paths.count, group.sizes.allSatisfy({ $0 >= 0 }) else {
-                    throw Failure("Invalid file group in the library.")
+                    throw Failure(tr("Invalid file group in the library."))
                 }
                 guard !(group.managed && group.kind == .linked) else {
-                    throw Failure("A linked file cannot be managed by the library.")
+                    throw Failure(tr("A linked file cannot be managed by the library."))
                 }
             }
         }
@@ -160,7 +160,7 @@ struct LiveLibrary: Codable, Equatable, Sendable {
         } else {
             try JSONDecoder().decode(Self.self, from: Data(contentsOf: PortableArchive.file(legacy, in: root)))
         }
-        guard id == nil || result.libraryID == id else { throw Failure("This folder contains a different library.") }
+        guard id == nil || result.libraryID == id else { throw Failure(tr("This folder contains a different library.")) }
         return result
     }
 
@@ -184,7 +184,7 @@ struct LiveLibrary: Codable, Equatable, Sendable {
             }
         }
         guard let lease else { return document }
-        guard lease.root == storage else { throw Failure("The library location changed.") }
+        guard lease.root == storage else { throw Failure(tr("The library location changed.")) }
         // Migration already retains the original JSON. Back up an existing database before replacing its revision.
         if changed {
             document.revision = UUID()
@@ -201,7 +201,7 @@ struct LiveLibrary: Codable, Equatable, Sendable {
     func write(_ root: URL, replacing old: UUID?, baseline: LiveLibrary? = nil, mediaRoot: URL? = nil) throws {
         try validate(in: mediaRoot ?? root)
         let url = try PortableArchive.file(Self.name, in: root)
-        if old == nil, Self.exists(root) { throw Failure("This folder already contains a library.") }
+        if old == nil, Self.exists(root) { throw Failure(tr("This folder already contains a library.")) }
         try CatalogueDatabase.save(self, at: url, previous: old, baseline: baseline)
     }
 
@@ -215,10 +215,10 @@ struct LiveLibrary: Codable, Equatable, Sendable {
                 try FileManager.default.createDirectory(at: lock.deletingLastPathComponent(), withIntermediateDirectories: true)
             }
             let handle = Darwin.open(lock.path, O_CREAT | O_RDWR | O_NOFOLLOW | O_CLOEXEC, 0o600)
-            guard handle >= 0 else { throw Failure("The library folder isn’t writable.") }
+            guard handle >= 0 else { throw Failure(tr("The library folder isn’t writable.")) }
             guard flock(handle, LOCK_EX | LOCK_NB) == 0 else {
                 close(handle)
-                throw Failure("Another copy of DownAudible has this library open.")
+                throw Failure(tr("Another copy of DownAudible has this library open."))
             }
             fd = handle
         }

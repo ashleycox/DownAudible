@@ -9,6 +9,7 @@ try:
 except ImportError:
     from Scripts.Audible import archive_service as service
 
+from .localization import tr
 from .media_recycle import recycle_source
 from .state import read_json, write_json
 
@@ -23,14 +24,14 @@ def recover(data, root, document, recycle=recycle_source):
         return
     if (plan["library"] != document["libraryID"] or plan["root"] != str(root)
             or document["revision"] not in (plan["before"], plan["after"])):
-        raise ValueError("The library changed during maintenance. Check the original drive.")
+        raise ValueError(tr("The library changed during maintenance. Check the original drive."))
     committed = plan["after"] == document["revision"]
     journal = data / ("Media-" + str(UUID(plan["after"])).upper() + ".jsonl")
     if not committed:
         for name, value in plan["files"].items():
             file = service.checked(data, name)
             if name not in LOCAL and (file.parent != data / "Receipts" or file.suffix != ".json"):
-                raise ValueError("Unexpected file in archive recovery.")
+                raise ValueError(tr("Unexpected file in archive recovery."))
             if value is None:
                 file.unlink(missing_ok=True)
             else:
@@ -46,11 +47,11 @@ def recover(data, root, document, recycle=recycle_source):
             remaining.append(file)
     if report.get("conflicts"):
         pending.replace(data / f"Archive conflict-{plan['after']}.json")
-        raise ValueError(f"Files preserved for review. {report['conflicts'][0]}")
+        raise ValueError(tr("Files preserved for review. {0}", report['conflicts'][0]))
     pending.unlink()
     journal.unlink(missing_ok=True)
     if remaining:
-        raise ValueError(f"Catalogue saved. Could not recycle {remaining[0]}. The file was kept.")
+        raise ValueError(tr("Catalogue saved. Could not recycle {0}. The file was kept.", remaining[0]))
 
 
 class ArchiveTransaction:
@@ -77,7 +78,7 @@ def transaction(frame, recycle, *, queues=False):
     store.verify()
     change = ArchiveTransaction(store)
     if change.pending.exists():
-        raise ValueError("Reopen this library to finish the interrupted operation.")
+        raise ValueError(tr("Reopen this library to finish the interrupted operation."))
     if queues:
         queue = deepcopy(frame.queue.state)
         uploads = deepcopy(frame.audiobookshelf.entries)
@@ -87,7 +88,7 @@ def transaction(frame, recycle, *, queues=False):
     try:
         yield change
         if store.document["revision"] != change.plan["after"]:
-            raise ValueError("The catalogue could not be saved.")
+            raise ValueError(tr("The catalogue could not be saved."))
     finally:
         store.transaction = None
         if store.document["revision"] == change.plan["before"]:

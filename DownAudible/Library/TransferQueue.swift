@@ -137,10 +137,10 @@ actor TransferQueueStore {
 
         var errorDescription: String? {
             switch self {
-            case .readFailed: "DownAudible couldn’t read its saved download queue. Check that you can access the Library/Application Support/DownAudible folder in your home folder."
-            case .incomplete: "The saved download queue is incomplete or damaged. Start a new download from Library or add your local audio again in Convert Files."
-            case .writeFailed: "DownAudible couldn’t save its download queue. Check that you can write to the Library/Application Support/DownAudible folder in your home folder."
-            case .noSpace: "Your Mac ran out of space while saving the download queue. Free up space so DownAudible can resume transfers after it closes."
+            case .readFailed: tr("DownAudible couldn’t read its saved download queue. Check that you can access the Library/Application Support/DownAudible folder in your home folder.")
+            case .incomplete: tr("The saved download queue is incomplete or damaged. Start a new download from Library or add your local audio again in Convert Files.")
+            case .writeFailed: tr("DownAudible couldn’t save its download queue. Check that you can write to the Library/Application Support/DownAudible folder in your home folder.")
+            case .noSpace: tr("Your Mac ran out of space while saving the download queue. Free up space so DownAudible can resume transfers after it closes.")
             }
         }
     }

@@ -18,8 +18,8 @@ struct LibraryStatusView: View {
                 library
             } else {
                 ContentUnavailableView(
-                    "Your Audible Library", systemImage: "books.vertical",
-                    description: Text("Sign in from Library to see your audiobook status.")
+                    tr("Your Audible Library"), systemImage: "books.vertical",
+                    description: Text(tr("Sign in from Library to see your audiobook status."))
                 )
             }
         }
@@ -47,21 +47,21 @@ struct LibraryStatusView: View {
         }
         return HSplitView {
             List(selection: $selection) {
-                Section("Library") {
+                Section(tr("Library")) {
                     categoryRow(.all, count: rows.count)
                     categoryRow(.category(.toDownload), count: groups[.toDownload]?.count ?? 0)
                     categoryRow(.ignored, count: ignored.count)
                 }
-                Section("Already Have Audio") {
+                Section(tr("Already Have Audio")) {
                     categoryRow(.category(.downloaded), count: groups[.downloaded]?.count ?? 0)
                     categoryRow(.category(.matched), count: groups[.matched]?.count ?? 0)
                 }
-                Section("Audible Availability") {
+                Section(tr("Audible Availability")) {
                     categoryRow(.category(.unavailable), count: groups[.unavailable]?.count ?? 0)
                 }
             }
             .listStyle(.sidebar)
-            .accessibilityLabel("Library status categories")
+            .accessibilityLabel(tr("Library status categories"))
             .frame(minWidth: 176, idealWidth: 192, maxWidth: 224)
 
             VStack(alignment: .leading, spacing: 0) {
@@ -106,44 +106,44 @@ struct LibraryStatusView: View {
             if let activity {
                 ProgressView(activity)
                     .controlSize(.small)
-                    .appHelp("DownAudible is checking the state of the library or its saved files.")
+                    .appHelp(tr("DownAudible is checking the state of the library or its saved files."))
             }
         }
         .padding(16)
     }
 
     private var activity: String? {
-        if model.isRefreshing { return "Refreshing library…" }
-        if model.isScanning { return "Matching audio files…" }
-        if model.isCheckingFiles { return "Checking saved files…" }
+        if model.isRefreshing { return tr("Refreshing library…") }
+        if model.isScanning { return tr("Matching audio files…") }
+        if model.isCheckingFiles { return tr("Checking saved files…") }
         return nil
     }
 
     private func booksTable(_ rows: [Row], showsTransfers: Bool) -> some View {
         Table(rows.sorted(using: sortOrder), sortOrder: $sortOrder) {
-            TableColumn("Title", value: \.title) { row in
+            TableColumn(tr("Title"), value: \.title) { row in
                 Text(row.title).appHelp(row.title)
             }
             .width(min: 116, ideal: 184)
-            TableColumn("Author", value: \.author) { row in
+            TableColumn(tr("Author"), value: \.author) { row in
                 Text(row.author).appHelp(row.author)
             }
             .width(min: 64, ideal: 104)
-            TableColumn("Local Audio", value: \.localAudio) { row in
+            TableColumn(tr("Local Audio"), value: \.localAudio) { row in
                 Label(row.localAudio, systemImage: row.audioIcon)
                     .lineLimit(1)
                     .appHelp(row.audioDetails.isEmpty ? row.localAudio : row.audioDetails)
                     .accessibilityValue(row.audioDetails)
             }
             .width(min: 140, ideal: 152)
-            TableColumn("Audible Download", value: \.availability) { row in
+            TableColumn(tr("Audible Download"), value: \.availability) { row in
                 Text(row.availability)
                     .appHelp(row.availabilityDetails)
                     .accessibilityValue(row.availabilityDetails)
             }
             .width(min: 112, ideal: 126)
             if showsTransfers {
-                TableColumn("Transfer") { row in
+                TableColumn(tr("Transfer")) { row in
                     Text(row.transferStage).appHelp(row.transferStage)
                 }
                 .width(min: 84, ideal: 96)
@@ -151,7 +151,7 @@ struct LibraryStatusView: View {
         }
         .overlay {
             if rows.isEmpty && activity == nil {
-                ContentUnavailableView("No Audiobooks in This Category", systemImage: "books.vertical")
+                ContentUnavailableView(tr("No Audiobooks in This Category"), systemImage: "books.vertical")
             }
         }
     }
@@ -162,12 +162,12 @@ struct LibraryStatusView: View {
 
         var title: String {
             switch self {
-            case .all: "All Audiobooks"
-            case .ignored: "Ignored"
-            case .category(.toDownload): "To Download"
-            case .category(.downloaded): "Downloaded"
-            case .category(.matched): "Matched"
-            case .category(.unavailable): "Unavailable"
+            case .all: tr("All Audiobooks")
+            case .ignored: tr("Ignored")
+            case .category(.toDownload): tr("To Download")
+            case .category(.downloaded): tr("Downloaded")
+            case .category(.matched): tr("Matched")
+            case .category(.unavailable): tr("Unavailable")
             }
         }
 
@@ -184,12 +184,12 @@ struct LibraryStatusView: View {
 
         var explanation: String {
             switch self {
-            case .all: "Compare your saved audio with the titles available to download from Audible."
-            case .ignored: "DownAudible skips new audio downloads for these titles. Use the Ignored Titles filter in the Library to include them again."
-            case .category(.toDownload): "Visible titles eligible for Download Missing. Queued and active titles stay here until a local copy is available."
-            case .category(.downloaded): "At least one complete audio copy is saved in your archive."
-            case .category(.matched): "Audio is available from a file or folder you matched to the library."
-            case .category(.unavailable): "These titles need a local copy and Audible marks their downloads as unavailable."
+            case .all: tr("Compare your saved audio with the titles available to download from Audible.")
+            case .ignored: tr("DownAudible skips new audio downloads for these titles. Use the Ignored Titles filter in the Library to include them again.")
+            case .category(.toDownload): tr("Visible titles eligible for Download Missing. Queued and active titles stay here until a local copy is available.")
+            case .category(.downloaded): tr("At least one complete audio copy is saved in your archive.")
+            case .category(.matched): tr("Audio is available from a file or folder you matched to the library.")
+            case .category(.unavailable): tr("These titles need a local copy and Audible marks their downloads as unavailable.")
             }
         }
     }
@@ -207,39 +207,39 @@ struct LibraryStatusView: View {
         var category: LibraryAudioCategory {
             LibraryAudioCategory(status: status, isDownloadable: book.isDownloadable)
         }
-        var localAudio: String { status == .unavailable ? "No local audio" : status.displayName }
+        var localAudio: String { status == .unavailable ? tr("No local audio") : status.displayName }
         var audioIcon: String { missingFileCount == 0 ? status.systemImage : "exclamationmark.triangle" }
         var audioDetails: String {
             if missingFileCount == 0 { return "" }
-            return missingFileCount == 1 ? "1 saved file missing" : "\(missingFileCount.formatted()) saved files missing"
+            return missingFileCount == 1 ? tr("1 saved file missing") : tr("{0} saved files missing", missingFileCount.formatted())
         }
 
         var availability: String {
-            if isIgnored { return "Ignored" }
-            if book.isDownloadable { return "Available" }
+            if isIgnored { return tr("Ignored") }
+            if book.isDownloadable { return tr("Available") }
             return switch book.downloadUnavailableReason {
-            case .podcastSeries: "Podcast series"
-            case .offlineRestricted: "Offline restricted"
-            case .unpublished: "Unpublished"
-            case nil: "Unavailable"
+            case .podcastSeries: tr("Podcast series")
+            case .offlineRestricted: tr("Offline restricted")
+            case .unpublished: tr("Unpublished")
+            case nil: tr("Unavailable")
             }
         }
 
         var availabilityDetails: String {
-            if isIgnored { return "New audio downloads are ignored for this title." }
-            if book.isDownloadable { return "Audible offers this title for download." }
+            if isIgnored { return tr("New audio downloads are ignored for this title.") }
+            if book.isDownloadable { return tr("Audible offers this title for download.") }
             return switch book.downloadUnavailableReason {
-            case .podcastSeries: "Audible offers individual podcast episodes for download when available."
-            case .offlineRestricted: "Audible marks this title as unavailable for offline use."
-            case .unpublished: "Audible has yet to publish this title."
-            case nil: "Audible marks this title as unavailable to download."
+            case .podcastSeries: tr("Audible offers individual podcast episodes for download when available.")
+            case .offlineRestricted: tr("Audible marks this title as unavailable for offline use.")
+            case .unpublished: tr("Audible has yet to publish this title.")
+            case nil: tr("Audible marks this title as unavailable to download.")
             }
         }
 
         var transferStage: String {
             switch transfer {
-            case .waiting: "Queued"
-            case .active: "In progress"
+            case .waiting: tr("Queued")
+            case .active: tr("In progress")
             default: ""
             }
         }

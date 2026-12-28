@@ -14,8 +14,8 @@ struct AudibleAnnotationsView: View {
         let id: Int
         let annotation: AudibleAnnotation
 
-        var timestamp: String { annotation.timestamp.isEmpty ? "Unknown" : annotation.timestamp }
-        var kind: String { annotation.kind.label }
+        var timestamp: String { annotation.timestamp.isEmpty ? tr("Unknown") : annotation.timestamp }
+        var kind: String { tr(annotation.kind.label) }
         var summary: String {
             annotation.text.split(whereSeparator: \.isWhitespace).joined(separator: " ")
         }
@@ -46,44 +46,44 @@ struct AudibleAnnotationsView: View {
             entry.matches(query) ? Row(id: index, annotation: entry) : nil
         }
         VStack(alignment: .leading, spacing: 12) {
-            Text("Bookmarks and Notes").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+            Text(tr("Bookmarks and Notes")).font(.title2.bold()).accessibilityAddTraits(.isHeader)
             Text("\(request.book.title) · \(request.account)")
                 .foregroundStyle(.secondary)
-            TextField("Search Annotations", text: $search)
+            TextField(tr("Search Annotations"), text: $search)
                 .textFieldStyle(.roundedBorder)
                 .focused($searchFocused)
                 .disabled(entries?.isEmpty != false)
 
             if entries == nil {
                 if let loadError {
-                    ContentUnavailableView("Couldn’t Load Annotations", systemImage: "exclamationmark.circle",
+                    ContentUnavailableView(tr("Couldn’t Load Annotations"), systemImage: "exclamationmark.circle",
                                            description: Text(loadError))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 } else {
-                    ProgressView("Loading annotations…").frame(maxWidth: .infinity, maxHeight: .infinity)
+                    ProgressView(tr("Loading annotations…")).frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             } else if rows.isEmpty {
-                ContentUnavailableView(query.isEmpty ? "No Bookmarks or Notes" : "No Matching Annotations",
+                ContentUnavailableView(query.isEmpty ? tr("No Bookmarks or Notes") : tr("No Matching Annotations"),
                                        systemImage: "bookmark")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 Table(rows, selection: $selection) {
-                    TableColumn("Position", value: \.timestamp).width(min: 80, ideal: 100, max: 115)
-                    TableColumn("Type", value: \.kind).width(min: 90, ideal: 100, max: 115)
-                    TableColumn("Text", value: \.summary)
+                    TableColumn(tr("Position"), value: \.timestamp).width(min: 80, ideal: 100, max: 115)
+                    TableColumn(tr("Type"), value: \.kind).width(min: 90, ideal: 100, max: 115)
+                    TableColumn(tr("Text"), value: \.summary)
                 }
-                .accessibilityLabel("Bookmarks and notes")
+                .accessibilityLabel(tr("Bookmarks and notes"))
                 let selected = rows.first { $0.id == selection }
-                GroupBox("Annotation text") {
+                GroupBox(tr("Annotation text")) {
                     ScrollView {
                         Text(selected.map { row in
                             row.annotation.text.isEmpty ? "\(row.kind) · \(row.timestamp)" : row.annotation.text
-                        } ?? "Select a bookmark or note to read it here.")
+                        } ?? tr("Select a bookmark or note to read it here."))
                         .textSelection(.enabled)
                         .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .frame(height: 76)
-                    .accessibilityLabel("Selected annotation text")
+                    .accessibilityLabel(tr("Selected annotation text"))
                 }
             }
 
@@ -91,20 +91,20 @@ struct AudibleAnnotationsView: View {
             if let exportError { Label(exportError, systemImage: "exclamationmark.circle").foregroundStyle(.secondary) }
             HStack {
                 if entries != nil {
-                    Text(rows.count == 1 ? "1 annotation" : "\(rows.count.formatted()) annotations")
+                    Text(rows.count == 1 ? tr("1 annotation") : "\(rows.count.formatted()) annotations")
                         .foregroundStyle(.secondary)
                 }
-                if loading && entries != nil { ProgressView("Reloading…").controlSize(.small) }
+                if loading && entries != nil { ProgressView(tr("Reloading…")).controlSize(.small) }
                 Spacer()
-                Button("Reload") { requestID = UUID() }.disabled(loading)
-                Menu("Export…") {
+                Button(tr("Reload")) { requestID = UUID() }.disabled(loading)
+                Menu(tr("Export…")) {
                     ForEach(AudibleAnnotation.ExportFormat.allCases, id: \.rawValue) { format in
                         Button("\(format.label)…") { export(rows.map(\.annotation), format: format) }
                     }
                 }
                 .disabled(rows.isEmpty || loading)
-                .appHelp("Save the bookmarks and notes shown in the table.")
-                Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
+                .appHelp(tr("Save the bookmarks and notes shown in the table."))
+                Button(tr("Close")) { dismiss() }.keyboardShortcut(.cancelAction)
             }
         }
         .padding(20)
@@ -139,7 +139,7 @@ struct AudibleAnnotationsView: View {
         let panel = NSSavePanel()
         panel.allowedContentTypes = [UTType(filenameExtension: format.fileExtension) ?? .plainText]
         panel.nameFieldStringValue = "\(request.book.asin)-annotations.\(format.fileExtension)"
-        panel.prompt = "Export"
+        panel.prompt = tr("Export")
         guard panel.runModal() == .OK, let path = panel.url else { return }
         exportError = nil
         Task {

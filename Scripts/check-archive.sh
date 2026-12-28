@@ -12,7 +12,7 @@ trap cleanup EXIT
 
 xcrun swiftc -warnings-as-errors -swift-version 6 -strict-concurrency=complete \
     -target "$(uname -m)-apple-macosx15.0" \
-    DownAudible/App/DownAudibleIdentity.swift \
+    DownAudible/App/{DownAudibleIdentity,Localization}.swift \
     DownAudible/Audible/{AudibleAnnotations,AudibleClient,AudibleInsights}.swift \
     DownAudible/Media/*.swift \
     DownAudible/Library/{AppleBooks,ArchiveLayout,ArchiveVerification,ArchiveWatcher,ArchiveRecord,ArchiveCatalogue,ArchiveBookFiles,ArchivePortableFiles,ArchiveWorker,AutomationPreferences,IncompleteDownloads,CatalogueDatabase,LiveLibrary,LibraryExport,PortableArchive}.swift \

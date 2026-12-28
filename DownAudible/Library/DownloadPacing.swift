@@ -8,9 +8,9 @@ nonisolated struct DownloadPacing: Codable, Sendable {
 
         var label: String {
             switch self {
-            case .off: "Off"
-            case .all: "All titles"
-            case .plus: "Audible Plus only"
+            case .off: tr("Off")
+            case .all: tr("All titles")
+            case .plus: tr("Audible Plus only")
             }
         }
     }
@@ -22,7 +22,7 @@ nonisolated struct DownloadPacing: Codable, Sendable {
 
         var label: String {
             switch self {
-            case .books: "Books"
+            case .books: tr("Books")
             case .megabytes: "MB"
             case .gigabytes: "GB"
             }
@@ -75,8 +75,8 @@ actor DownloadPacer {
 
         var errorDescription: String? {
             switch self {
-            case .read: "DownAudible couldn’t read its daily download usage. Check the application data folder."
-            case .write: "DownAudible couldn’t save its daily download usage. Check the application data folder."
+            case .read: tr("DownAudible couldn’t read its daily download usage. Check the application data folder.")
+            case .write: tr("DownAudible couldn’t save its daily download usage. Check the application data folder.")
             }
         }
     }

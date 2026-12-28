@@ -5,6 +5,7 @@ from pathlib import Path
 
 import wx
 
+from .localization import tr
 from .audible import AudibleError, write_atomic
 from .audible_dialogs import accessible_name, button, run_async, show_error
 from .reading_data import (
@@ -40,7 +41,7 @@ def _actions(dialog, *controls):
     for control in controls:
         row.Add(control, 0, wx.RIGHT, dialog.FromDIP(8))
     row.AddStretchSpacer()
-    row.Add(wx.Button(dialog, wx.ID_CANCEL, label="Close"))
+    row.Add(wx.Button(dialog, wx.ID_CANCEL, label=tr("Close")))
     dialog.SetEscapeId(wx.ID_CANCEL)
     return row
 
@@ -59,7 +60,7 @@ def _fill_rows(table, rows):
 
 class AnnotationsDialog(wx.Dialog):
     def __init__(self, parent, client, account_id, book, options, *, account_name=""):
-        super().__init__(parent, title="Annotations", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        super().__init__(parent, title=tr("Annotations"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.client, self.account_id, self.book, self.options = client, account_id, book, options
         self.title = book.get("title") or book["asin"]
         self.annotations = []
@@ -68,27 +69,27 @@ class AnnotationsDialog(wx.Dialog):
         self.loading = False
         self.issue = None
 
-        self.search = wx.SearchCtrl(self, name="Search Annotations")
-        self.search.SetDescriptiveText("Search Annotations")
-        accessible_name(self.search, "Search Annotations")
+        self.search = wx.SearchCtrl(self, name=tr("Search Annotations"))
+        self.search.SetDescriptiveText(tr("Search Annotations"))
+        accessible_name(self.search, tr("Search Annotations"))
         self.search.Bind(wx.EVT_TEXT, lambda _event: self.render())
         self.search.Bind(wx.EVT_SEARCHCTRL_CANCEL_BTN, lambda _event: self.search.SetValue(""))
         self.search.ShowCancelButton(True)
-        self.table = report_list(self, "Bookmarks and notes", (("Position", 92), ("Type", 112), ("Text", 245)),
+        self.table = report_list(self, tr("Bookmarks and notes"), ((tr("Position"), 92), (tr("Type"), 112), (tr("Text"), 245)),
                                  fill=2, style=wx.LC_SINGLE_SEL)
         self.table.Bind(wx.EVT_LIST_ITEM_SELECTED, lambda _event: self.show_detail())
         self.table.Bind(wx.EVT_LIST_ITEM_DESELECTED, lambda _event: self.show_detail())
-        self.details = wx.TextCtrl(self, style=wx.TE_MULTILINE | wx.TE_READONLY, name="Annotation text")
-        accessible_name(self.details, "Annotation text")
+        self.details = wx.TextCtrl(self, style=wx.TE_MULTILINE | wx.TE_READONLY, name=tr("Annotation text"))
+        accessible_name(self.details, tr("Annotation text"))
         self.details.SetMinSize((-1, self.FromDIP(74)))
         self.status = wx.StaticText(self)
-        self.reload = button(self, "Reload", self.load)
-        self.save = button(self, "Export…", self.export)
+        self.reload = button(self, tr("Reload"), self.load)
+        self.save = button(self, tr("Export…"), self.export)
 
         box = wx.BoxSizer(wx.VERTICAL)
         caption = f"{self.title} · {account_name}" if account_name else self.title
         for control, proportion in ((wx.StaticText(self, label=caption), 0), (self.search, 0), (self.table, 1),
-                                    (wx.StaticText(self, label="Annotation text"), 0), (self.details, 0),
+                                    (wx.StaticText(self, label=tr("Annotation text")), 0), (self.details, 0),
                                     (self.status, 0), (_actions(self, self.reload, self.save), 0)):
             box.Add(control, proportion, wx.EXPAND | wx.BOTTOM, self.FromDIP(8))
         outer = wx.BoxSizer(wx.VERTICAL)
@@ -136,23 +137,23 @@ class AnnotationsDialog(wx.Dialog):
 
     def render(self):
         self.visible = filter_annotations(self.annotations, self.search.GetValue())
-        _fill_rows(self.table, ((row.position_label or "Unknown", row.type_label, " ".join(row.text.split()))
+        _fill_rows(self.table, ((row.position_label or tr("Unknown"), tr(row.type_label), " ".join(row.text.split()))
                                 for row in self.visible))
         self.show_detail()
         self.render_status()
 
     def render_status(self):
         if self.loading:
-            caption = "Loading annotations…"
+            caption = tr("Loading annotations…")
         elif self.issue:
             caption = self.issue
         elif not self.annotations:
-            caption = "No bookmarks or notes are available for this title."
+            caption = tr("No bookmarks or notes are available for this title.")
         elif not self.visible:
-            caption = "No annotations match your search."
+            caption = tr("No annotations match your search.")
         else:
             count = len(self.visible)
-            caption = "1 annotation" if count == 1 else f"{count} annotations"
+            caption = tr("1 annotation") if count == 1 else tr("{0} annotations", count)
         self.status.SetLabel(caption)
         self.reload.Enable(not self.loading)
         self.save.Enable(bool(self.visible) and not self.loading)
@@ -163,29 +164,29 @@ class AnnotationsDialog(wx.Dialog):
         selected = 0 <= index < len(self.visible)
         if selected:
             row = self.visible[index]
-            note = row.text or f'{row.type_label} · {row.position_label or "Unknown"}'
+            note = row.text or f'{tr(row.type_label)} · {row.position_label or tr("Unknown")}'
         else:
-            note = "Select a bookmark or note to read it here." if self.visible else ""
+            note = tr("Select a bookmark or note to read it here.") if self.visible else ""
         self.details.ChangeValue(note)
         self.details.Enable(selected)
 
     def export(self):
-        _save_export(self, "Export Annotations", "annotations", ((".md", "Markdown"), (".csv", "CSV")),
+        _save_export(self, tr("Export Annotations"), "annotations", ((".md", "Markdown"), (".csv", "CSV")),
                      lambda extension: annotation_data(self.title, self.visible, extension))
 
 
 class GoodreadsDialog(wx.Dialog):
     def __init__(self, parent, books):
-        super().__init__(parent, title="Export to Goodreads", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
+        super().__init__(parent, title=tr("Export to Goodreads"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.rows = goodreads_rows(books)
         count = sum(row.values is not None for row in self.rows)
-        summary = f"{count} ready to export · {len(self.rows) - count} skipped"
-        table = report_list(self, "Goodreads export preview",
-                            (("Title", 175), ("Identifier", 155), ("Listening", 110), ("Status", 160)),
+        summary = tr("{0} ready to export · {1} skipped", count, len(self.rows) - count)
+        table = report_list(self, tr("Goodreads export preview"),
+                            ((tr("Title"), 175), (tr("Identifier"), 155), (tr("Listening"), 110), (tr("Status"), 160)),
                             fill=0, style=wx.LC_SINGLE_SEL)
         self.table = table
-        _fill_rows(table, ((row.title, row.identifier or "—", row.listening, row.status) for row in self.rows))
-        self.save = button(self, "Export CSV…", self.export)
+        _fill_rows(table, ((row.title, row.identifier or "—", tr(row.listening), tr(row.status)) for row in self.rows))
+        self.save = button(self, tr("Export CSV…"), self.export)
         self.save.SetDefault()
         self.save.Enable(count > 0)
         box = wx.BoxSizer(wx.VERTICAL)
@@ -201,6 +202,6 @@ class GoodreadsDialog(wx.Dialog):
         table.SetFocus()
 
     def export(self):
-        if _save_export(self, "Export to Goodreads", "Goodreads Library.csv", ((".csv", "CSV"),),
+        if _save_export(self, tr("Export to Goodreads"), "Goodreads Library.csv", ((".csv", "CSV"),),
                         lambda _extension: goodreads_data(self.rows)):
             self.EndModal(wx.ID_OK)

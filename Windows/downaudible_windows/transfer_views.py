@@ -7,6 +7,7 @@ from pathlib import Path
 
 import wx
 
+from .localization import tr
 from .desktop import FILE_MANAGER, SEPARATOR
 from .archive import ArchiveError, ArchiveLayout
 from .download_presets import matching_preset, validate_conversions
@@ -20,27 +21,27 @@ from .state import DEFAULT_CONVERSION, DEFAULT_DOWNLOAD, OPEN_AFTER_SAVING, nati
 
 
 OUTPUT_FORMATS = (("m4b", "M4B"), ("m4a", "M4A"), ("mp3", "MP3"))
-CHAPTER_MODES = (("single", "One file"), ("separate", "Separate chapter files"))
+CHAPTER_MODES = (("single", tr("One file")), ("separate", tr("Separate chapter files")))
 
 
 def retry_folder_dialog(parent, current, folders):
-    dialog = wx.Dialog(parent, title="Where should DownAudible save these downloads?",
+    dialog = wx.Dialog(parent, title=tr("Where should DownAudible save these downloads?"),
                        style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
     margin = dialog.FromDIP(12)
     layout = wx.BoxSizer(wx.VERTICAL)
-    for label, paths in (("Current folder", [current]), ("Saved for these downloads", folders)):
+    for label, paths in ((tr("Current folder"), [current]), (tr("Saved for these downloads"), folders)):
         layout.Add(wx.StaticText(dialog, label=label), 0, wx.TOP | wx.LEFT, margin)
         style = wx.TE_READONLY | (wx.TE_MULTILINE if len(paths) > 1 else 0)
         field = wx.TextCtrl(dialog, value="\n".join(paths), style=style, name=label)
         layout.Add(field, int(len(paths) > 1), wx.EXPAND | wx.LEFT | wx.RIGHT, margin)
-    detail = wx.StaticText(dialog, label="Switching folders leaves the original partial audio in place and "
-                           "resumes any partial audio in the current folder.")
+    detail = wx.StaticText(dialog, label=tr("Switching folders leaves the original partial audio in place and "
+                           "resumes any partial audio in the current folder."))
     detail.Wrap(dialog.FromDIP(460))
     layout.Add(detail, 0, wx.EXPAND | wx.ALL, margin)
     actions = dialog.CreateStdDialogButtonSizer(wx.YES_NO | wx.CANCEL)
     current_button = dialog.FindWindow(wx.ID_YES)
-    current_button.SetLabel("Use Current Folder")
-    dialog.FindWindow(wx.ID_NO).SetLabel("Use Original Folder" if len(folders) == 1 else "Use Original Folders")
+    current_button.SetLabel(tr("Use Current Folder"))
+    dialog.FindWindow(wx.ID_NO).SetLabel(tr("Use Original Folder") if len(folders) == 1 else tr("Use Original Folders"))
     dialog.SetEscapeId(wx.ID_CANCEL)
     dialog.SetAffirmativeId(wx.ID_YES)
     dialog.Bind(wx.EVT_BUTTON, lambda event: dialog.EndModal(wx.ID_NO), id=wx.ID_NO)
@@ -76,7 +77,7 @@ def download_example_paths(settings, book, options, source_format=None):
     layout = ArchiveLayout.from_settings({**settings, "folder_template": options["folder_template"]},
                                          options["destination"])
     if not layout.is_valid:
-        raise ArchiveError("Check the folder and filename templates.")
+        raise ArchiveError(tr("Check the folder and filename templates."))
     conversion = options.get("conversion", settings["conversion"])
     requested_format = "aaxc" if settings["api"]["format"] == "aaxcOnly" else "aax"
     paths = []
@@ -85,7 +86,7 @@ def download_example_paths(settings, book, options, source_format=None):
         if not options["convert"] or options["keepOriginal"]:
             if layout.keep_aax_filename and original_format == "aax" and source_format is None:
                 paths.append(str(layout.directory(book, original_format)))
-                paths.append("Uses Audible’s AAX filename when available.")
+                paths.append(tr("Uses Audible’s AAX filename when available."))
             else:
                 paths.append(str(layout.destination(book, original_format)))
         if options["convert"]:
@@ -98,7 +99,7 @@ def download_example_paths(settings, book, options, source_format=None):
 
 
 class DownloadDialog(wx.Dialog, PresetActions):
-    def __init__(self, frame, books, options=None, title="Download As"):
+    def __init__(self, frame, books, options=None, title=tr("Download As")):
         super().__init__(frame, title=title, style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER)
         self.frame = frame
         self.settings = frame.settings
@@ -112,10 +113,10 @@ class DownloadDialog(wx.Dialog, PresetActions):
         if self.restart:
             self.options["downloadAudio"] = True
         self.form = Form(self)
-        name = books[0]["title"] if len(books) == 1 else f"{len(books)} selected books"
+        name = books[0]["title"] if len(books) == 1 else tr("{0} selected books", len(books))
         self.form.heading(name)
         if self.restart:
-            self.form.note("Restart discards saved partial audio and downloads the selected books from the beginning.")
+            self.form.note(tr("Restart discards saved partial audio and downloads the selected books from the beginning."))
         self.add_preset_actions(self.form, PresetEditor, batch=True)
         checks = {}
         for key, label in DOWNLOAD_CHOICES:
@@ -126,47 +127,47 @@ class DownloadDialog(wx.Dialog, PresetActions):
         self.convert = checks["convert"]
         self.keep_original = checks["keepOriginal"]
         self.download_audio.Enable(not self.restart)
-        self.output_format = self.form.choice(self.conversion, "format", "Output format", OUTPUT_FORMATS)
-        self.chapters = self.form.choice(self.conversion, "chapter_mode", "Chapters", CHAPTER_MODES)
-        self.outputs = self.form.row(wx.StaticText(self.form, label="Conversions"),
+        self.output_format = self.form.choice(self.conversion, "format", tr("Output format"), OUTPUT_FORMATS)
+        self.chapters = self.form.choice(self.conversion, "chapter_mode", tr("Chapters"), CHAPTER_MODES)
+        self.outputs = self.form.row(wx.StaticText(self.form, label=tr("Conversions")),
                                      wx.TextCtrl(self.form, style=wx.TE_MULTILINE | wx.TE_READONLY,
                                                  size=(-1, self.FromDIP(55))))
-        self.edit_conversions = self.form.button("Conversion Options…", self.conversion_options)
-        self.upload_label = wx.StaticText(self.form, label="Conversion to upload")
+        self.edit_conversions = self.form.button(tr("Conversion Options…"), self.conversion_options)
+        self.upload_label = wx.StaticText(self.form, label=tr("Conversion to upload"))
         self.upload = self.form.row(self.upload_label, wx.Choice(self.form))
         self.upload.Bind(wx.EVT_CHOICE, self.choose_upload)
         for control in (self.output_format, self.chapters):
             control.Bind(wx.EVT_CHOICE, self._update_preview)
-        self.form.note("These options apply to this batch. Use as download defaults saves them for future downloads.")
+        self.form.note(tr("These options apply to this batch. Use as download defaults saves them for future downloads."))
         if self.restart:
             destination = wx.TextCtrl(self.form, value=self.options["destination"], style=wx.TE_READONLY)
-            self.form.row(wx.StaticText(self.form, label="Save to"), destination)
+            self.form.row(wx.StaticText(self.form, label=tr("Save to")), destination)
         else:
-            destination = self.form.choose_path(self.options, "destination", "Save to", folder=True)
+            destination = self.form.choose_path(self.options, "destination", tr("Save to"), folder=True)
             self.destination = destination
             destination.Bind(wx.EVT_TEXT, self._update_preview)
-        template = self.form.text(self.options, "folder_template", "Folder template",
+        template = self.form.text(self.options, "folder_template", tr("Folder template"),
                                   value=native_folder_template(self.options["folder_template"]),
                                   getter=native_folder_template)
         self.template = template
         template.Bind(wx.EVT_TEXT, self._update_preview)
-        self.form.note(f"Use fields such as {{format}}, {{author}}, {{title}}, and {{asin}}. Separate folders with a {SEPARATOR}.")
-        self.open_after_saving = self.form.choice(self.options, "open_after_saving", "Open after saving", OPEN_AFTER_SAVING)
-        self.form.heading("Example paths")
+        self.form.note(tr("Use fields such as {format}, {author}, {title}, and {asin}. Separate folders with a {0}.", tr(SEPARATOR)))
+        self.open_after_saving = self.form.choice(self.options, "open_after_saving", tr("Open after saving"), [(key, tr(text)) for key, text in OPEN_AFTER_SAVING])
+        self.form.heading(tr("Example paths"))
         self.preview = labeled(wx.TextCtrl(self.form, style=wx.TE_MULTILINE | wx.TE_READONLY,
-                                           size=(-1, self.FromDIP(80))), "Example paths")
+                                           size=(-1, self.FromDIP(80))), tr("Example paths"))
         self.form.add_row(self.preview, wx.EXPAND)
         self.form.complete()
         layout = wx.BoxSizer(wx.VERTICAL)
         layout.Add(self.form, 1, wx.EXPAND | wx.ALL, self.FromDIP(6))
-        self.remember = wx.CheckBox(self, label="Use as download defaults")
-        self.remember.SetToolTip("Save these options and destination for future downloads.")
+        self.remember = wx.CheckBox(self, label=tr("Use as download defaults"))
+        self.remember.SetToolTip(tr("Save these options and destination for future downloads."))
         footer = wx.WrapSizer(wx.HORIZONTAL, wx.REMOVE_LEADING_SPACES)
         footer.Add(self.remember, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, self.FromDIP(10))
         footer.AddStretchSpacer()
         buttons = self.CreateStdDialogButtonSizer(wx.OK | wx.CANCEL)
         self.primary = self.FindWindow(wx.ID_OK)
-        self.primary.SetLabel("Restart" if self.restart else "Download")
+        self.primary.SetLabel(tr("Restart") if self.restart else tr("Download"))
         self.primary.SetDefault()
         footer.Add(buttons, 0, wx.ALIGN_CENTER_VERTICAL)
         layout.Add(footer, 0, wx.EXPAND | wx.ALL, self.FromDIP(10))
@@ -199,14 +200,14 @@ class DownloadDialog(wx.Dialog, PresetActions):
         self.output_format.SetStringSelection(conversion["format"].upper())
         self.chapters.SetSelection(next(index for index, (mode, _) in enumerate(CHAPTER_MODES)
                                         if mode == conversion["chapter_mode"]))
-        after = dict(OPEN_AFTER_SAVING)
+        after = {key: tr(text) for key, text in OPEN_AFTER_SAVING}
         self.open_after_saving.SetStringSelection(after.get(options["open_after_saving"], after["off"]))
         self._update_preview()
 
     def conversion_options(self):
         self.form.apply()
         settings = {"conversion": deepcopy(self.conversion)}
-        with wx.Dialog(self, title="Conversion Options", style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER) as dialog:
+        with wx.Dialog(self, title=tr("Conversion Options"), style=wx.DEFAULT_DIALOG_STYLE | wx.RESIZE_BORDER) as dialog:
             box = wx.BoxSizer(wx.VERTICAL)
             page = SettingsPage(dialog, self.frame, "Conversion", settings=settings)
             box.Add(page, 1, wx.EXPAND)
@@ -218,7 +219,7 @@ class DownloadDialog(wx.Dialog, PresetActions):
                 try:
                     page.apply()
                 except ValueError as error:
-                    wx.MessageBox(str(error), "Conversion Options", wx.OK | wx.ICON_ERROR, self)
+                    wx.MessageBox(str(error), tr("Conversion Options"), wx.OK | wx.ICON_ERROR, self)
                     continue
                 self.apply_audio_options(self.options, settings["conversion"])
                 break
@@ -234,7 +235,7 @@ class DownloadDialog(wx.Dialog, PresetActions):
                 self.settings["conversion"].update(DEFAULT_CONVERSION)
                 self.settings.pop("default_download_preset", None)
         except (OSError, ValueError) as error:
-            wx.MessageBox(str(error), "Download Defaults Could Not Be Restored", wx.OK | wx.ICON_ERROR, self)
+            wx.MessageBox(str(error), tr("Download Defaults Could Not Be Restored"), wx.OK | wx.ICON_ERROR, self)
             return
         self.preset_name = None
         self.apply_audio_options(DEFAULT_DOWNLOAD, DEFAULT_CONVERSION)
@@ -252,7 +253,7 @@ class DownloadDialog(wx.Dialog, PresetActions):
                     else:
                         self.settings.pop("default_download_preset", None)
         except (OSError, ValueError) as error:
-            wx.MessageBox(str(error), "Download Presets Could Not Be Saved", wx.OK | wx.ICON_ERROR, self)
+            wx.MessageBox(str(error), tr("Download Presets Could Not Be Saved"), wx.OK | wx.ICON_ERROR, self)
         else:
             self.presets = presets
             if applied:
@@ -263,22 +264,22 @@ class DownloadDialog(wx.Dialog, PresetActions):
 
     def _preview_text(self):
         if not self.options["destination"].strip():
-            raise ValueError("Choose where to save the files.")
+            raise ValueError(tr("Choose where to save the files."))
         if self.options["downloadAudio"] and self.options["convert"]:
             validate_conversions(self.conversion, require_upload=self.settings["audiobookshelf"].get("auto_upload"))
         if self.remember.IsChecked():
             validate_conversions(self.conversion, require_upload=True)
         eligible = self.frame.downloadable_books(self.books, audio=self.options["downloadAudio"])
         if not eligible:
-            raise ValueError("All selected titles are ignored for audio downloads.")
+            raise ValueError(tr("All selected titles are ignored for audio downloads."))
         files = [] if self.restart else self.frame.files_for_book(eligible[0])
         source = next((path.suffix.lstrip(".").casefold() for path in files if path.is_file()), None)
         paths = download_example_paths(self.settings, eligible[0], self.options, source)
         if not paths:
-            raise ValueError("Choose audio or at least one companion file.")
+            raise ValueError(tr("Choose audio or at least one companion file."))
         skipped = len(self.books) - len(eligible)
         if skipped:
-            paths.insert(0, "One ignored title will be skipped." if skipped == 1 else f"{skipped} ignored titles will be skipped.")
+            paths.insert(0, tr("One ignored title will be skipped.") if skipped == 1 else tr("{0} ignored titles will be skipped.", skipped))
         return "\n".join(paths)
 
     def _update_preview(self, event=None):
@@ -294,7 +295,7 @@ class DownloadDialog(wx.Dialog, PresetActions):
         self.upload.Set(labels)
         self.upload.SetSelection(ids.index(picked) if picked in ids else wx.NOT_FOUND)
         self.form.show_field(self.upload, len(outputs) > 1 or picked not in ids)
-        label = f"Convert to {output_formats(self.conversion)}"
+        label = tr("Convert to {0}", output_formats(self.conversion))
         if self.convert.GetLabel() != label:
             self.convert.SetLabel(label)
             labeled(self.convert, label)
@@ -319,7 +320,7 @@ class DownloadDialog(wx.Dialog, PresetActions):
         try:
             self._preview_text()
         except (OSError, ValueError) as error:
-            wx.MessageBox(str(error), "Check Download Options", wx.OK | wx.ICON_ERROR, self)
+            wx.MessageBox(str(error), tr("Check Download Options"), wx.OK | wx.ICON_ERROR, self)
         else:
             self.options["default_download_preset"] = self.current_preset()
             self.EndModal(wx.ID_OK)
@@ -334,7 +335,7 @@ class TransfersPanel(WorkspacePanel):
         self.active_batch = None
         self.layout = wx.BoxSizer(wx.VERTICAL)
 
-        title = wx.StaticText(self, label="Downloads")
+        title = wx.StaticText(self, label=tr("Downloads"))
         title.SetFont(title.GetFont().Scale(1.4).Bold())
         margin = self.FromDIP(12)
         gap = self.FromDIP(8)
@@ -342,26 +343,26 @@ class TransfersPanel(WorkspacePanel):
 
         toolbar = wx.WrapSizer(wx.HORIZONTAL, wx.REMOVE_LEADING_SPACES)
         batch = wx.BoxSizer(wx.HORIZONTAL)
-        batch.Add(wx.StaticText(self, label="Show"), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, gap)
+        batch.Add(wx.StaticText(self, label=tr("Show")), 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT, gap)
         self.show = wx.Choice(self)
-        self.show.SetName("Show batch")
+        self.show.SetName(tr("Show batch"))
         self.show.Bind(wx.EVT_CHOICE, self._batch_selected)
         batch.Add(self.show, 1, wx.ALIGN_CENTER_VERTICAL)
         toolbar.Add(batch, 1, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT | wx.BOTTOM, gap)
-        self.actions = wx.Button(self, label="Download &Actions")
+        self.actions = wx.Button(self, label=tr("Download &Actions"))
         self.actions.Bind(wx.EVT_BUTTON, lambda event: self.show_actions())
         toolbar.Add(self.actions, 0, wx.ALIGN_CENTER_VERTICAL | wx.RIGHT | wx.BOTTOM, gap)
-        self.cancel_button = self._button(toolbar, "Cancel Batch", lambda: self.frame.queue.cancel())
-        self.retry_button = self._button(toolbar, "Retry Incomplete", lambda: self.retry())
-        self.show.SetToolTip("Choose the current transfer batch or an earlier batch.")
-        self.actions.SetToolTip("Open commands for the selected transfers and saved files.")
-        self.cancel_button.SetToolTip("Stop the current batch and keep its saved progress for a retry.")
-        self.retry_button.SetToolTip("Retry failed or interrupted jobs in the displayed batch.")
+        self.cancel_button = self._button(toolbar, tr("Cancel Batch"), lambda: self.frame.queue.cancel())
+        self.retry_button = self._button(toolbar, tr("Retry Incomplete"), lambda: self.retry())
+        self.show.SetToolTip(tr("Choose the current transfer batch or an earlier batch."))
+        self.actions.SetToolTip(tr("Open commands for the selected transfers and saved files."))
+        self.cancel_button.SetToolTip(tr("Stop the current batch and keep its saved progress for a retry."))
+        self.retry_button.SetToolTip(tr("Retry failed or interrupted jobs in the displayed batch."))
         self.layout.Add(toolbar, 0, wx.EXPAND | wx.LEFT | wx.RIGHT | wx.TOP, margin)
         self.layout.AddSpacer(self.FromDIP(4))
 
-        self.list = report_list(self, "Transfers", (
-            ("Title", 165), ("Job", 85), ("Status", 105), ("Progress", 80), ("Details", 215),
+        self.list = report_list(self, tr("Transfers"), (
+            (tr("Title"), 165), (tr("Job"), 85), (tr("Status"), 105), (tr("Progress"), 80), (tr("Details"), 215),
         ), fill=4, style=wx.LC_HRULES)
         self.list.SetMinSize(self.FromDIP((100, 100)))
         self.list.Bind(wx.EVT_LIST_ITEM_RIGHT_CLICK, self._right_click)
@@ -370,9 +371,9 @@ class TransfersPanel(WorkspacePanel):
         self.list.Bind(wx.EVT_KEY_DOWN, self._key)
         self.layout.Add(self.list, 1, wx.EXPAND | wx.LEFT | wx.RIGHT, margin)
         self.gauge = wx.Gauge(self, range=100)
-        self.gauge.SetName("Batch progress")
+        self.gauge.SetName(tr("Batch progress"))
         self.layout.Add(self.gauge, 0, wx.EXPAND | wx.TOP | wx.LEFT | wx.RIGHT, margin)
-        self.summary = wx.StaticText(self, label="No transfers yet.")
+        self.summary = wx.StaticText(self, label=tr("No transfers yet."))
         self.layout.Add(self.summary, 0, wx.ALL, margin)
         self.set_content(self.layout)
 
@@ -385,10 +386,10 @@ class TransfersPanel(WorkspacePanel):
     def refresh(self, state=None):
         state = state or self.frame.queue.snapshot()
         self.batches = [state["current"], *state["history"]]
-        labels = ["Current Batch"]
+        labels = [tr("Current Batch")]
         for batch in state["history"]:
             date = datetime.fromisoformat(batch["date"]).astimezone()
-            labels.append(f"{date:%d %b %Y, %H:%M} · {len(batch['jobs'])} jobs")
+            labels.append(tr("{0} · {1} jobs", f'{date:%d %b %Y, %H:%M}', len(batch['jobs'])))
         if list(self.show.GetStrings()) != labels:
             self.show.Set(labels)
         selection = next((index for index, batch in enumerate(self.batches)
@@ -418,8 +419,8 @@ class TransfersPanel(WorkspacePanel):
         show_progress = self.frame.settings["show_progress"]
         for index, job in enumerate(jobs):
             progress = job.get("progress")
-            columns = (job["kind"], job["status"], f"{round(progress * 100)}%" if progress is not None and show_progress else "",
-                       job["detail"])
+            columns = (tr(job["kind"]), tr(job["status"]), f"{round(progress * 100)}%" if progress is not None and show_progress else "",
+                       tr(job["detail"]))
             for column, value in enumerate(columns, 1):
                 if self.list.GetItemText(index, column) != value:
                     self.list.SetItem(index, column, value)
@@ -427,13 +428,13 @@ class TransfersPanel(WorkspacePanel):
         active = sum((job.get("progress") or 0) for job in jobs if job["status"] == "Running")
         self.gauge.SetValue(round((finished + active) * 100 / len(jobs)) if jobs else 0)
         self.gauge.Show(bool(jobs) and show_progress)
-        text = f"{finished} of {len(jobs)} jobs finished" if jobs else "No transfers yet."
+        text = tr("{0} of {1} jobs finished", finished, len(jobs)) if jobs else tr("No transfers yet.")
         if jobs and batch.get("date") and finished < len(jobs):
             from datetime import datetime, timezone
             elapsed = (datetime.now(timezone.utc) - datetime.fromisoformat(batch["date"]).astimezone()).total_seconds()
             if finished + active > 0 and elapsed > 2:
                 seconds = max(0, int(elapsed * (len(jobs) / (finished + active) - 1)))
-                text += f" · About {seconds // 60}m {seconds % 60}s left"
+                text += tr(" · About {0}m {1}s left", seconds // 60, seconds % 60)
             from .state import conversion_outputs, output_id
             source = output_size = 0
             for job in jobs:
@@ -449,9 +450,9 @@ class TransfersPanel(WorkspacePanel):
                     output_size += duration * sum(o.get("bitrate") or 96 for o in conversion_outputs(batch["settings"]["conversion"])
                                                   if not job.get("required_outputs") or output_id(o) in job["required_outputs"])
             if source:
-                text += f" · ~{source / 8000:.0f} MB source"
+                text += tr(" · ~{0} MB source", f'{source / 8000:.0f}')
             if output_size:
-                text += f" · ~{output_size / 8000:.0f} MB output"
+                text += tr(" · ~{0} MB output", f'{output_size / 8000:.0f}')
         self.summary.SetLabel(text)
         config = self.frame.settings.get("background", {})
         if jobs and self.show.GetSelection() == 0 and config.get("speak") and finished < len(jobs):
@@ -504,25 +505,25 @@ class TransfersPanel(WorkspacePanel):
             item.Enable(bool(enabled))
             menu.Bind(wx.EVT_MENU, lambda event: self.frame.guard(run), item)
 
-        action("Cancel Selected Transfers", self.cancel_selected,
+        action(tr("Cancel Selected Transfers"), self.cancel_selected,
                current and any(job["status"] in {"Running", "Waiting"} for job in selected))
-        action("Retry Selected Transfers\tCtrl+Shift+R", lambda: self.retry(selected=True),
+        action(tr("Retry Selected Transfers") + "\tCtrl+Shift+R", lambda: self.retry(selected=True),
                not active and any(job["status"] in RETRYABLE for job in selected))
-        action("Retry with Activation Bytes…", self.retry_with_activation,
+        action(tr("Retry with Activation Bytes…"), self.retry_with_activation,
                not active and any(self.can_retry_with_activation(job) for job in selected))
-        action("Restart Selected Downloads…\tCtrl+Shift+T", lambda: self.retry(selected=True, restart=True),
+        action(tr("Restart Selected Downloads…") + "\tCtrl+Shift+T", lambda: self.retry(selected=True, restart=True),
                not active and batch and any(self.can_restart(job, batch) for job in selected))
-        action("Restart Incomplete Downloads…", lambda: self.retry(restart=True),
+        action(tr("Restart Incomplete Downloads…"), lambda: self.retry(restart=True),
                not active and batch and any(self.can_restart(job, batch) for job in self.rows))
         menu.AppendSeparator()
-        action(f"Show Output in {FILE_MANAGER}\tCtrl+Shift+F", self.reveal, available_outputs(selected))
-        action("Open in Player", self.open_audio, available_outputs(selected, player=True))
-        action("Show Partial Files\tCtrl+Shift+P", self.reveal_partial,
+        action(tr("Show Output in {0}", tr(FILE_MANAGER)) + "\tCtrl+Shift+F", self.reveal, available_outputs(selected))
+        action(tr("Open in Player"), self.open_audio, available_outputs(selected, player=True))
+        action(tr("Show Partial Files") + "\tCtrl+Shift+P", self.reveal_partial,
                batch and any(self.frame.runner.has_partial(job, batch["settings"]) for job in selected))
-        action("Copy Errors\tCtrl+Shift+E", self.copy_errors, any(job["status"] in {"Failed", "Warning"} for job in selected))
+        action(tr("Copy Errors") + "\tCtrl+Shift+E", self.copy_errors, any(job["status"] in {"Failed", "Warning"} for job in selected))
         menu.AppendSeparator()
-        action("Clear Completed", self.clear_completed, not active and any(job["status"] == "Completed" for job in self.rows))
-        action("Remove from List\tDelete", self.remove_selected, not active and selected)
+        action(tr("Clear Completed"), self.clear_completed, not active and any(job["status"] == "Completed" for job in self.rows))
+        action(tr("Remove from List") + "\tDelete", self.remove_selected, not active and selected)
 
     def show_actions(self):
         menu = wx.Menu()
@@ -568,9 +569,9 @@ class TransfersPanel(WorkspacePanel):
         return job["status"] in RETRYABLE and accepts_activation_bytes(job)
 
     def activation_dialog(self):
-        message = ("Enter the eight hexadecimal activation characters for the selected AAX audio.\n"
-                   "Leave blank to use the Audible account saved with each job.")
-        return wx.PasswordEntryDialog(self, message, "Retry with Activation Bytes")
+        message = (tr("Enter the eight hexadecimal activation characters for the selected AAX audio.\n"
+                   "Leave blank to use the Audible account saved with each job."))
+        return wx.PasswordEntryDialog(self, message, tr("Retry with Activation Bytes"))
 
     def retry_with_activation(self):
         batch = self.shown_batch()
@@ -583,8 +584,8 @@ class TransfersPanel(WorkspacePanel):
                 if not value or valid_activation_bytes(value):
                     prepare_activation = partial(self.frame.runner.retry_activation_reference, value)
                     break
-                self.frame.error("Enter eight hexadecimal activation characters or leave the field blank.",
-                                 "Check the Activation Bytes")
+                self.frame.error(tr("Enter eight hexadecimal activation characters or leave the field blank."),
+                                 tr("Check the Activation Bytes"))
             else:
                 return
         self.retry_batch(batch["id"], identifiers, prepare_activation=prepare_activation)
@@ -601,7 +602,7 @@ class TransfersPanel(WorkspacePanel):
         saved = self.frame.queue.retry_folders(batch["id"], identifiers, restart=restart)
         folders = list(dict.fromkeys(folder for folder in saved.values() if folder))
         if restart and not folders:
-            self.frame.set_status("No partial audio is available to restart in this batch.")
+            self.frame.set_status(tr("No partial audio is available to restart in this batch."))
             return
         destination = None
         different = [folder for folder in folders if not same_download_folder(folder, current)]
@@ -613,14 +614,14 @@ class TransfersPanel(WorkspacePanel):
             elif answer != wx.ID_NO:
                 return
         if restart and (not destination or len(different) < len(folders)):
-            message = ("Restart the downloads staying in their original folder? This removes their partial audio.\n\n"
+            message = (tr("Restart the downloads staying in their original folder? This removes their partial audio.\n\n")
                        + "\n".join([current] if destination else folders))
-            with wx.MessageDialog(self, message, "Restart Incomplete Downloads",
+            with wx.MessageDialog(self, message, tr("Restart Incomplete Downloads"),
                                   wx.YES_NO | wx.NO_DEFAULT | wx.ICON_QUESTION) as dialog:
                 if dialog.ShowModal() != wx.ID_YES:
                     return
         if current != self.frame.settings["archive_root"]:
-            self.frame.set_status("The download folder changed. Review the batch and try again.")
+            self.frame.set_status(tr("The download folder changed. Review the batch and try again."))
             return
         self.retry_batch(batch["id"], identifiers, restart=restart, destination=destination, expected_folders=saved)
 
@@ -628,7 +629,7 @@ class TransfersPanel(WorkspacePanel):
         try:
             started = self.frame.queue.retry(batch_id, identifiers, **options)
         except (OSError, ValueError, RuntimeError) as error:
-            self.frame.error(str(error), "Could Not Retry Transfers")
+            self.frame.error(str(error), tr("Could Not Retry Transfers"))
             return
         if started:
             self.active_batch = None
@@ -637,7 +638,7 @@ class TransfersPanel(WorkspacePanel):
     def reveal(self):
         paths = available_outputs(self.selected())
         if not paths:
-            self.frame.set_status("No saved files are available for the selected jobs.")
+            self.frame.set_status(tr("No saved files are available for the selected jobs."))
         for path in paths:
             self.frame.show_file(path)
 
@@ -653,7 +654,7 @@ class TransfersPanel(WorkspacePanel):
         folders = dict.fromkeys(self.frame.runner.stage_for(job, settings).path
                                 for job in self.selected() if self.frame.runner.has_partial(job, settings))
         if not folders:
-            self.frame.set_status("No partial files are available for the selected jobs.")
+            self.frame.set_status(tr("No partial files are available for the selected jobs."))
         for folder in folders:
             self.frame.open_file(folder)
 

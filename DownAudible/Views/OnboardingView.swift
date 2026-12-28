@@ -35,15 +35,15 @@ struct OnboardingView: View {
         VStack(spacing: 0) {
             switch page {
             case .welcome:
-                overview("Welcome to DownAudible") {
-                    Text("Connect your Audible account, then choose where to save your books and how to download and convert them.")
-                    Text("You can adjust these choices at any time in Settings.")
+                overview(tr("Welcome to DownAudible")) {
+                    Text(tr("Connect your Audible account, then choose where to save your books and how to download and convert them."))
+                    Text(tr("You can adjust these choices at any time in Settings."))
                 }
             case .settings(let pane):
                 settings(pane)
             case .finish:
-                overview("You’re Ready to Go") {
-                    Text("Choose **View DownAudible Help** to read the guide now. You can open it later from **Help > DownAudible Help** in the menu bar.")
+                overview(tr("You’re Ready to Go")) {
+                    Text(LocalizedStringKey(tr("Choose **View DownAudible Help** to read the guide now. You can open it later from **Help > DownAudible Help** in the menu bar.")))
                 }
             }
 
@@ -65,7 +65,7 @@ struct OnboardingView: View {
         history.last ?? .welcome
     }
 
-    private func overview(_ title: LocalizedStringKey, @ViewBuilder message: () -> some View) -> some View {
+    private func overview(_ title: String, @ViewBuilder message: () -> some View) -> some View {
         VStack(spacing: 12) {
             Image(nsImage: NSApplication.shared.applicationIconImage)
                 .resizable()
@@ -93,13 +93,13 @@ struct OnboardingView: View {
                 Spacer()
                 let current = (SettingsPane.allCases.firstIndex(of: pane) ?? 0) + 1
                 ProgressView(value: Double(current), total: Double(SettingsPane.allCases.count)) {
-                    Text("Step \(current) of \(SettingsPane.allCases.count)")
+                    Text(tr("Step {0} of {1}", current, SettingsPane.allCases.count))
                         .font(.callout)
                         .foregroundStyle(.secondary)
                 }
                 .progressViewStyle(.linear)
                 .frame(width: 100)
-                .appHelp("Shows which step of the setup assistant you are on.")
+                .appHelp(tr("Shows which step of the setup assistant you are on."))
             }
             .padding(.horizontal, 20)
             .padding(.vertical, 16)
@@ -112,36 +112,36 @@ struct OnboardingView: View {
     private var controls: some View {
         HStack(spacing: 8) {
             if page != .welcome {
-                Button("Back") { history.removeLast() }
+                Button(tr("Back")) { history.removeLast() }
                     .keyboardShortcut("b", modifiers: [.control, .shift])
-                    .appHelp("Go back to the previous setup step.")
+                    .appHelp(tr("Go back to the previous setup step."))
             }
             Spacer()
             switch page {
             case .welcome:
-                Button("Skip Setup") { history.append(.finish) }
+                Button(tr("Skip Setup")) { history.append(.finish) }
                     .keyboardShortcut("p", modifiers: [.control, .shift])
-                    .appHelp("Go straight to the last setup page.")
-                Button("Continue", action: advance)
+                    .appHelp(tr("Go straight to the last setup page."))
+                Button(tr("Continue"), action: advance)
                     .keyboardShortcut(.defaultAction)
-                    .appHelp("Start setup with the first settings page.")
+                    .appHelp(tr("Start setup with the first settings page."))
             case .settings(let pane):
-                Button("Skip Configuration") { history.append(.finish) }
+                Button(tr("Skip Configuration")) { history.append(.finish) }
                     .keyboardShortcut("p", modifiers: [.control, .shift])
-                    .appHelp("Finish setup using the settings chosen so far.")
+                    .appHelp(tr("Finish setup using the settings chosen so far."))
                 Button(
-                    pane == .accounts && !model.signedIn ? "Continue Without an Account" : "Continue",
+                    pane == .accounts && !model.signedIn ? tr("Continue Without an Account") : tr("Continue"),
                     action: advance
                 )
                 .keyboardShortcut(.defaultAction)
-                .appHelp("Continue to the next setup step.")
+                .appHelp(tr("Continue to the next setup step."))
             case .finish:
-                Button("View DownAudible Help") { finish(.manual) }
+                Button(tr("View DownAudible Help")) { finish(.manual) }
                     .keyboardShortcut("m", modifiers: [.control, .shift])
-                    .appHelp("Finish setup and open DownAudible Help.")
-                Button("Open DownAudible") { finish(.app) }
+                    .appHelp(tr("Finish setup and open DownAudible Help."))
+                Button(tr("Open DownAudible")) { finish(.app) }
                     .keyboardShortcut(.defaultAction)
-                    .appHelp("Finish setup and open the main window.")
+                    .appHelp(tr("Finish setup and open the main window."))
             }
         }
     }

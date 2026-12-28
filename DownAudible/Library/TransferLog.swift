@@ -6,9 +6,9 @@ actor TransferLog {
 
         var errorDescription: String? {
             switch self {
-            case .invalidFile: "The log path needs to be a regular file. Choose a new transfer log file in Settings > Jobs."
-            case .noSpace: "There is no space to write the transfer log. Free up space or choose a new log file in Settings > Jobs."
-            case .writeFailed: "DownAudible couldn’t save the transfer log. Reconnect its disk or choose a writable log file in Settings > Jobs."
+            case .invalidFile: tr("The log path needs to be a regular file. Choose a new transfer log file in Settings > Jobs.")
+            case .noSpace: tr("There is no space to write the transfer log. Free up space or choose a new log file in Settings > Jobs.")
+            case .writeFailed: tr("DownAudible couldn’t save the transfer log. Reconnect its disk or choose a writable log file in Settings > Jobs.")
             }
         }
     }

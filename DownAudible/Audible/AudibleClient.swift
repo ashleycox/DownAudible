@@ -25,17 +25,17 @@ nonisolated enum AudibleMarketplace: String, Codable, CaseIterable, Identifiable
 
     var displayName: String {
         switch self {
-        case .australia: "Australia"
-        case .brazil: "Brazil"
-        case .canada: "Canada"
-        case .france: "France"
-        case .germany: "Germany"
-        case .india: "India"
-        case .italy: "Italy"
-        case .japan: "Japan"
-        case .spain: "Spain"
-        case .unitedKingdom: "United Kingdom"
-        case .unitedStates: "United States"
+        case .australia: tr("Australia")
+        case .brazil: tr("Brazil")
+        case .canada: tr("Canada")
+        case .france: tr("France")
+        case .germany: tr("Germany")
+        case .india: tr("India")
+        case .italy: tr("Italy")
+        case .japan: tr("Japan")
+        case .spain: tr("Spain")
+        case .unitedKingdom: tr("United Kingdom")
+        case .unitedStates: tr("United States")
         }
     }
 }
@@ -75,7 +75,7 @@ nonisolated enum AudibleQuality: String, Codable, CaseIterable, Identifiable, Se
     case best, high, normal
 
     var id: String { rawValue }
-    var displayName: String { rawValue.capitalized }
+    var displayName: String { tr(rawValue.capitalized) }
 }
 
 nonisolated enum AudibleDownloadFormat: String, Codable, CaseIterable, Identifiable, Sendable {
@@ -86,9 +86,9 @@ nonisolated enum AudibleDownloadFormat: String, Codable, CaseIterable, Identifia
     var id: String { rawValue }
     var displayName: String {
         switch self {
-        case .auto: "Auto"
-        case .preferAAX: "AAX with fallback"
-        case .aaxOnly: "AAX only"
+        case .auto: tr("Auto")
+        case .preferAAX: tr("AAX with fallback")
+        case .aaxOnly: tr("AAX only")
         case .aaxcOnly: "AAXC"
         }
     }
@@ -100,9 +100,9 @@ nonisolated enum AudiblePodcastMode: String, Codable, CaseIterable, Identifiable
     var id: String { rawValue }
     var displayName: String {
         switch self {
-        case .ignore: "Hide podcasts"
-        case .showSeries: "Show podcast series"
-        case .resolveEpisodes: "Show individual episodes"
+        case .ignore: tr("Hide podcasts")
+        case .showSeries: tr("Show podcast series")
+        case .resolveEpisodes: tr("Show individual episodes")
         }
     }
 }
@@ -113,8 +113,8 @@ nonisolated enum AudibleChapterStyle: String, Codable, CaseIterable, Identifiabl
     var id: String { rawValue }
     var displayName: String {
         switch self {
-        case .tree: "Nested chapters"
-        case .flat: "Flat chapter list"
+        case .tree: tr("Nested chapters")
+        case .flat: tr("Flat chapter list")
         }
     }
 }
@@ -256,70 +256,70 @@ nonisolated enum AudibleError: String, Decodable, LocalizedError {
 
     var errorDescription: String? {
         switch self {
-        case .activation: "Audible could not provide the activation bytes. You can enter them in Convert Files."
-        case .activationRequired: "Sign in to Audible or enter your activation bytes in Convert Files."
-        case .authorization: "Audible did not accept your saved sign-in. Sign out of this account in Settings > Accounts, then sign in again."
-        case .fileAccess: "DownAudible could not open the selected file. Check that it still exists and that you can open it in Finder."
-        case .invalidRedirect: "Copy the full address of the final browser page, even if it says “Page Not Found”."
-        case .keychain: "DownAudible could not access your credentials in Keychain."
-        case .network: "DownAudible lost its connection while contacting Audible. Check your internet connection and retry."
-        case .notSignedIn: "Sign in to Audible to continue."
-        case .chapterRepairFile: "DownAudible couldn’t read the selected chapter JSON file."
-        case .chapterRepairMetadata: "This source does not provide usable Audible chapter data."
-        case .chapterRepairEdition: "The chapter data belongs to a different Audible edition."
-        case .service: "DownAudible could not complete the request. Try again."
-        case .signInFailed: "Amazon could not finish signing you in. Start again with a new sign-in link."
-        case .accountMismatch: "You signed in to a different Audible account. Start a new sign-in with the Audible account already connected to this profile."
-        case .accountVerification: "DownAudible could not verify that this is the same Audible account. Your saved sign-in is still available. Start again or add an Android profile from Add Account."
-        case .deviceDeregistrationConfirmation: "Confirm deregistration for the selected device first."
-        case .deviceDeregistration: "Audible could not confirm that this device was deregistered. Check your sign-in and try again."
-        case .listeningStatsYear: "Enter a start year from 1997 through the current year."
-        case .listeningStatsResponse: "Audible returned unreadable listening statistics. Try again later."
-        case .annotationsResponse: "Audible returned unreadable bookmarks or notes. Try again later."
-        case .credentialSignInFailed: "Check your credentials and marketplace, then try again. If Amazon asks for a different verification step, choose Web Browser."
-        case .unavailable: "Audible did not provide a download for this title."
-        case .voucherMissing: "DownAudible could not find a license for this AAXC file. Keep its .voucher file beside it or match it to your Audible library."
-        case .helperMissing: "DownAudible’s Audible helper is missing. Reinstall DownAudible and try again."
-        case .helperStart: "DownAudible could not start its Audible helper. Reopen DownAudible and try again."
-        case .authImport: "DownAudible could not read this Audible CLI authentication file."
-        case .openAudibleFile: "Choose an OpenAudible credentials.json file with a supported account."
-        case .openAudibleChanged: "The selected profile changed. Choose the OpenAudible file again."
-        case .openAudibleVerify: "Audible could not verify this OpenAudible sign-in. Reconnect the account in OpenAudible and choose its credentials file again."
-        case .cliConfig: "Choose an Audible CLI config.toml that points to at least one existing authentication file."
-        case .importPassword: "Enter the password used to encrypt this Audible CLI authentication file."
-        case .importPasswordIncorrect: "DownAudible could not unlock this account file. Check the password or export a new copy of the file."
-        case .importMarketplace: "Choose the Audible marketplace for this authentication file."
-        case .unsupportedLegacySignIn: "Audible username sign-in is available in the United Kingdom, United States and Germany."
-        case .exportPassword: "Enter a password to protect the account file."
-        case .exportFileAccess: "DownAudible could not save the account file. Choose a folder you can write to in Finder."
-        case .aaxUnavailable: "Audible did not provide an AAX download. Choose AAX with fallback or AAXC in Settings > Downloads and retry."
-        case .aaxcUnavailable: "Audible did not provide a downloadable AAXC version for this title. If you have a local copy, open it in Convert Files."
-        case .licenseDenied: "Audible refused the download license. Check that the title is still available to this account in the Audible app."
-        case .licenseEntitlement: "Audible could not confirm download rights for this account. Check whether the title is still in your purchases or subscription."
-        case .licenseThrottled: "Audible is limiting download licenses for this account. Wait before retrying. If it continues on individual titles, sign out and sign in again."
-        case .licenseResponse: "Audible returned an unreadable download license. Try again later."
-        case .notFound: "Audible could not find what DownAudible requested. Check your account and marketplace, then refresh the library."
-        case .notPublished: "This title has not been released. Refresh your library after the release date."
-        case .offlineRestricted: "Audible does not allow offline downloads of this title for this account. Check that it is still in your purchases or subscription."
-        case .partsUnavailable: "Audible did not provide the audio parts for this book. Refresh your library and retry."
-        case .podcastSeries: "Choose an individual podcast episode to download."
-        case .invalidTitle: "Audible needs a valid title identifier. Refresh the list and choose the title again."
-        case .requestRejected: "Audible rejected the request. Check the account and marketplace. If the problem continues, sign out and sign in again."
-        case .rateLimited: "Audible received too many requests. Wait before retrying. For a batch, lower Simultaneous downloads in Settings > Jobs."
-        case .serverUnavailable: "The Audible service returned a server error. Try again later."
-        case .timeout: "The Audible request timed out. Check your connection or increase Request timeout in Settings > Jobs."
-        case .sourceRejected: "The download server refused to send the file. Retry or check that it is still available in Audible."
-        case .downloadResponse: "The download server sent an unexpected response instead of the requested file. Try again later."
-        case .widevineConsent: "Review the provider details and enable Widevine for this account in Settings > Accounts."
-        case .widevineRegistration: "Widevine requires a compatible Android Audible sign-in. Use Android Browser (Advanced) or import a compatible sign-in in Settings > Accounts."
-        case .widevineProvision: "The Widevine provider could not provision this Audible account. Try again later."
-        case .widevineLicense: "Audible did not supply a usable Widevine license for this title."
-        case .widevineManifest: "Audible returned an unsupported Widevine audio manifest."
-        case .widevineAudio: "DownAudible could not save the Widevine stereo audio."
-        case .incompleteResponse: "The download arrived incomplete. Use Retry in Downloads to resume any valid partial file."
-        case .diskFull: "There is not enough space to write the file. Free up space or choose another destination."
-        case .stagingFileAccess: "DownAudible could not access its temporary download files. Reconnect the destination disk or choose a writable folder."
-        case .extraUnavailable: "Audible did not list this file for the title."
+        case .activation: tr("Audible could not provide the activation bytes. You can enter them in Convert Files.")
+        case .activationRequired: tr("Sign in to Audible or enter your activation bytes in Convert Files.")
+        case .authorization: tr("Audible did not accept your saved sign-in. Sign out of this account in Settings > Accounts, then sign in again.")
+        case .fileAccess: tr("DownAudible could not open the selected file. Check that it still exists and that you can open it in Finder.")
+        case .invalidRedirect: tr("Copy the full address of the final browser page, even if it says “Page Not Found”.")
+        case .keychain: tr("DownAudible could not access your credentials in Keychain.")
+        case .network: tr("DownAudible lost its connection while contacting Audible. Check your internet connection and retry.")
+        case .notSignedIn: tr("Sign in to Audible to continue.")
+        case .chapterRepairFile: tr("DownAudible couldn’t read the selected chapter JSON file.")
+        case .chapterRepairMetadata: tr("This source does not provide usable Audible chapter data.")
+        case .chapterRepairEdition: tr("The chapter data belongs to a different Audible edition.")
+        case .service: tr("DownAudible could not complete the request. Try again.")
+        case .signInFailed: tr("Amazon could not finish signing you in. Start again with a new sign-in link.")
+        case .accountMismatch: tr("You signed in to a different Audible account. Start a new sign-in with the Audible account already connected to this profile.")
+        case .accountVerification: tr("DownAudible could not verify that this is the same Audible account. Your saved sign-in is still available. Start again or add an Android profile from Add Account.")
+        case .deviceDeregistrationConfirmation: tr("Confirm deregistration for the selected device first.")
+        case .deviceDeregistration: tr("Audible could not confirm that this device was deregistered. Check your sign-in and try again.")
+        case .listeningStatsYear: tr("Enter a start year from 1997 through the current year.")
+        case .listeningStatsResponse: tr("Audible returned unreadable listening statistics. Try again later.")
+        case .annotationsResponse: tr("Audible returned unreadable bookmarks or notes. Try again later.")
+        case .credentialSignInFailed: tr("Check your credentials and marketplace, then try again. If Amazon asks for a different verification step, choose Web Browser.")
+        case .unavailable: tr("Audible did not provide a download for this title.")
+        case .voucherMissing: tr("DownAudible could not find a license for this AAXC file. Keep its .voucher file beside it or match it to your Audible library.")
+        case .helperMissing: tr("DownAudible’s Audible helper is missing. Reinstall DownAudible and try again.")
+        case .helperStart: tr("DownAudible could not start its Audible helper. Reopen DownAudible and try again.")
+        case .authImport: tr("DownAudible could not read this Audible CLI authentication file.")
+        case .openAudibleFile: tr("Choose an OpenAudible credentials.json file with a supported account.")
+        case .openAudibleChanged: tr("The selected profile changed. Choose the OpenAudible file again.")
+        case .openAudibleVerify: tr("Audible could not verify this OpenAudible sign-in. Reconnect the account in OpenAudible and choose its credentials file again.")
+        case .cliConfig: tr("Choose an Audible CLI config.toml that points to at least one existing authentication file.")
+        case .importPassword: tr("Enter the password used to encrypt this Audible CLI authentication file.")
+        case .importPasswordIncorrect: tr("DownAudible could not unlock this account file. Check the password or export a new copy of the file.")
+        case .importMarketplace: tr("Choose the Audible marketplace for this authentication file.")
+        case .unsupportedLegacySignIn: tr("Audible username sign-in is available in the United Kingdom, United States and Germany.")
+        case .exportPassword: tr("Enter a password to protect the account file.")
+        case .exportFileAccess: tr("DownAudible could not save the account file. Choose a folder you can write to in Finder.")
+        case .aaxUnavailable: tr("Audible did not provide an AAX download. Choose AAX with fallback or AAXC in Settings > Downloads and retry.")
+        case .aaxcUnavailable: tr("Audible did not provide a downloadable AAXC version for this title. If you have a local copy, open it in Convert Files.")
+        case .licenseDenied: tr("Audible refused the download license. Check that the title is still available to this account in the Audible app.")
+        case .licenseEntitlement: tr("Audible could not confirm download rights for this account. Check whether the title is still in your purchases or subscription.")
+        case .licenseThrottled: tr("Audible is limiting download licenses for this account. Wait before retrying. If it continues on individual titles, sign out and sign in again.")
+        case .licenseResponse: tr("Audible returned an unreadable download license. Try again later.")
+        case .notFound: tr("Audible could not find what DownAudible requested. Check your account and marketplace, then refresh the library.")
+        case .notPublished: tr("This title has not been released. Refresh your library after the release date.")
+        case .offlineRestricted: tr("Audible does not allow offline downloads of this title for this account. Check that it is still in your purchases or subscription.")
+        case .partsUnavailable: tr("Audible did not provide the audio parts for this book. Refresh your library and retry.")
+        case .podcastSeries: tr("Choose an individual podcast episode to download.")
+        case .invalidTitle: tr("Audible needs a valid title identifier. Refresh the list and choose the title again.")
+        case .requestRejected: tr("Audible rejected the request. Check the account and marketplace. If the problem continues, sign out and sign in again.")
+        case .rateLimited: tr("Audible received too many requests. Wait before retrying. For a batch, lower Simultaneous downloads in Settings > Jobs.")
+        case .serverUnavailable: tr("The Audible service returned a server error. Try again later.")
+        case .timeout: tr("The Audible request timed out. Check your connection or increase Request timeout in Settings > Jobs.")
+        case .sourceRejected: tr("The download server refused to send the file. Retry or check that it is still available in Audible.")
+        case .downloadResponse: tr("The download server sent an unexpected response instead of the requested file. Try again later.")
+        case .widevineConsent: tr("Review the provider details and enable Widevine for this account in Settings > Accounts.")
+        case .widevineRegistration: tr("Widevine requires a compatible Android Audible sign-in. Use Android Browser (Advanced) or import a compatible sign-in in Settings > Accounts.")
+        case .widevineProvision: tr("The Widevine provider could not provision this Audible account. Try again later.")
+        case .widevineLicense: tr("Audible did not supply a usable Widevine license for this title.")
+        case .widevineManifest: tr("Audible returned an unsupported Widevine audio manifest.")
+        case .widevineAudio: tr("DownAudible could not save the Widevine stereo audio.")
+        case .incompleteResponse: tr("The download arrived incomplete. Use Retry in Downloads to resume any valid partial file.")
+        case .diskFull: tr("There is not enough space to write the file. Free up space or choose another destination.")
+        case .stagingFileAccess: tr("DownAudible could not access its temporary download files. Reconnect the destination disk or choose a writable folder.")
+        case .extraUnavailable: tr("Audible did not list this file for the title.")
         }
     }
 }

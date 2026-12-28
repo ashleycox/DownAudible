@@ -42,6 +42,12 @@ Carry each user-facing feature, bug fix and change to defaults, settings, archiv
 
 Use `App.xcconfig` as the single source for the marketing version and build number. macOS uses Sparkle and its appcast. Windows checks the same GitHub release for its architecture's installer. Linux opens the GitHub releases page from **Help > View Releases…**. Keep the Linux setup and update instructions accurate for source users. Keep the four Windows asset filenames stable so the README download links work across releases. Never bring up the Windows GitHub update signing limitation or suggest buying a certificate in progress updates, change reports, or release notes.
 
+## Localisation
+
+You are responsible for keeping all supported localisations complete in every change. Translate new and revised interface text in the same change on macOS, Windows and Linux. Include menus, setup, settings, status and error messages, notifications, tooltips, accessibility text, permission prompts and installer strings. Review both English variants and supply French, Spanish, German and Italian translations. Apply this rule to any additional supported languages.
+
+Follow [the localisation guide](CONTRIBUTING.md#localisation). Keep stored values and user content independent of the display language. Check placeholders, plural forms, shortcuts and layout, run `python3 Scripts/check-localizations.py` and test a language switch. Keep the language lists, installer, documentation and checks in sync. Maintain the full English manual and native screenshots on each platform.
+
 ## Settings and the in-app manual
 
 Open **Help > DownAudible Help** on each platform. The macOS manual lives in `DownAudible/Help/Manual`. Windows and Linux share chapters in `Windows/Manual`. For Linux-specific instructions, replace whole sections in `Linux/Manual` using the same chapter filename and exact `##` heading. Check matching Linux sections when editing a shared heading or its contents. Update the relevant chapters on all three platforms whenever a feature, control label, default, or workflow changes. Write the instructions for someone using the app as it is. Document actions available in the current app using present tense and the labels shown in the app. Leave previous versions, comparisons across releases, and change summaries out of the manual. Keep the setup instructions in step with the same controls.

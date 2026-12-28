@@ -6,6 +6,7 @@ import shutil
 from uuid import UUID, uuid4
 from threading import get_ident
 
+from .localization import tr
 from . import archive_transaction
 from . import catalogue_database as database
 from .book_files import receipt_rows
@@ -32,12 +33,12 @@ def _load(root, expected):
     path = contained_path(root, NAME)
     document = database.load(path) if path.exists() else read_json(contained_path(root, LEGACY))
     if document is None:
-        raise FileNotFoundError(f"Cannot find the library in {root}.")
+        raise FileNotFoundError(tr("Cannot find the library in {0}.", root))
     try:
         if expected and UUID(document["libraryID"]) != UUID(expected):
-            raise ValueError("There is a different library at this location.")
+            raise ValueError(tr("There is a different library at this location."))
     except (KeyError, TypeError, AttributeError) as exc:
-        raise ValueError("Invalid DownAudible library.") from exc
+        raise ValueError(tr("Invalid DownAudible library.")) from exc
     return document
 
 
@@ -70,7 +71,7 @@ def commit(root, document, previous=None, baseline=None, *, media_root=None):
     validate(document, media_root or root)
     path = contained_path(root, NAME)
     if previous is None and exists(root):
-        raise FileExistsError("This folder already contains a library.")
+        raise FileExistsError(tr("This folder already contains a library."))
     database.save(path, document, previous, baseline)
 
 
@@ -93,7 +94,7 @@ def recover_location(home, location):
     if not plan:
         return False
     if plan["libraryID"] != location["id"]:
-        raise ValueError("The unfinished move belongs to another library.")
+        raise ValueError(tr("The unfinished move belongs to another library."))
     if location["root"] == plan["source"] and location["portable"] == plan["portable"]:
         storage = Path(plan["source"]) if plan["portable"] else data
         lease = Lease(storage)
@@ -102,11 +103,11 @@ def recover_location(home, location):
             if saved["revision"] == plan["next"]:
                 commit(storage, plan["document"], saved["revision"])
             elif saved["revision"] != plan["revision"]:
-                raise ValueError("The library changed during the move. Check the original drive.")
+                raise ValueError(tr("The library changed during the move. Check the original drive."))
             for name, value in plan["records"].items():
                 if name not in ("Queue.json", "Audiobookshelf Uploads.json", "Settings.json") and (
                         Path(name).parent != Path("Receipts") or Path(name).suffix != ".json"):
-                    raise ValueError("Invalid move recovery record.")
+                    raise ValueError(tr("Invalid move recovery record."))
                 write_json(contained_path(data, name), value)
             for old, new in plan.get("partial", []):
                 original = contained_path(data / "Partial Downloads", old)
@@ -221,19 +222,19 @@ class LibraryStore:
 
     def verify(self):
         if (self.data / archive_transaction.PENDING).exists() and self.transaction is None:
-            raise ValueError("Reopen this library to recover archive changes.")
+            raise ValueError(tr("Reopen this library to recover archive changes."))
         if self.read_only or database.inspect(contained_path(self.storage, NAME)) != {
                 key: self.document[key] for key in ("version", "libraryID", "revision")}:
-            raise ValueError("Open a writable copy of this library before making changes.")
+            raise ValueError(tr("Open a writable copy of this library before making changes."))
 
     def save(self, settings, catalogue):
         if self.read_only:
             return
         if (self.data / "Library Move.json").exists():
-            raise ValueError("Reopen DownAudible to recover the interrupted move.")
+            raise ValueError(tr("Reopen DownAudible to recover the interrupted move."))
         change = self.transaction
         if (self.data / archive_transaction.PENDING).exists() and (change is None or change.owner != get_ident()):
-            raise ValueError("Finish archive maintenance before saving.")
+            raise ValueError(tr("Finish archive maintenance before saving."))
         updated = snapshot(self.document, self.data, self.root, settings, catalogue)
         if not change and updated == self.document:
             return
@@ -255,9 +256,9 @@ class LibraryStore:
         target = destination if portable else self.data
         changing = destination != old
         if changing and (old.is_relative_to(destination) or destination.is_relative_to(old)):
-            raise ValueError("Choose destination folders that are not inside each other.")
+            raise ValueError(tr("Choose destination folders that are not inside each other."))
         if changing and exists(destination):
-            raise ValueError("Open the library at this location using File > Choose Library.")
+            raise ValueError(tr("Open the library at this location using File > Choose Library."))
         document = deepcopy(self.document)
         document["revision"] = identity()
         owned, protected = {}, set()
@@ -272,14 +273,14 @@ class LibraryStore:
         copies, revisions = [], {}
         if changing and move:
             if len({p.casefold() for p in owned}) != len(owned) or protected.intersection(owned):
-                raise ValueError("The move contains conflicting names or linked files.")
+                raise ValueError(tr("The move contains conflicting names or linked files."))
             if shutil.disk_usage(destination).free < sum(owned.values()):
-                raise ValueError("There is not enough free space at the new destination.")
+                raise ValueError(tr("There is not enough free space at the new destination."))
             for path, size in owned.items():
                 source, output = contained_path(old, path), contained_path(destination, path)
                 info = revision(source)
                 if info[2] != size or output.exists():
-                    raise ValueError(f"File changed or destination already exists. Check {path}.")
+                    raise ValueError(tr("File changed or destination already exists. Check {0}.", path))
                 revisions[source] = info
                 copies.append(Copy(source, output, digest(source, cancel)))
         lease = Lease(target, True) if target != storage else self.lock
@@ -287,7 +288,7 @@ class LibraryStore:
         if pending.exists():
             if lease is not self.lock:
                 lease.close()
-            raise ValueError("Review the unfinished move before changing this location.")
+            raise ValueError(tr("Review the unfinished move before changing this location."))
         saved = self.document
         staged = []
         try:
@@ -305,7 +306,7 @@ class LibraryStore:
             for item in copies:
                 if (revision(item.source) != revisions[item.source]
                         or digest(item.destination, cancel) != item.checksum):
-                    raise ValueError("A file changed during the move. The originals have been kept.")
+                    raise ValueError(tr("A file changed during the move. The originals have been kept."))
                 if client and item.source.suffix.lower() == ".aaxc":
                     ref = voucher_reference(item.source)
                     if client.has_session(ref):
@@ -345,7 +346,7 @@ class LibraryStore:
                         update(row)
                     write_json(entry, data)
                     if read_json(entry) != data:
-                        raise ValueError("The saved file records could not be verified. Originals have been kept.")
+                        raise ValueError(tr("The saved file records could not be verified. Originals have been kept."))
                 if move and queues:
                     transfers, uploads, runner = queues
                     def record_partial(folders):
