@@ -45,6 +45,12 @@ To try Widevine for a book DownAudible already downloaded, go to **Settings > Fi
 
 Select the profile, reopen **Widevine Stereo…**, and choose **Turn Off Widevine**. This keeps the sign-in and its cached CDM. Signing out or removing the profile clears its cached copy.
 
+## If you cannot enable or use Widevine
+
+If DownAudible asks for a compatible registration, check that you selected the Android profile in **Tools > Audible Accounts…**. Use **Android Browser (Advanced)** or import a compatible registration. If the existing profile cannot be verified, sign in again with the same account and marketplace. You can keep the existing profile by using **Add Account…** for a separate registration.
+
+To check what Audible offers for one book, select the title and choose **Check This Title…**. Review the account and any reason given for skipping a check. See [Troubleshooting](help-09-troubleshooting.md#check-a-title).
+
 If the provider cannot issue a CDM, try **Enable Widevine** again later. If a title fails to download, check that Audible still allows your account to download it. If the title is available, you can turn Widevine off and retry with **AAX with fallback**.
 
 [Accounts and Sign-In](help-02-accounts.md) · [Downloading Books](help-04-downloads.md)

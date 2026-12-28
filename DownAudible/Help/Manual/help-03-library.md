@@ -98,7 +98,9 @@ Select the account whose books you want to match. Choose **File > Import Audiobo
 
 DownAudible also checks the library folder for new audio while the app is open and when you reopen it. If a previously scanned copy moves or changes name on the same drive, DownAudible can recognise it by its file identity. Check the suggested book and select the copy to confirm the match. If you dismiss the review, unchanged files stay dismissed. Choose **File > Re-scan Files for Changes** to check saved files and review unrecognised audio again. Use **Match to Audio Files…** on a single book to correct a match or select several parts together.
 
-![Library Actions menu with import, re-scan, archive repair, and Export Visible Results commands.](images/library-actions.png)
+You can also start the scan from **Settings > Files**. Check the folder beside **Save to**, then choose **Re-scan Files for Changes**.
+
+![Files settings with Re-scan Files for Changes below Save to.](images/settings-files.png)
 
 DownAudible compares Audible identifiers, tags, filenames, and title and author folders. It also checks the book’s length when available. Control-click a book and choose **Match to Audio Files…** when the match is ambiguous or the book is split into parts or chapters. For a split book, select its files together.
 

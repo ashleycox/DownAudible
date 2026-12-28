@@ -48,6 +48,8 @@ Use **Rename Preset…** to change a name or **Remove Preset** to delete a saved
 
 ## Choose a format, quality and download layout
 
+![Audible source format, Download quality and Prefer whole-book downloads in Downloads settings.](images/download-format.png)
+
 In **Settings > Downloads**, **Audible source format** controls which file DownAudible requests. **Auto** is the default. It compares available formats for each book at your chosen download quality. When the quality figures are comparable, it prefers the higher rate. Otherwise it tries enabled Widevine stereo, AAX and AAXC in that order.
 
 **AAX with fallback** tries AAX, then AAXC if needed. When conversion is on, it also requests AAXC if DownAudible can’t unlock the AAX after trying to refresh the activation bytes. **AAX only** requires an AAX download and needs the account’s activation bytes for conversion. **AAXC** requests AAXC directly.

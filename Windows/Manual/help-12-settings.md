@@ -34,13 +34,38 @@ Your accounts, Audiobookshelf connection, library location, books, tags, saved v
 
 **Manage Audible Accounts…** opens the saved account list. **Add Account…** offers **Web Browser**, **Enter Credentials**, and **Android Browser (Advanced)**. **Import Account…** imports an Audible CLI profile, a saved auth file, or an OpenAudible credentials file. See [Accounts and Sign-In](help-02-accounts.md).
 
+Choose a profile in the account list before using a command. The available actions depend on the type of registration and whether the account is signed in.
+
+| Account action | When to use it |
+| --- | --- |
+| **Switch to This Account** | Show the selected profile’s library and use it for account tools. Check the marketplace if you use the same address in several regions. |
+| **Rename…** | Give a profile a name you can recognise in DownAudible. This leaves the name on your Amazon account unchanged. |
+| **Sign Out** | Clear the sign-in on this computer. Reconnect to request new audio. |
+| **Remove Account…** | Remove the profile from the account list. Check the name and marketplace before confirming. |
+| **Reconnect as Android (Advanced)…** | Reconnect the existing profile using an Android registration for the same account. |
+| **Add Separate Android Profile (Advanced)…** | Keep the current profile and add another registration. Select the new profile when configuring Widevine. |
+| **Widevine Stereo…** | Review what the provider receives before enabling the optional format on the selected profile. |
+
+If you are moving computers, use [Export a saved account](help-08-audible-tools.md#export-a-saved-account) while you still have the original sign-in. Store the encrypted account file and its password separately.
+
 For optional Widevine downloads and Android registration, see [Widevine Stereo](help-13-widevine.md).
 
 ![Accounts settings with the controls to manage, add or import Audible accounts.](images/settings-accounts.png)
 
 ## Library
 
-**Podcasts** can hide podcasts, show series, or load individual episodes. **Items per request** sets the request page size from 10 to 1,000. Enter purchase dates in **YYYY-MM-DD** form. The range includes both days in your local time. Leave either field blank to omit that limit. Choose an end date on or after the start date.
+Set **Items per request** from 10 to 1,000. Enter purchase dates in **YYYY-MM-DD** form. The range includes both days in your local time. Leave either field blank to omit that limit. Choose an end date on or after the start date.
+
+| Library request | How to choose |
+| --- | --- |
+| **Hide podcasts** | Leave podcast entries out of the list. |
+| **Show podcast series** | Browse series without expanding every episode. |
+| **Show individual episodes** | Include episodes as separate entries. A large podcast collection can take longer to load. |
+| **Items per request** | Adjust how many titles Audible returns at a time. DownAudible continues through the remaining pages. |
+| **Purchased on or after** | For purchases from the start of 2026, enter `2026-01-01`. |
+| **Purchased on or before** | To include January 2026 only, use that start date and enter `2026-01-31` here. |
+
+These dates affect what the next refresh requests from Audible. To narrow the list temporarily while keeping all loaded titles available, use [library filters and saved views](help-03-library.md#browse-your-books).
 
 Choose **OK**, then **Refresh Library** or press **Ctrl+R** to load books with the new settings. **Suggest values for library filters** uses metadata in the current library.
 
@@ -52,9 +77,22 @@ Choose **OK**, then **Refresh Library** or press **Ctrl+R** to load books with t
 
 Choose **Set Default Preset** for future downloads. **Manage Presets** lets you save the current download choices and all conversions, edit a saved preset, rename or remove it, or restore the app defaults. **Restore Defaults…** keeps your named presets and file locations. See [Downloading Books](help-04-downloads.md).
 
-Use **Download audio** and the companion file switches to choose what to save. **Convert downloads to M4B** enables automatic conversion and shows all the formats chosen in **Conversion**. **Keep the original after conversion** saves the Audible audio alongside the converted copy.
+Use **Download audio** and the companion file checkboxes to choose what to save. **Convert downloads to M4B** enables automatic conversion and shows all the formats chosen in **Conversion**. **Keep the original after conversion** saves the Audible audio alongside the converted copy.
 
-**Audible source format**, **Download quality**, and **Prefer whole-book downloads** control what DownAudible requests from Audible. **Chapter file layout** applies to saved chapter JSON. **Cover sizes** controls separate artwork. **Open after saving** can open original or converted audio using the app associated with its file format.
+![Companion PDF, cover image, chapter JSON and annotation JSON options.](images/download-extras.png)
+
+| File or action | What the option saves or opens |
+| --- | --- |
+| **Download companion PDFs** | Saves any booklet or other PDF that Audible supplies with the book. To fill gaps later, use **Audiobooks > Download > Download Missing PDFs…**. |
+| **Save cover images** | Writes separate image files. The artwork inside converted audio is controlled by **Embed cover image** in Conversion. |
+| **Cover sizes** | Select one or more sizes. **Use Largest Available** clears the size selection and requests the largest cover available for that title. |
+| **Save chapters as JSON** | Writes a separate chapter list. Choose **Nested chapters** to preserve chapter groups or **Flat chapter list** for a single list. |
+| **Save annotations as JSON** | Saves available bookmarks and notes. You can review them in [Annotations](help-08-audible-tools.md#browse-bookmarks-and-notes). |
+| **Open after saving** | Leave this **Off**, or open the first original or converted audio file in its default player. Select an audio type that your current options save. |
+
+For companion files alone, turn off **Download audio** and select the extras you need. **Download Missing** still asks for audio. To change just one batch, use **Download Selected As…** and leave **Use as download defaults** clear.
+
+Choose **Best**, **High** or **Normal** for **Download quality**. The source and marketplace determine which versions Audible supplies. **Prefer whole-book downloads** asks for one complete file first. Leave it off to prefer the individual parts of multipart titles. Use **Chapters** in Conversion to decide how to split the playable files.
 
 Under **Audible source format**, **Auto** is the default. It compares available formats for each book at your chosen download quality. When the quality figures are comparable, it prefers the higher rate. Otherwise it tries enabled Widevine stereo, AAX and AAXC in that order. **AAX with fallback** tries AAX and then AAXC. For profiles with [Widevine Stereo](help-13-widevine.md) enabled, DownAudible asks for that format first.
 
@@ -72,6 +110,22 @@ Use **Add Conversion** to make another copy. Select a conversion in the list to 
 
 ![Conversion settings showing Output format, chapter, encoding and metadata controls.](images/settings-conversion.png)
 
+| Conversion control | How to choose |
+| --- | --- |
+| **Output format** | Use **M4B** for a player with audiobook support, **M4A** for a general audio player or **MP3** for a device that requires it. |
+| **Chapters** | Choose **One file** and **Keep chapter markers** for chapter navigation in a compatible player. Choose **Separate chapter files** for a player that advances by filename. |
+| **Encoding** | **Copy audio when possible** keeps compatible audio without another encoding pass. **Always encode** creates a new audio stream. |
+| **Copy chapter audio when possible** | Reuse compatible AAC audio while splitting chapters. Leave bitrate, channels and sample rate at their automatic or source settings for this option. |
+| **MP3 bitrate mode** | Choose **Automatic** for normal use, **Constant (CBR)** for a fixed rate, or **Variable (VBR)** to vary the rate with the audio. |
+| **Quality** | In variable mode, lower V numbers favour quality. Higher V numbers favour smaller files. |
+| **Bitrate** | Start with **Automatic**. Use a specific rate if your device requires one. A higher rate cannot restore detail missing from the source. |
+| **Channels** | Use **Match source** to preserve the channel count. Choose **Mono** or **Stereo** to request a particular layout. |
+| **Sample rate** | Use **Match source** unless the player requires a particular frequency. |
+
+For example, to keep both an M4B and MP3 chapters, configure the first conversion as M4B with **One file**. Choose **Add Conversion**, select the new conversion and change it to MP3 with **Separate chapter files**. Select each row again to check its settings. Removing a conversion affects future jobs. Files already saved stay on disk.
+
+See [Converting Audio](help-05-conversion.md) for chapter repair and the conditions for moving a local AAX file to the Recycle Bin.
+
 ## Files
 
 **Keep library data with audiobooks** stores the catalogue alongside your books. It is off by default. [Choose a library](help-06-files.md#choose-a-library)
@@ -81,6 +135,21 @@ Use **Add Conversion** to make another copy. Select a conversion in the list to 
 **Re-scan Files for Changes** checks the **Save to** folder for the selected account. [Review suggested matches](help-06-files.md)
 
 **Keep Audible’s AAX filename** preserves it when valid. **If a file is already saved** controls whether the app reuses a completed result or creates another copy.
+
+| Filename control | How to choose |
+| --- | --- |
+| **Filename template** | Leave blank to use **Name files by**. Enter a pattern such as `{author} - {title}` for a custom name. |
+| **Chapter filename template** | Include `{chapterNumber}` to keep chapters in order. For example, use `{title} - {chapterNumber} - {chapter}`. |
+| **Name files by** | Choose a title, an ASIN and title, or the ASIN alone. An ASIN distinguishes editions with the same title. ASCII title options help with older devices. |
+| **Maximum filename length in bytes** | Choose a limit from 40 to 230. A character can take more than one byte, so two names of the same length can take different amounts of space. |
+| **Spaces** | Keep spaces or replace them with hyphens or underscores. |
+| **Letter case** | Keep the original case or change the name to lowercase or uppercase. |
+| **Use ASCII characters** | Simplify characters for a device that has trouble displaying accented or other non-ASCII text. |
+| **If a file is already saved** | Choose **Reuse completed files** to keep an existing result. Choose **Save another copy** for a separate file with a distinct name. |
+
+Use **Template Preview…** to try the rules before saving. In **Download As**, check **Example paths** for the first selected book. Check that your chosen folder and filename distinguish multiple outputs. To apply a new layout to existing books, see [Reorganise existing files](help-06-files.md#reorganise-existing-files).
+
+![Example paths for a single M4B and a numbered MP3 chapter under different format folders.](images/files-template-preview.png)
 
 ![Files settings with a sample destination, templates and naming controls.](images/settings-files.png)
 
@@ -102,19 +171,46 @@ Choose **Find identical audio files by checksum** to include duplicate audio in 
 
 Set **Minimum age of temporary and recovery files** in days. The default is 30 days. The age limit applies to temporary files and recovery copies. Duplicate conversions are checked separately.
 
+A scan gives you a review list. Check the full path and the reason for each suggestion before selecting it. A partial download can save time when you retry a title. An original copy from a metadata edit can help you restore the earlier tags. Leave these files in place if you still need them. Linked files and unmatched books are protected.
+
 Choose **Review Storage and Clean Up…** to check file sizes and select eligible files. [Review cleanup and recovery](help-06-files.md).
 
 ![Storage settings with options for duplicates, partial downloads, conversion sources and original audio.](images/settings-storage.png)
 
 ## Jobs
 
-**Simultaneous downloads** and **Simultaneous conversions** set work limits. Enter 0 in **Bandwidth per download (kbps)** for unlimited bandwidth, or in **Request timeout (seconds)** to disable the timeout. **Continue after a job fails** controls whether the remaining jobs start. **Show detailed transfer progress** shows or hides progress details. **Log**, **Log file**, and **Use Default Location** control the transfer log.
+![Jobs settings showing simultaneous downloads, bandwidth, timeout, and the daily download limit set to Off.](images/settings-jobs.png)
+
+| Job control | How to choose |
+| --- | --- |
+| **Simultaneous downloads** | Choose 1 to 12. Reduce this if several downloads compete for your connection. |
+| **Simultaneous conversions** | Choose 1 to 12 independently of downloads. Reduce this if encoding slows other work on your computer. |
+| **Bandwidth preset** | Choose **Unlimited** or a listed rate. Use **Bandwidth per download (kbps)** for a custom value. Two downloads at 512 kbps each can use about 1,024 kbps together. |
+| **Request timeout (seconds)** | Enter 0 to 600 seconds. A larger value gives a slow request more time. Zero disables the timeout. |
+| **Continue after a job fails** | Leave this on to start other waiting jobs. Turn it off to investigate a failure before more jobs start. |
+| **Show detailed transfer progress** | Show individual progress and the batch progress bar in Downloads. |
+| **Log** | Choose **Off**, **Errors only** for failures and warnings, or **Transfer results** to include successful jobs. |
+| **Log file** | Choose a regular file in an existing writable folder. **Use Default Location** returns to the app’s per-user data folder. |
 
 **Daily download limit** is off by default. Set a limit for all titles or for titles Audible identifies as Plus, then choose a quantity in books, MB, or GB. The limit uses the last 24 hours and resumes waiting downloads as capacity returns. See [Downloads and Recovery](help-07-transfers.md#limits-feedback-and-logs).
 
+Choose **All titles** or **Audible Plus only**, then set **Download limit** and **Unit**. For example, a limit of ten books allows another book when an earlier one drops out of the 24-hour window. Downloads already underway can finish. Companion files and conversions can continue while new audio waits. See [Downloads and Recovery](help-07-transfers.md) to distinguish pacing from an Audible retry.
+
 ## Notifications
 
-On Windows, **Open Notification Settings** opens system notification settings. **Send Test Notification** posts a sample. For each transfer event, choose a delivery mode and sound. **Queue Finished** supports a sound. To use your own sound for an event, select **Custom Sound**, then **Choose Audio…**. DownAudible accepts WAV, AIFF, M4A, MP3, AAC and FLAC and keeps a copy. Selecting a sound plays a preview.
+Choose **Open Notification Settings** to check how Windows displays banners and notices. **Send Test Notification** posts a sample.
+
+![Notifications settings with choices for delivery, sounds and a test notification.](images/settings-notifications.png)
+
+| Transfer event | When it applies |
+| --- | --- |
+| **Download Completed** and **Conversion Completed** | Successful jobs of each type. |
+| **Download Failed** and **Conversion Failed** | Jobs that need attention. Open **Downloads** to read the error. |
+| **Queue Finished** | A single sound when the queue finishes. Choose **Off** for silence. |
+
+For each completion or failure event, select **Off**, **Notification Only**, **Sound Only** or **Both**. The app groups notices at the end of a batch. Select a notification to open the corresponding batch. Automatic transfers use the same choices.
+
+Choose a sound to hear a preview. Select **Custom Sound** and then **Choose Audio…** to import a WAV, AIFF, M4A, MP3, AAC or FLAC file. DownAudible keeps its own copy. You can choose a different sound for each event.
 
 [Downloads and Recovery](help-07-transfers.md)
 
@@ -123,6 +219,15 @@ On Windows, **Open Notification Settings** opens system notification settings. *
 Use **Conversion to upload** to select a complete audio copy when there are multiple conversions.
 
 Set a server, book library, and folder, then choose whether to upload new saved books automatically and include companion PDFs. See [Audiobookshelf](help-14-audiobookshelf.md) for connection, upload and recovery steps.
+
+| Control | What to check |
+| --- | --- |
+| **Server URL** and **API token** | Use the address for your server and a token with access to the destination and permission to upload. Choose **Connect…** to load the available libraries. |
+| **Library** and **Folder** | Select a book library and the folder on the server where the files should go. |
+| **Conversion to upload** | Choose one complete copy. A set of separate chapters counts as one copy. Revisit this choice if you remove the conversion. |
+| **Upload new downloads automatically** | Send new playable audio after it is saved. Use **Tools > Audiobookshelf Uploads…** for books you already have. |
+| **Include companion PDFs** | Include saved companion PDFs with the book. |
+| **Forget saved token** | Select this and save settings to remove the stored credential from this computer. |
 
 ## Support DownAudible
 

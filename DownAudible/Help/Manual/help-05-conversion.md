@@ -100,9 +100,9 @@ With **Separate chapter files** and **Keep book metadata** selected, DownAudible
 
 For Apple Books, use one M4B and keep chapter markers on. For a player that sorts MP3 files by filename, choose MP3 and **Separate chapter files**. Put `{chapterNumber}` before `{chapter}` in the chapter filename template to sort the tracks in order.
 
-If a player requires mono or a particular sample rate, set **Channels** and **Sample rate** before starting. At low MP3 sample rates, some high bitrates are unavailable. Use a lower bitrate or a higher sample rate if Settings flags the combination.
+![Filename rules showing the chapter filename template and the order of the chapter number and title.](images/files-naming.png)
 
-![MP3 conversion settings with Move converted AAX files to Trash.](images/conversion-mp3.png)
+If a player requires mono or a particular sample rate, set **Channels** and **Sample rate** before starting. At low MP3 sample rates, some high bitrates are unavailable. Use a lower bitrate or a higher sample rate if Settings flags the combination.
 
 ## Related chapters
 

@@ -2,6 +2,10 @@
 
 DownAudible keeps a copy of your Audible books on your Mac. You can save the audio Audible supplies, convert it for another player, or download just the cover and companion material.
 
+## Install DownAudible
+
+Open the downloaded ZIP and move **DownAudible** to **Applications**. Open it there. If you want to keep it in the Dock, open its Dock menu and choose **Options > Keep in Dock**.
+
 ## Set up DownAudible
 
 On **General**, use **App language** to follow the system language or choose another language. Quit and reopen DownAudible to apply your choice.
@@ -28,9 +32,25 @@ Turn on **Check for updates automatically** in General to let DownAudible check 
 
 ![General settings with App language, automatic update options, Check for Updates, and Show Tooltips.](images/settings-general.png)
 
+## Choose your defaults
+
 Use **General** to start at login or keep DownAudible running in the background. **Restore All Settings…** asks for confirmation before removing custom presets and resetting preferences. Your accounts, books and library location stay in place. Choose **Automation** to schedule new downloads and missing conversions. **Storage** controls which files appear for cleanup. [Review the settings](help-12-settings.md).
 
-In **Library**, choose whether to refresh automatically. **Downloads** uses **Auto** for the Audible source. Choose **Set Default Preset** for your usual downloads, or use **Manage Presets** to [save your own choices](help-04-downloads.md). Use **Add Conversion** in **Conversion** to make another copy of each book. In **Files**, choose **Save to** and whether to **Keep library data with audiobooks**. If you already have audiobooks there, select a loaded account and choose [Re-scan Files for Changes](help-06-files.md) to review matches. You can change these choices in Settings.
+In **Library**, choose whether to refresh automatically. Leave the date fields empty to include purchases from any date.
+
+![Library settings showing podcast, request size, date range, and filter suggestion controls.](images/settings-library.png)
+
+In **Downloads**, leave **Audible source format** on **Auto** to compare the formats Audible offers for each book. Choose **Set Default Preset** for your usual downloads, or use **Manage Presets** to [save your own choices](help-04-downloads.md).
+
+![Downloads settings showing Audible source format, Download quality, and Convert downloads to M4B.](images/settings-downloads.png)
+
+In **Conversion**, use **Add Conversion** to make another copy of each book. For example, keep an M4B for your audiobook player and MP3 chapters for a second device.
+
+![Conversion settings showing format, chapters, encoding, and audio options.](images/settings-conversion.png)
+
+In **Files**, choose **Save to** and whether to **Keep library data with audiobooks**. If you already have audiobooks there, select a loaded account and choose [Re-scan Files for Changes](help-06-files.md) to review matches. You can change these choices in Settings.
+
+![Files settings showing the demo archive destination, folder template, and filename controls.](images/settings-files.png)
 
 ## Your first download
 

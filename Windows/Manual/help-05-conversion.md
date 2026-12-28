@@ -12,6 +12,8 @@ Turn on conversion in **Downloads** to use the list for new downloads. To reuse 
 
 In **Download As**, use **Conversion Options…** for a particular batch. Each output uses the source audio. If a conversion fails, keep the source and retry the unfinished job in **Downloads**. A book with no usable chapters can produce a single file.
 
+![Conversions list with one M4B and separate MP3 chapters, above Conversion Options.](images/download-conversion.png)
+
 To send one copy to your server, use **Conversion to upload** in [Audiobookshelf settings](help-14-audiobookshelf.md).
 
 ## Convert a download
@@ -29,6 +31,10 @@ Open **Convert Files**. Choose **Add Files…** or **Add Folder…**, or drag au
 Choose the destination and format below the list. These are the same settings DownAudible uses for other conversions and downloads. The archive’s folder and filename templates apply to the output.
 
 ![Convert Files with a demo audiobook, an output destination and format, and the Convert Selected button.](images/converter-selected.png)
+
+Open **Audiobooks > Conversion** to work with the selection. Choose **Copy Path** to check which source file is selected. **Remove from List** leaves the source on disk.
+
+![Conversion menu with destination, editing, playback, CUE export and list commands.](images/converter-file-menu.png)
 
 Select one or more rows and choose **Convert Selected**. With nothing selected, choose **Convert All** to queue every file in the list. Select **Conversion Options…** to change the format, chapter layout, encoding, or metadata options. You can also find these commands under **Audiobooks > Conversion**. Track progress under **Downloads**.
 
@@ -79,6 +85,8 @@ For a Library conversion, clear **Keep the original after conversion** to recycl
 ## Format and chapters
 
 In **Settings > Conversion**, set **Output format** to M4B, M4A or MP3. Use **One file** for a single audiobook or **Separate chapter files** to save each chapter as its own track. For one file, **Copy audio when possible** preserves a compatible audio stream. **Always encode** writes a new stream. Selecting a specific bitrate, channel count or sample rate can require encoding.
+
+![Output format and chapters with Separate chapter files selected.](images/conversion-chapters.png)
 
 ![Conversion settings showing Output format, chapter layout, encoding, bitrate and metadata controls.](images/settings-conversion.png)
 

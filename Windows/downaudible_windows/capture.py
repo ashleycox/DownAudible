@@ -51,24 +51,27 @@ from .transfer_views import DownloadDialog, restore_download_defaults_dialog, re
 LOG = logging.getLogger(__name__)
 
 
-def capture_window(window, destination):
+def capture_window(window, destination, region=None):
     wx.YieldIfNeeded()
     if os.name == "nt":
-        return _print_windows_window(window, destination)
-    rect = window.GetScreenRect()
+        return _print_windows_window(window, destination, region)
+    rect = region or window.GetScreenRect()
     if rect.width <= 0 or rect.height <= 0:
         raise RuntimeError("The capture window is not visible.")
-    bmp = wx.Bitmap(rect.width, rect.height)
-    memory = wx.MemoryDC(bmp)
-    screen = wx.ScreenDC()
-    if not memory.Blit(0, 0, rect.width, rect.height, screen, rect.x, rect.y):
-        raise RuntimeError("Could not read the Windows desktop for the manual capture.")
-    memory.SelectObject(wx.NullBitmap)
-    if not bmp.SaveFile(str(destination), wx.BITMAP_TYPE_PNG):
-        raise OSError(f"Could not save {destination.name}.")
+    # wx.ScreenDC on GTK can retain the first frame across successive captures.
+    # Read the mapped window again for each view, even when the same dialog is reused.
+    import gi
+    gi.require_version("Gdk", "3.0")
+    from gi.repository import Gdk
+
+    surface = Gdk.get_default_root_window()
+    pixels = Gdk.pixbuf_get_from_window(surface, rect.x, rect.y, rect.width, rect.height)
+    if pixels is None or pixels.get_width() != rect.width or pixels.get_height() != rect.height:
+        raise RuntimeError(f"{destination.name} is outside the visible desktop")
+    pixels.savev(str(destination), "png", [], [])
 
 
-def _print_windows_window(window, destination):
+def _print_windows_window(window, destination, region=None):
     import ctypes
     from ctypes import wintypes
 
@@ -119,10 +122,13 @@ def _print_windows_window(window, destination):
         frame = wintypes.RECT()
         border = bind(ctypes.windll.dwmapi, "DwmGetWindowAttribute", ctypes.c_long, wintypes.HWND,
                       wintypes.DWORD, ctypes.c_void_p, wintypes.DWORD)
-        if border(hwnd, 9, ctypes.byref(frame), ctypes.sizeof(frame)) == 0:
+        if not region and border(hwnd, 9, ctypes.byref(frame), ctypes.sizeof(frame)) == 0:
             coordinates = (frame.left - rect.left, frame.top - rect.top, frame.right - rect.left, frame.bottom - rect.top)
             if 0 <= coordinates[0] < coordinates[2] <= width and 0 <= coordinates[1] < coordinates[3] <= height:
                 image = image.crop(coordinates)
+        if region:
+            x, y = region.x - rect.left, region.y - rect.top
+            image = image.crop((x, y, x + region.width, y + region.height))
         image.save(destination)
     finally:
         select(context, original)
@@ -149,6 +155,99 @@ def _in_front(dialog, work):
     dialog.Show()
     dialog.Raise()
     return dialog
+
+
+# Detail views use the actual rows, including their labels and trailing buttons.
+# Keep the bounds independent of display scaling, font size and platform.
+DETAILS = {
+    "download-format": ("Downloads", "Audible source format", "Prefer whole-book downloads"),
+    "download-extras": ("Downloads", "Download companion PDFs", "Save annotations as JSON"),
+    "conversion-chapters": ("Conversion", "Output format and chapters", "Copy chapter audio when possible"),
+    "files-destination": ("Files", "Destination", "Keep library data with audiobooks"),
+    "files-template": ("Files", "Folder template", "Restore Default Template"),
+    "files-naming": ("Files", "Filename rules", "If a file is already saved"),
+    "jobs-limits": ("Jobs", "Limits and progress", "Request timeout (seconds)"),
+    "jobs-log": ("Jobs", "Log", "Use Default Location"),
+    "notifications-sound": ("Notifications", "Transfer Events", "Conversion Completed sound"),
+}
+
+
+def detail_bounds(page, first, last):
+    children = list(page.GetChildren())
+
+    def find(label):
+        return next(child for child in children if isinstance(child, (wx.StaticText, wx.CheckBox, wx.Button))
+                    and " ".join(child.GetLabelText().split()).rstrip(":") == label)
+
+    start, end = find(first), find(last)
+    page.Scroll(0, max(0, start.GetPosition().y - page.inset) // page.GetScrollPixelsPerUnit()[1])
+    wx.YieldIfNeeded()
+    margin = page.FromDIP(8)
+    top = max(0, start.GetPosition().y - margin)
+    bottom = end.GetRect().Bottom + margin
+    # A row label can be shorter than its input field.
+    for field, label in page.field_labels.items():
+        if label is start:
+            top = max(0, field.GetPosition().y - margin)
+        if label is end:
+            bottom = field.GetRect().Bottom + margin
+    if bottom > page.GetClientSize().height + margin:
+        raise RuntimeError(f"{last} is below the visible page")
+    return wx.Rect(margin, top, page.GetClientSize().width - 2 * margin,
+                   min(page.GetClientSize().height, bottom) - top)
+
+
+def capture_popup(show, destination):
+    """Read only the native popup owned by the capture process, then dismiss it."""
+    errors = []
+
+    def save():
+        try:
+            if LINUX:
+                import gi
+                gi.require_version("Gtk", "3.0")
+                gi.require_version("Gdk", "3.0")
+                from gi.repository import Gdk, Gtk
+
+                menu = next(window for window in Gtk.Window.list_toplevels()
+                            if window.get_mapped() and window.get_window_type() == Gtk.WindowType.POPUP
+                            and isinstance(window.get_child(), Gtk.Menu))
+                surface = menu.get_window()
+                pixbuf = Gdk.pixbuf_get_from_window(surface, 0, 0, surface.get_width(), surface.get_height())
+                pixbuf.savev(str(destination), "png", [], [])
+            else:
+                import ctypes
+                from ctypes import wintypes
+                from PIL import ImageGrab
+
+                user = ctypes.windll.user32
+                hwnd = user.FindWindowW("#32768", None)
+                pid = wintypes.DWORD()
+                user.GetWindowThreadProcessId(hwnd, ctypes.byref(pid))
+                if pid.value != os.getpid():
+                    raise RuntimeError("The app menu is not visible")
+                rect = wintypes.RECT()
+                if not user.GetWindowRect(hwnd, ctypes.byref(rect)):
+                    raise OSError("Could not read the menu bounds")
+                ImageGrab.grab((rect.left, rect.top, rect.right, rect.bottom), all_screens=True).save(destination)
+        except Exception as error:
+            errors.append(error)
+        finally:
+            if LINUX:
+                wx.UIActionSimulator().Char(wx.WXK_ESCAPE)
+            else:
+                ctypes.windll.user32.EndMenu()
+
+    # PopupMenu runs its own event loop until dismissal.
+    timer = wx.CallLater(500, save)
+    try:
+        show()
+    finally:
+        timer.Stop()
+    if errors:
+        raise errors[0]
+    if not destination.is_file():
+        raise RuntimeError(f"Could not open {destination.stem}")
 
 
 def run_capture(frame, directory, smoke=None):
@@ -672,6 +771,153 @@ def run_capture(frame, directory, smoke=None):
         return tools
 
     sample_books = frame.library.books
+    def transfer_selection(index):
+        frame.show_transfers()
+        for row in range(frame.transfers.list.GetItemCount()):
+            frame.transfers.list.Select(row, row == index)
+        frame.transfers.list.Focus(index)
+        return frame
+
+    def compact_transfer_view():
+        # Keep the toolbar, all example rows and the batch summary together.
+        frame.SetSize((frame.GetSize().width, frame.FromDIP(410)))
+
+    def active_transfers():
+        compact_transfer_view()
+        frame.queue.state["current"]["jobs"] = [
+            transfers[0], dict(transfers[1], status="Running", progress=0.65, detail="Downloading audio"),
+            dict(transfers[2], status="Waiting", detail="Waiting to convert")]
+        return transfer_selection(1)
+
+    def restore_active():
+        restore_transfers()
+        _fixture_frame(frame)
+
+    def history():
+        compact_transfer_view()
+        previous = datetime.now(timezone.utc) - timedelta(days=1)
+        batch = dict(frame.queue.state["current"], date=previous.isoformat(), id="previous", jobs=transfers[:2])
+        frame.queue.state["history"].insert(0, batch)
+        frame.transfers.active_batch = batch["id"]
+        return transfer_selection(1)
+
+    def restore_history():
+        frame.queue.state["history"].pop(0)
+        frame.transfers.active_batch = None
+        frame.transfers.refresh()
+        _fixture_frame(frame)
+
+    def settings_detail(name):
+        page = DETAILS[name][0]
+        if page == "Files":
+            return files_settings()
+        if page == "Notifications":
+            previous = frame.settings["notifications"]
+            try:
+                frame.settings["notifications"] = dict(previous, downloadCompleted={"delivery": "both", "sound": "custom"},
+                                                       conversionCompleted={"delivery": "soundOnly", "sound": "softBell"})
+                return SettingsDialog(frame, page)
+            finally:
+                frame.settings["notifications"] = previous
+        dialog = SettingsDialog(frame, page)
+        form = dialog.pages[PAGES.index(page)]
+        if name == "conversion-chapters":
+            form.setters["chapter_mode"]("separate")
+            form.sync_output()
+        if name == "jobs-log":
+            form.setters["log_level"]("errors")
+        return dialog
+
+    def bar_menu(title, child=None):
+        bar = frame.GetMenuBar()
+        index = bar.FindMenu(title)
+        label = bar.GetMenuLabel(index)
+        menu = bar.Remove(index)
+        try:
+            if child:
+                item = menu.FindItemById(menu.FindItem(child))
+                position = menu.GetMenuItems().index(item)
+                menu.Remove(item)
+                try:
+                    frame.PopupMenu(item.GetSubMenu(), (60, 60))
+                finally:
+                    menu.Insert(position, item)
+            else:
+                frame.PopupMenu(menu, (60, 60))
+        finally:
+            bar.Insert(index, menu, label)
+
+    def actions_menu(populate):
+        menu = wx.Menu()
+        try:
+            populate(menu)
+            frame.PopupMenu(menu, (60, 60))
+        finally:
+            menu.Destroy()
+
+    def preset_menu(dialog):
+        dialog.presets = {"Demo Player": preset_values(*built_in_settings("M4B + MP3 by chapter", frame.settings["download"]))}
+        event = wx.CommandEvent()
+        event.SetEventObject(dialog)
+        dialog.manage_presets(event)
+
+    def prompt(action):
+        wx.CallAfter(action)
+        return frame
+
+    popups = {
+        "file-menu": lambda _: bar_menu("File"),
+        "view-menu": lambda _: bar_menu("View"),
+        "help-menu": lambda _: bar_menu("Help"),
+        "tools-menu": lambda _: bar_menu("Tools"),
+        "download-menu": lambda _: bar_menu("Audiobooks", "Download"),
+        "library-actions": lambda _: bar_menu("Audiobooks"),
+        "transfer-actions": lambda _: bar_menu("Downloads"),
+        "library-sort-menu": lambda _: frame.library.show_sort(),
+        "account-actions": lambda _: actions_menu(frame.library.populate_account_actions),
+        "converter-file-menu": lambda _: actions_menu(frame.populate_conversion_menu),
+        "transfer-recovery-menu": lambda _: frame.transfers.show_actions(),
+        "transfer-output-menu": lambda _: frame.transfers.show_actions(),
+        "download-manage-presets-menu": preset_menu,
+        "library-ignored-menu": lambda _: frame.library.context_menu(wx.ContextMenuEvent()),
+        "library-book-files-menu": lambda _: actions_menu(
+            lambda menu: frame.library.populate_selected_book_actions(menu, [sample_books[2]])),
+    }
+
+    extra_actions = [
+        *[(name, selected_library, None, 300) for name in (
+            "file-menu", "view-menu", "help-menu", "tools-menu", "library-actions", "download-menu",
+            "library-sort-menu", "account-actions", "library-book-files-menu")],
+        ("library-ignored-menu", lambda: filtered_titles(IGNORED_TITLES), restore_title_filter, 350),
+        ("library-saved-view", lambda: prompt(lambda: frame.library.prompt_view_name(
+            "Save Current View", {}, "Books for the journey")), None, 450),
+        ("library-tags", lambda: prompt(lambda: frame.library.edit_tags(
+            [dict(sample_books[0], tags=["Travel", "Fiction"])])), None, 450),
+        ("download-manage-presets-menu", download_options, None, 400),
+        ("download-restart", lambda: DownloadDialog(frame, sample_books[:1], {
+            "restart": True, "destination": "/home/demo/Audiobooks" if LINUX else r"D:\Audiobooks"},
+            "Restart Incomplete Downloads"), None, 400),
+        ("download-conversion", download_options, None, 400),
+        ("files-template-preview", download_options, None, 400),
+        *[(name, lambda name=name: settings_detail(name), None, 400) for name in DETAILS],
+        ("converter-file-menu", select_output, None, 350),
+        ("transfer-actions", lambda: transfer_selection(1), None, 350),
+        ("transfer-recovery-menu", lambda: transfer_selection(1), None, 350),
+        ("transfer-output-menu", lambda: transfer_selection(0), None, 350),
+        ("transfers-active", active_transfers, restore_active, 400),
+        ("transfer-history", history, restore_history, 400),
+    ]
+    setup_heights = {"General": 710, "Downloads": 920, "Conversion": 810, "Files": 810, "Jobs": 820, "Library": 450}
+
+    def setup_page(page):
+        dialog = SetupDialog(frame, PAGES.index(page))
+        place_dialog(dialog, frame, (850, setup_heights[page]), (460, 320))
+        return dialog
+
+    if LINUX:
+        extra_actions.extend((f"setup-{page.lower()}", lambda page=page: setup_page(page), None, 400)
+                             for page in setup_heights)
+
     actions = [
         ("library", selected_library, None, 350),
         ("library-all-accounts", all_accounts_library, single_account_library, 350),
@@ -750,9 +996,15 @@ def run_capture(frame, directory, smoke=None):
         ("conversion-multiple", multiple, None, 400),
         ("library-import", import_review, None, 400),
     ]
+    actions.extend(extra_actions)
     if requested := os.environ.get("DOWNAUDIBLE_CAPTURE_NAMES", "").split():
         actions = [action for action in actions if action[0] in requested]
-    modal_titles = {"audible-export": "Export Encrypted Account File", "archive-copy-preview": "Copy to Device or Drive"}
+    modal_titles = {
+        "audible-export": "Export Encrypted Account File",
+        "archive-copy-preview": "Copy to Device or Drive",
+        "library-saved-view": "Save Current View",
+        "library-tags": "Tags",
+    }
 
     def next_action():
         if not actions:
@@ -768,7 +1020,19 @@ def run_capture(frame, directory, smoke=None):
             if window is not frame:
                 if wx.Platform == "__WXGTK__" and isinstance(window, SettingsDialog) and name != "settings-general":
                     place_dialog(window, frame, (1100, 830), (460, 320))
+                if name == "download-restart":
+                    place_dialog(window, frame, (790, 940 if LINUX else 760), (460, 320))
                 _in_front(window, work)
+                if name in DETAILS:
+                    page, first, last = DETAILS[name]
+                    form = window.pages[PAGES.index(page)]
+                    bounds = detail_bounds(form, first, last)
+                if name in {"download-conversion", "files-template-preview"}:
+                    form = window.form
+                    if name == "files-template-preview":
+                        form.Scroll(0, form.GetScrollRange(wx.VERTICAL))
+                    else:
+                        form.Scroll(0, 0)
         except Exception as error:
             fail(error)
             return
@@ -796,7 +1060,26 @@ def run_capture(frame, directory, smoke=None):
                 if name == "audible-annotations" and target.table.GetItemCount() > 1:
                     target.table.Select(1)
                     target.show_detail()
-                capture_window(target, directory / f"{name}.png")
+                destination = directory / f"{name}.png"
+                if name in popups:
+                    capture_popup(lambda: popups[name](target), destination)
+                else:
+                    region = None
+                    if name in {"transfers-active", "transfer-history"}:
+                        region = frame.transfers.GetScreenRect()
+                    if name in DETAILS or name in {"download-conversion", "files-template-preview"}:
+                        origin = form.ClientToScreen((0, 0))
+                        if name in DETAILS:
+                            rect = bounds
+                        elif name == "files-template-preview":
+                            top = window.template.GetPosition().y - 6
+                            rect = wx.Rect(0, top, form.GetClientSize().width, window.preview.GetRect().Bottom - top + 5)
+                        else:
+                            top = window.output_format.GetPosition().y - 6
+                            rect = wx.Rect(0, top, form.GetClientSize().width, window.edit_conversions.GetRect().Bottom - top + 5)
+                        rect.Offset(origin)
+                        region = rect
+                    capture_window(target, destination, region)
                 if target is not window:
                     target.EndModal(wx.ID_CANCEL)
                 if window is not frame:

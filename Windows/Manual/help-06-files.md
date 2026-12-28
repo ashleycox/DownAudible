@@ -4,6 +4,8 @@
 
 Choose **Settings > Files > Save to** to set the destination. If DownAudible knows about files there, changing folders offers **Move Files**, **Use for New Files Only** or **Cancel**. Check the file count and space needed. A move keeps the folder layout and checks the copies before removing managed originals. Linked files stay where they are. For new files only, keep the old drive connected to use existing books.
 
+![Destination with Save to, Re-scan Files for Changes and Keep library data with audiobooks.](images/files-destination.png)
+
 If the **Save to** folder already contains audiobooks, choose **Re-scan Files for Changes** below the folder name. If you edited the Files page, confirm that you want to save those settings before scanning. Other settings stay untouched. DownAudible checks saved files and looks for unrecognised audio. Review the suggested matches before you copy, move or link any files. You can run the same scan from the **File** menu.
 
 To use books from another folder, choose **File > Import Audiobooks from Folder…**. [Review matches](help-03-library.md)
@@ -22,6 +24,8 @@ If a saved file path is unsafe, DownAudible opens the library with the other cop
 
 Hold **Shift** when opening DownAudible or choose **File > Choose Library…**. Choose **Open Library…** and select the folder containing **DownAudible Library**. Choose **Create Library…** for a separate library or **Open Local Library** if you have a library stored on this computer. You can browse saved titles on a different computer before connecting an Audible account.
 
+![File menu with library, archive, matching and local conversion commands.](images/file-menu.png)
+
 If the saved library is unavailable, reconnect the drive and choose **Retry**. Use **Locate…** if the same library has moved, or **Choose Library…** to open another one. Close the library on other computers before changing it. Finish transfers and uploads before moving the files.
 
 ## Verify and repair the archive
@@ -39,8 +43,8 @@ Use [Repair from a backup](#repair-from-a-backup) to restore checked files from 
 DownAudible skips copies and companion files with unsafe paths when you open an archive or repair from a backup. Opening the archive leaves the index unchanged. If you export again, DownAudible saves the original index beside the repaired one.
 
 1. Choose **Audiobooks > Export Archive Index…** or use the same command in **Library Actions**. Select **Include Checksums** to record a SHA-256 checksum for each file being indexed. This reads each file and helps identify changes that leave its size unchanged. Choose **Skip Checksums** to record file sizes alone.
-2. Copy the whole archive folder, including `DownAudible Archive.json`, to the other computer or an external drive. Keep the files in their relative locations. Export again after adding books or changing files. Each export adds or updates records for the selected account in the same index. Paths in the index use names supported on both macOS and Windows.
-3. On either platform, choose **Open Archive…** and select the folder with the index. Select a title to see its indexed files. **Open Audio** sends the first file of a complete M4B, M4A or MP3 copy to the default player. For a multipart book, play the rest of its files in the listed order.
+2. Copy the whole archive folder, including `DownAudible Archive.json`, to the other computer or an external drive. Keep the files in their relative locations. Export again after adding books or changing files. Each export adds or updates records for the selected account in the same index. Paths in the index use names supported on macOS, Windows and Linux.
+3. On the other computer, choose **Open Archive…** and select the folder with the index. Select a title to see its indexed files. **Open Audio** sends the first file of a complete M4B, M4A or MP3 copy to the default player. For a multipart book, play the rest of its files in the listed order.
 4. To use the folder as the download destination and link saved files to a signed-in account, choose **Use With Library…**. DownAudible checks complete audio copies and companion files for the account’s marketplace before linking them.
 
 ![Open Archive shows the indexed audiobooks, paths for the selected title, and actions to open audio or use the archive with the Library.](images/archive-open.png)
@@ -90,6 +94,12 @@ Use `{?field|text}` to include text only when that field has a value. For exampl
 
 Choose **Template Preview…** to see the result for a sample title. Choose **Restore Default Template** to restore the folder template.
 
+![Folder template with format, author and title, above Restore Default Template.](images/files-template.png)
+
+For an example using the selected book, open **Download Selected As…** and check **Example paths**. With more than one output, check the destination for each. Choose **Cancel** to close the dialog without downloading.
+
+![Example paths for a single M4B and a numbered MP3 chapter under different format folders.](images/files-template-preview.png)
+
 You can paste templates with either kind of slash. DownAudible uses the folder separator for your system.
 
 ## Filename rules
@@ -98,7 +108,22 @@ DownAudible replaces characters such as `?` and `*` with hyphens in new file and
 
 Use **Filename template** to name files or leave it blank to use **Name files by**. **Chapter filename template** names separate chapter files. DownAudible adds the correct extension. Set **Spaces**, **Letter case**, or **Use ASCII characters** to suit your player. The **Maximum filename length in bytes** includes the extension. DownAudible substitutes safe characters and shortens generated names when the file system requires it. If your destination path is too long, choose a folder closer to the drive root.
 
+![Filename rules with separate file and chapter templates, length, spacing, case and existing file options.](images/files-naming.png)
+
 Select **Keep Audible’s AAX filename** to keep a usable name supplied by Audible. The folder template still controls the folder. If the name cannot be used, DownAudible uses your filename rules. When a name is already taken, a new copy gets a numbered suffix. **If a file is already saved** controls whether a completed transfer can reuse its files.
+
+## Open a saved copy
+
+In **Downloads**, select a completed row and choose **Download Actions > Show Output in File Explorer**. To play the audio, choose **Open in Player**. In **Library**, select the book and use **Audiobooks > Selected Books > Open Audio in Default Player**. If the wrong player opens, change the default application for that file type in your system settings.
+
+## Keyboard shortcuts
+
+| Command | Shortcut |
+| --- | --- |
+| Choose a library at launch | Hold Shift while opening DownAudible |
+| Import Audiobooks from Folder… | Ctrl+Shift+F from Library |
+| Re-scan Files for Changes | Ctrl+Shift+R from Library |
+| Archive Completeness… | Ctrl+Shift+K |
 
 ## Related chapters
 

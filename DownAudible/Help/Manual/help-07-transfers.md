@@ -60,6 +60,8 @@ If DownAudible can’t save the queue, use **Keep DownAudible Open** to stay in 
 
 ## Set limits
 
+![Jobs settings with separate download and conversion limits, request timeout and bandwidth per download.](images/jobs-limits.png)
+
 Open **Settings > Jobs** to set simultaneous downloads and conversions. Lower these numbers if the Mac needs more room for other work. **Bandwidth per download (kbps)** applies to each running download. Choose a preset, choose **Custom** and enter a rate in **Custom bandwidth (kbps)**, or choose **Unlimited** to remove the limit. **Request timeout** sets how long DownAudible waits on a network request. Enter zero seconds to turn off the timeout.
 
 **Continue after a job fails** lets other books in the batch run. If you turn it off, DownAudible stops starting new items after a failure. **Show detailed transfer progress** controls the progress bars and detail in **Downloads**.

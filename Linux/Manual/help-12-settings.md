@@ -24,4 +24,14 @@ Choose the events you want to hear or see, including automatic transfers. **Send
 
 ![Desktop notifications with a test button and delivery and sound choices for each event.](images/settings-notifications.png)
 
-To use your own sound, choose **Custom Sound** and **Choose Audio…**. DownAudible accepts WAV, AIFF, M4A, MP3, AAC and FLAC and keeps a copy. Selecting a sound plays a preview.
+| Transfer event | When it applies |
+| --- | --- |
+| **Download Completed** and **Conversion Completed** | Successful jobs of each type. |
+| **Download Failed** and **Conversion Failed** | Jobs that need attention. Open **Downloads** to read the error. |
+| **Queue Finished** | A single sound when the queue finishes. Choose **Off** for silence. |
+
+For each completion or failure event, select **Off**, **Notification Only**, **Sound Only** or **Both**. The app groups notices at the end of a batch. Select a notification to open the corresponding batch. Automatic transfers use the same choices.
+
+Choose a sound to hear a preview. Select **Custom Sound** and then **Choose Audio…** to import a WAV, AIFF, M4A, MP3, AAC or FLAC file. DownAudible keeps its own copy. You can choose a different sound for each event.
+
+[Downloads and Recovery](help-07-transfers.md)

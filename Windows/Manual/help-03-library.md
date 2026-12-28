@@ -1,5 +1,9 @@
 # Library and File Matching
 
+Use **Audiobooks** to refresh, work with selected books, review changes, and download or export the results. **View** controls how the list is displayed.
+
+![Audiobooks menu with Saved Views, Download, Selected Books and export commands.](images/library-actions.png)
+
 ## Browse your books
 
 Choose **Library** in the sidebar or press Control+1. If the Library is signed out, choose **Sign In…** or **Import Account…**. **Refresh Library** loads the active Audible account’s titles. If the library could not load, read the message and choose **Retry**. If your existing titles are still visible, choose **Refresh Library** to try again.
@@ -26,6 +30,8 @@ Choose **Download New Titles…** from this report or **Audiobooks > Download**.
 
 Select **Sort Library** and choose a field and direction. You can also select a column header and select it again to reverse the sort. Books with no value for the sort field appear last. DownAudible remembers the sort for each account.
 
+![Sort Library menu showing the available columns and the current sort field.](images/library-sort-menu.png)
+
 Drag a column header to move that column. DownAudible remembers the column order across accounts and app launches.
 
 Select **Filter Library** to filter by title, author, series, narrator, genre, language, release year, tag, access, listening progress, download status, or visibility. Use **Access** to show **Audible Plus**, **Indefinite Access**, **Other Titles**, or **Unknown**. Use **Listening Progress** to show **Not Started**, **In Progress**, **Finished**, or **Unknown**. Enter a year from 1 through 9999 for **Release Year**. Several filters can apply at once, and the Library lists them above the table. Choose **Clear Filters** to return to visible titles that match the search.
@@ -36,9 +42,19 @@ As you type, DownAudible suggests values from books that match your search and o
 
 Press Control+F or focus **Find in Library** to search by title, author, narrator, series, or ASIN. Search applies within the current filters. Press Enter to move from the search field to the results. Hold Control to select individual books or Shift to select a range. Press Control+A in the results to select all visible books, or Shift+F10 to open the selected book's context menu. In **File > Settings > Library**, choose a podcast option, set the purchase date range, or change **Items per request**. Refresh the library after changing request options.
 
+![Find in Library narrowed to a single sample title.](images/library-search.png)
+
 In **Audiobooks > Saved Views**, choose **Save Current View…** and name a reusable search, filter and sort combination. Each profile has its own saved views. **All Accounts** has its own saved views too. Choose a name from the menu to apply it. **Manage Saved Views…** renames or deletes saved views. To tag selected books, open their context menu and choose **Tags…**. Enter comma-separated names, or clear the field to remove the tags. Tags stay in DownAudible and work with **Find in Library** and the **Tag** filter.
 
-![Find in Library narrowed to a single sample title.](images/library-search.png)
+![Save Current View with the name Books for the journey.](images/library-saved-view.png)
+
+## Tag books
+
+Select one or more titles and choose **Audiobooks > Selected Books > Tags…**. Enter the tags separated by commas and choose **OK**. For example, enter `Travel, Fiction` to find the books under either tag. Editing a selection replaces the tags for every selected book. Clear the field to remove them.
+
+![Tags dialog with Travel and Fiction separated by a comma.](images/library-tags.png)
+
+Open **View > Filter Library** and choose the tag filter to see those books. Save the view if you want to return to it after clearing the filters. Tags belong to the book in its account. They leave the audio files and Audible’s catalogue unchanged.
 
 ## Hide titles or ignore their downloads
 
@@ -50,7 +66,7 @@ Choose **Hide Book** to remove a book from the normal list and search results. W
 
 Check **Ignore Downloads** to skip a book when starting new audio downloads. For several books the command shows a count, such as **Ignore 3 Books**. The menu item is checked when all selected books are ignored, and the **Download Status** column shows **Ignored** for each one. Clear the check mark to include the books again. You can also choose **Filter Library > Visibility > Ignored Titles** or **View > Show Ignored Titles**, select books and click **Include** above the table.
 
-![Book context menu showing a check mark next to Ignore Downloads.](images/library-ignored-menu.png)
+![Book menu with a check mark beside the command to ignore downloads for the selected titles.](images/library-ignored-menu.png)
 
 ![Ignored Titles filter showing Ignored in the Download Status column and the Include button above the table.](images/library-ignored-filter.png)
 
@@ -121,7 +137,7 @@ To update existing managed conversions, select **Also update saved conversions a
 
 Select one book. Open its context menu or **Audiobooks > Selected Books**, then choose **Manage Book Files…**. The list groups original audio, converted and edited copies, local matches, and companions. It includes known files in other save folders. Select a copy to see its files in playback order, with their status, size, and modification date when available.
 
-![The context menu for one library book showing Manage Book Files.](images/library-book-files-menu.png)
+![Actions for one library book showing Manage Book Files.](images/library-book-files-menu.png)
 
 ![Manage Book Files showing original and converted copies, an edited copy, a local match, and the ordered files in a selected MP3 copy.](images/library-manage-book-files.png)
 
@@ -142,6 +158,8 @@ If you have an indexed backup, **Restore from Backup…** restores the selected 
 ## Download or export books
 
 In **Audiobooks > Download**, choose **Download Selected** to use the saved settings or **Download Selected As…** to review the options. **Download Missing** and **Download Entire Library** work across the loaded library. **Download Visible Results…** includes the current search and filter results only. Review the count before starting a bulk download, or choose one of the **As…** commands to review the options too.
+
+![Download menu with commands for selected books, visible results, missing files and the whole library.](images/download-menu.png)
 
 ![Download Visible Results asks whether to download three books using saved options and offers Download and Cancel.](images/download-visible-results.png)
 

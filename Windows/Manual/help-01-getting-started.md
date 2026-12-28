@@ -44,13 +44,25 @@ In **Library**, choose whether to refresh automatically. **Downloads** uses **Au
 
 ## Your first download
 
-Select your account in **Library** and choose **Refresh Library**. If you have no account connected, use **Sign In…** or **Import Account…** in the Library. Select an audiobook, choose **Download Selected…**, and review what to save and the destination. Choose **Download** to start the job. Open **Downloads** to follow it.
+Open **Library** with **Ctrl+1**. If you have no account connected, choose **Sign In…** or **Import Account…**. Select your account and choose **Refresh Library**.
 
 ![Signed-out Library with Sign In and Import Account.](images/library-signed-out.png)
 
+Select one book. To find a particular title, press **Ctrl+F**, enter part of the title and move to the list.
+
 ![Library with sample books, search, sorting, filters, and download controls.](images/library.png)
 
-By default, DownAudible saves into the **Audiobooks** folder in your Documents folder. To play a converted file, select its finished job in **Downloads** and choose **Open in Player** from **Download Actions**.
+Choose **Audiobooks > Download > Download Selected As…** or press **Ctrl+Alt+D**. Use **Download Selected** on subsequent downloads to start with your saved options.
+
+![Download menu with commands for selected books, visible results, missing files and the whole library.](images/download-menu.png)
+
+Leave **Download audio** selected. To make a playable copy, choose **Apply Preset** and a format your player accepts. Check **Save to** and the example paths before choosing **Download**. The default destination is the **Audiobooks** folder in Documents.
+
+![Download As showing one M4B, MP3 chapters, the conversion to upload, both example paths and Apply Defaults.](images/download-options.png)
+
+Press **Ctrl+2** to follow the job in **Downloads**. Select the completed row and open **Download Actions**. Choose **Show Output in File Explorer** to find the files or **Open in Player** to play the converted book.
+
+![Download Actions for a completed job with Show Output in File Explorer and Open in Player available.](images/transfer-output-menu.png)
 
 ## The workspaces
 
@@ -61,6 +73,8 @@ By default, DownAudible saves into the **Audiobooks** folder in your Documents f
 | **Downloads** | Follow active jobs, see earlier batches and resume incomplete work. |
 
 Choose a workspace in the sidebar or open it from **View**. **Show Sidebar** and **Show Status Bar** control which parts of the main window are shown.
+
+![View menu with the three workspaces, library commands, Show Sidebar and Show Status Bar.](images/view-menu.png)
 
 ## Software updates
 
@@ -77,6 +91,15 @@ After setup, DownAudible asks whether to check for updates automatically the nex
 Press **F1** or choose **Help > DownAudible Help**. The manual opens in your browser from files installed with the app. Use **Tab** to reach controls, the arrow keys to move in lists, and **Shift+F10** for the contextual menu where available.
 
 The **Help** menu also opens [Widevine Stereo](help-13-widevine.md) and [Audiobookshelf](help-14-audiobookshelf.md) directly.
+
+| Command | Shortcut |
+| --- | --- |
+| Settings | Ctrl+Comma |
+| Library | Ctrl+1 |
+| Downloads | Ctrl+2 |
+| Convert Files | Ctrl+3 |
+| Download Selected As… | Ctrl+Alt+D |
+| DownAudible Help | F1 |
 
 [See all keyboard shortcuts](help-10-keyboard-shortcuts.md)
 

@@ -62,6 +62,10 @@ Widevine is off by default and applies to the selected profile. Open [Widevine S
 
 ## Switch or remove an account
 
+Open **Tools > Account Actions** for sign-in and import commands. To review every saved account, use **Tools > Audible Accounts…**.
+
+![Account Actions menu with Add Account, Import Account and Sign Out.](images/account-actions.png)
+
 Choose an account from the account list in the Library toolbar. You can also open **Accounts…**, select the account and choose **Switch to This Account**. The Library loads the selected account. Transfers already queued keep the account they started with.
 
 **Sign Out** clears the saved session. To use the same entry and marketplace again, select **Sign In Again…**. Choose **Remove Account…** to clear the session, the account entry, and the file matches for that account. Use the matching commands in Library to connect existing audio to another account.

@@ -22,6 +22,8 @@ When a book has several configured outputs, choose **Conversion to upload** in *
 2. Choose **Tools > Audiobookshelf Uploads…**.
 3. Choose **Queue Selected Books…** or **Queue All Saved Books…** and confirm. DownAudible looks for complete playable audio in your archive and matched files.
 
+![Tools menu with Audible Accounts, Audible Tools, Wish List, Listening Statistics, audio quality and Audiobookshelf commands.](images/tools-menu.png)
+
 DownAudible uploads M4B, M4A or MP3 audio and available saved cover art. Turn on **Include companion PDFs** in Settings to include saved PDFs.
 
 ![Audiobookshelf Uploads window showing sample upload statuses and the Queue Selected Books, Queue All Saved Books, and Retry Failed Uploads buttons.](images/audiobookshelf-uploads.png)
@@ -39,6 +41,12 @@ After connecting to a library and folder, turn on **Upload new downloads automat
 Open **Tools > Audiobookshelf Uploads…** to check **Status** and **Details**. **Sent** means the server accepted the files. The book appears after Audiobookshelf scans the destination. **Already in library** means DownAudible found the book on the server and skipped the upload.
 
 To retry, select failed rows and choose **Retry Failed Uploads**. With no rows selected, this retries all failed uploads for the current destination. Pending uploads stay tied to their original server, library and folder. Select that destination again in **Settings > Audiobookshelf** to resume them.
+
+If an upload is missing from your player, start with **Status** and **Details**. For a sent book, check the library and folder on the server and allow time for a library scan. For a failed upload, check the connection, token and upload permissions before retrying. If an entry belongs to a different destination, select that destination again to inspect it.
+
+If the expected conversion is missing, open **Manage Book Files…** for the book in Library. Check that all the chapters are present, and review **Conversion to upload** before queuing it again. A failed upload leaves the local book available.
+
+## Related chapters
 
 [Library and File Matching](help-03-library.md) · [Downloading Books](help-04-downloads.md) · [Downloads and Recovery](help-07-transfers.md)
 

@@ -1,5 +1,9 @@
 # Audible Tools
 
+Select an Audible account in **Library**. Open **Tools** for account management, wish list, listening and audio quality commands.
+
+![Tools menu with Audible Accounts, Audible Tools, Wish List, Listening Statistics, audio quality and Audiobookshelf commands.](images/tools-menu.png)
+
 ## Wish list
 
 Choose **Tools > Audible Tools…** and open **Wish List**, or choose **Tools > Wish List…** directly. Use **Filter Wish List** to search saved titles by title, author, series, or ASIN. Select one or more titles and choose **Remove** to take them off your list. Choose **Export…** to save the full wish list as JSON, CSV, TSV, or an Excel workbook (`.xlsx`).
