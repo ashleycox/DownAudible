@@ -139,6 +139,8 @@ See [Converting Audio](help-05-conversion.md) for chapter layouts, source creden
 | Re-scan Files for Changes | Check saved files and [review suggested matches](help-06-files.md) in the destination for the selected account. |
 | Save to | Shows the archive’s destination. Use **Choose…** to change it. The default is the **Audiobooks** folder in your Documents folder. |
 | Folder template | Controls the subfolders for saved files. Use slash-separated folder names and tokens. The default is `{format}/{author}/{title}`. **Restore Default Template** restores the default. |
+| Save output beside the source file | Save each local conversion in its source folder, skipping the folder template. Off by default. |
+| Keep the source filename | Use the source name with the output extension and a number for each separate chapter. Off by default. |
 | Keep Audible’s AAX filename | Uses the filename supplied by Audible for a newly saved AAX if it fits the filename rules. Off by default. |
 | Filename template | Controls the name of each file. Leave it blank to use **Name files by**. The format determines the extension. |
 | Chapter filename template | Controls each separate chapter’s filename. The default is `{title} - {chapterNumber} - {chapter}`. |
@@ -204,13 +206,13 @@ See [Downloads and Recovery](help-07-transfers.md) for queue controls.
 | Enable Notifications | Asks macOS to allow notifications for DownAudible. |
 | Open Notification Settings | Opens Notifications in macOS System Settings. The status updates when you return to DownAudible. |
 | Send Test Notification | Posts a silent test when Notification Center delivery is available. |
-| Transfer Events | Select **Download Completed**, **Conversion Completed**, **Download Failed**, **Conversion Failed**, or **Queue Finished**. Each row shows the event name and its current delivery mode. |
-| Delivery | **Off** is the default. Choose **Notification Only** for a silent macOS notification, **Sound Only** for a sound, or **Both**. macOS controls whether alerts appear in Notification Center or as banners. **Queue Finished** offers **Off** and **Sound Only**. |
+| Transfer Events | Select **Download Completed**, **Conversion Completed**, **Download Failed**, **Conversion Failed**, **Book Finished**, or **Queue Finished**. Each row shows the event name and its current delivery mode. |
+| Delivery | **Off** is the default. Choose **Notification Only** for a silent macOS notification, **Sound Only** for a sound, or **Both**. macOS controls whether alerts appear in Notification Center or as banners. **Book Finished** and **Queue Finished** offer **Off** and **Sound Only**. |
 | Sound | Shows built-in chimes and macOS sounds together. Focus the list and use Up or Down Arrow to select and preview a sound. **Soft Bell** is the initial selection. |
 | Choose Sound File… | Imports and previews an audio file. The file appears under **Custom Sound** in the list. Use the same button to replace it. The current sound stays selected until the new file is ready. |
 | Play Sound | Plays the selected sound again. |
 
-DownAudible groups each outcome into one alert when an active queue or retry finishes. Click a transfer notification to go to its jobs in **Downloads**. If enabled, **Queue Finished** plays after the outcome sounds, including for retries that only send saved audio to Books. Cancelled queues and restored history are quiet.
+**Book Finished** plays once as each book finishes, including jobs that finish with a warning. DownAudible groups each outcome into one alert when an active queue or retry finishes. Click a transfer notification to go to its jobs in **Downloads**. If enabled, **Queue Finished** plays after the outcome sounds, including for retries that only send saved audio to Books. Cancelled queues and restored history are quiet.
 
 ## Audiobookshelf
 

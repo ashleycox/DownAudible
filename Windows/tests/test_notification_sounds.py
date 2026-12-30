@@ -91,6 +91,19 @@ class NotificationSoundTests(TestCase):
             sound.PlaySound.assert_called_once_with("test.wav", app.wx.adv.SOUND_ASYNC)
 
     @skipUnless(MainFrame, "Requires wxPython")
+    def test_book_sounds_are_optional_and_wait_for_previous_playback(self):
+        frame = SimpleNamespace(_closed=False, settings={"notifications": {}}, _feedback_sounds=deque(),
+                                _feedback_timer=None, _play_next_feedback=Mock())
+        MainFrame.finish_book(frame)
+        frame._play_next_feedback.assert_not_called()
+        frame.settings["notifications"]["bookFinished"] = {"delivery": "soundOnly", "sound": "brightPing"}
+        MainFrame.finish_book(frame)
+        frame._feedback_timer = object()
+        MainFrame.finish_book(frame)
+        frame._play_next_feedback.assert_called_once_with()
+        self.assertEqual(list(frame._feedback_sounds), [("brightPing", "")] * 2)
+
+    @skipUnless(MainFrame, "Requires wxPython")
     def test_finish_uses_current_preferences_and_opens_the_finished_batch(self):
         job = {"id": "book", "title": "Demo Book", "status": "Completed"}
         queue = Mock()

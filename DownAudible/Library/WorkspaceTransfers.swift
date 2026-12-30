@@ -164,7 +164,7 @@ extension WorkspaceModel {
         }
         completionSoundPlayer.enqueue(sounds)
         let notifications = events.compactMap { event -> (TransferFeedbackEvent, [TransferNotificationJob])? in
-            guard event != .queueFinished, transferFeedback[event].delivery.postsNotification,
+            guard !event.soundOnly, transferFeedback[event].delivery.postsNotification,
                   let jobs = jobsByEvent[event] else { return nil }
             return (event, jobs)
         }
@@ -281,7 +281,8 @@ extension WorkspaceModel {
                 if let owner = batch.localBookOwners?[file.url.standardizedFileURL], let account = batch.account {
                     for group in receipt.groups {
                         await archive.recordBookVariant(group, for: owner.book.id, account: archiveID(for: account),
-                                                        layout: batch.layout, kind: owner.isExcerpt ? .edited : .converted)
+                                                        layout: batch.layout, kind: owner.isExcerpt ? .edited : .converted,
+                                                        external: batch.layout.naming.saveBesideSource)
                     }
                     if activeAccountID == account.id { scheduleFileCheck() }
                 }
@@ -310,6 +311,10 @@ extension WorkspaceModel {
             transfers[index].files = receipt.audioFiles.isEmpty ? [receipt.url] : receipt.audioFiles
             let note = await sendToAppleBooks(receipt, destination: batch.appleBooks, at: index)
             transfers[index].status = .done(receipt.url, note: note)
+            let feedback = transferFeedback[.bookFinished]
+            if !Task.isCancelled, feedback.delivery.playsSound {
+                completionSoundPlayer.enqueue([feedback.sound])
+            }
         } catch let deferred as DownloadPacer.Deferred {
             transfers[index].status = Task.isCancelled ? .cancelled : .waiting
             if !Task.isCancelled { transfers[index].paceResumeAt = deferred.until }

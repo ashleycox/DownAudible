@@ -24,7 +24,7 @@ If DownAudible can’t unlock an AAX download, it tries to refresh the activatio
 
 ## Convert files already on your Mac
 
-Open **Convert Files**, then click **Add Files…** or **Add Folder…**. DownAudible reads AAX, AAXC, AA, MP3, M4A, and M4B. You can also choose **Open Audio Files…** or **Open Audio Folder…** from the **File** menu, or drag files in from Finder. If a selection includes unsupported items, supported audio still appears in the list. Choose the destination and format at the bottom of Convert Files.
+Open **Convert Files**, then click **Add Files…** or **Add Folder…**. DownAudible reads AAX, AAXC, AA, MP3, M4A, and M4B. You can also choose **Open Audio Files…** or **Open Audio Folder…** from the **File** menu, or drag files in from Finder. If a selection includes unsupported items, supported audio still appears in the list. Choose the format at the bottom of Convert Files. By default, **Save to** shows your archive folder.
 
 ![Convert Files with demo audio, the Add toolbar button, and Convert Selected.](images/converter.png)
 
@@ -45,6 +45,17 @@ Encrypted AAX files need the eight hexadecimal characters from the account that 
 ![Convert Files output controls showing the activation bytes field and destination folder.](images/converter-output.png)
 
 AAXC files need their saved licence or a compatible `.voucher` beside the book. Keep multipart audio and companion files together when moving them.
+
+## Use the source folder or filename
+
+Open **Settings > Files**. Under **Convert Files**, you can use either option on its own or turn on both.
+
+- **Save output beside the source file** puts each conversion in the folder that contains its source. The destination reads **Beside each source file**. To choose a single destination again, turn this option off.
+- **Keep the source filename** keeps the name before the extension. For example, converting `My Book.m4b` to MP3 gives you `My Book.mp3`. With **Separate chapter files**, you get `My Book - 01.mp3`, `My Book - 02.mp3` and so on.
+
+![Convert Files with Beside each source file as the destination and a book selected for conversion.](images/converter-source.png)
+
+When you edit several local parts as one book, the first part supplies the folder and name. DownAudible adds a suffix if a file already has the same name. Library downloads keep their [archive folders and filenames](help-06-files.md).
 
 ## Edit a book before conversion
 
@@ -123,7 +134,7 @@ In **Convert Files**, select one saved M4B, M4A, or MP3 with embedded chapter ma
 | Convert Files | Command–3 |
 | Add Files… | Command–O |
 | Add Folder… | Shift–Command–O |
-| Choose a destination folder | Control–Shift–Y |
+| Choose a destination folder when **Save output beside the source file** is off | Control–Shift–Y |
 | Conversion Options… | Control–Shift–O |
 | Convert All / Convert Selected | Control–Shift–V |
 | Show in Finder | Control–Shift–S |

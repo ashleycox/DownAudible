@@ -104,6 +104,8 @@ You can paste templates with either kind of slash. DownAudible uses the folder s
 
 ## Filename rules
 
+For local audio, open **Settings > Files** and look under **Convert Files**. **Save output beside the source file** skips the folder template. **Keep the source filename** skips the filename templates, spacing, letter case and ASCII settings for the filename. DownAudible still replaces unsafe characters, limits the length and chooses an unused name. See [Use the source folder or filename](help-05-conversion.md#use-the-source-folder-or-filename) for examples.
+
 DownAudible replaces characters such as `?` and `*` with hyphens in new file and folder names. It adds an underscore before reserved names such as `CON`. Existing copies with names that cannot travel between computers stay out of the shared catalogue and archive index.
 
 Use **Filename template** to name files or leave it blank to use **Name files by**. **Chapter filename template** names separate chapter files. DownAudible adds the correct extension. Set **Spaces**, **Letter case**, or **Use ASCII characters** to suit your player. The **Maximum filename length in bytes** includes the extension. DownAudible substitutes safe characters and shortens generated names when the file system requires it. If your destination path is too long, choose a folder closer to the drive root.

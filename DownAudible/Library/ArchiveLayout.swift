@@ -7,6 +7,8 @@ struct OutputNaming: Codable, Equatable, Sendable {
     var letterCase = NamingLetterCase.preserve
     var transliterate = false
     var keepOriginalAAXFilename = false
+    var saveBesideSource = false
+    var keepSourceFilename = false
 
     init() {}
 
@@ -18,6 +20,8 @@ struct OutputNaming: Codable, Equatable, Sendable {
         letterCase = try values.decode(NamingLetterCase.self, forKey: .letterCase)
         transliterate = try values.decode(Bool.self, forKey: .transliterate)
         keepOriginalAAXFilename = try values.decodeIfPresent(Bool.self, forKey: .keepOriginalAAXFilename) ?? false
+        saveBesideSource = try values.decodeIfPresent(Bool.self, forKey: .saveBesideSource) ?? false
+        keepSourceFilename = try values.decodeIfPresent(Bool.self, forKey: .keepSourceFilename) ?? false
     }
 
     func apply(to text: String) -> String {
@@ -191,7 +195,7 @@ struct ArchiveLayout: Codable, Equatable, Sendable {
         return values
     }
 
-    private static func number(_ value: Int) -> String {
+    static func number(_ value: Int) -> String {
         value < 10 ? "0\(value)" : String(value)
     }
 

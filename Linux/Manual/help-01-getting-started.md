@@ -34,6 +34,8 @@ On **Conversion**, choose an output your player accepts. Use **Add Conversion** 
 
 On **Files**, choose **Save to**. The default is `~/Documents/Audiobooks`. Check that you can write to the folder. If you use a removable drive, mount it before starting a transfer. To include books you already have, load an account and [review matches](help-06-files.md) with **Re-scan Files for Changes**.
 
+Under **Files > Convert Files**, you can turn on **Save output beside the source file** or **Keep the source filename** independently. To hear a sound after each book, set **Book Finished** to **Sound Only** in **Notifications**. All three options are off by default.
+
 ![Files setup with a sample destination, folder template and naming options.](images/setup-files.png)
 
 On **Jobs**, choose how many downloads and conversions can run at once. **Bandwidth per download** limits each download separately. Leave it at zero for unlimited bandwidth.

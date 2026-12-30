@@ -35,7 +35,7 @@ DEFAULT_API = {
 FEEDBACK_EVENTS = {
     "downloadCompleted": "Download Completed", "conversionCompleted": "Conversion Completed",
     "downloadFailed": "Download Failed", "conversionFailed": "Conversion Failed",
-    "queueFinished": "Queue Finished",
+    "bookFinished": "Book Finished", "queueFinished": "Queue Finished",
 }
 DEFAULTS = {
     "background": {"login": False, "hidden": False, "tray": False, "speak": False, "spoken": 30,
@@ -50,6 +50,7 @@ DEFAULTS = {
     "download_presets": {},
     "keep_library_together": False, "archive_root": "", "folder_template": DEFAULT_FOLDER_TEMPLATE, "filename_template": "",
     "chapter_filename_template": "{title} - {chapterNumber} - {chapter}",
+    "save_beside_source": False, "keep_source_filename": False,
     "keep_aax_filename": False, "filename_style": "unicode",
     "max_filename_bytes": 230, "filename_spaces": "keep", "filename_case": "original",
     "ascii_names": False, "existing_files": "reuse",

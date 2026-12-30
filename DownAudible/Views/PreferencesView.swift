@@ -364,6 +364,13 @@ private struct FilePreferencesView: View {
                 .appHelp(tr("Reset the folder template to DownAudible’s default."))
             }
 
+            Section(tr("Convert Files")) {
+                Toggle(tr("Save output beside the source file"), isOn: $model.outputNaming.saveBesideSource)
+                    .appHelp(tr("Use each source folder instead of the archive and folder template."))
+                Toggle(tr("Keep the source filename"), isOn: $model.outputNaming.keepSourceFilename)
+                    .appHelp(tr("Use the source name with the new extension and add numbers for separate chapters."))
+            }
+
             Section(tr("Filenames")) {
                 Toggle(tr("Keep Audible’s AAX filename"), isOn: $model.outputNaming.keepOriginalAAXFilename)
                     .appHelp(tr("Keep the original filename supplied by Audible for a new AAX download."))

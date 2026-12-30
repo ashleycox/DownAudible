@@ -94,6 +94,8 @@ Use `{?field|text}` to include text only when that field has a value. For exampl
 
 ## Filename rules
 
+For local audio, open **Settings > Files** and look under **Convert Files**. **Save output beside the source file** skips the folder template. **Keep the source filename** skips the filename templates, spacing, letter case and ASCII settings for the filename. DownAudible still replaces unsafe characters, limits the length and chooses an unused name. See [Use the source folder or filename](help-05-conversion.md#use-the-source-folder-or-filename) for examples.
+
 DownAudible replaces characters such as `?` and `*` with hyphens in new file and folder names. It adds an underscore before reserved names such as `CON`. Existing copies with names that cannot travel between computers stay out of the shared catalogue and archive index.
 
 Use **Filename template** to name the files themselves. Leave it blank to use **Name files by**. **Chapter filename template** controls names when conversion creates separate chapter files. Put slashes only in **Folder template**. DownAudible adds the extension from the actual file format.

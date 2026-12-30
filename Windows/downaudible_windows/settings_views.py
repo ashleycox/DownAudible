@@ -101,9 +101,8 @@ def save_settings_changes(frame):
             login(frame)
             login_changed = True
         frame.save_settings()
-        if (getattr(frame, "converter", None) and
-                (before.get("conversion") != settings.get("conversion") or
-                 before.get("archive_root") != settings.get("archive_root"))):
+        converter_keys = ("conversion", "archive_root", "save_beside_source")
+        if getattr(frame, "converter", None) and any(before.get(key) != settings.get(key) for key in converter_keys):
             frame.converter.sync_settings()
         if getattr(frame, "background", None):
             frame.background.apply()
@@ -788,6 +787,13 @@ class SettingsPage(Form, PresetActions):
         self.button(tr("Restore Default Template"), lambda: folder.SetValue(DEFAULT_FOLDER_TEMPLATE)).SetToolTip(
             tr("Restore DownAudible’s default folder template.")
         )
+        self.heading(tr("Convert Files"))
+        self.check(self.settings, "save_beside_source", tr("Save output beside the source file")).SetToolTip(
+            tr("Use each source folder instead of the archive and folder template.")
+        )
+        self.check(self.settings, "keep_source_filename", tr("Keep the source filename")).SetToolTip(
+            tr("Use the source name with the new extension and add numbers for separate chapters.")
+        )
         self.heading(tr("Filename rules"))
         self.check(self.settings, "keep_aax_filename", tr("Keep Audible’s AAX filename")).SetToolTip(
             tr("Use the original filename supplied by Audible for a new AAX download when it fits the archive.")
@@ -935,16 +941,19 @@ class SettingsPage(Form, PresetActions):
             entry.setdefault("sound", "softBell")
             entry.setdefault("custom_sound", self.settings.get("custom_sound", ""))
             self.feedback_items[event] = entry
-            choices = [pair for pair in DELIVERIES if pair[0] in {"off", "soundOnly"}] if event == "queueFinished" else DELIVERIES
+            choices = DELIVERIES
+            if event in {"bookFinished", "queueFinished"}:
+                choices = [pair for pair in DELIVERIES if pair[0] in {"off", "soundOnly"}]
             self.choice(entry, "delivery", label, choices).SetToolTip(
-                tr("Choose how DownAudible reports {0}.", label.lower())
+                tr("Play a sound once per book when all its outputs are ready.") if event == "bookFinished"
+                else tr("Choose how DownAudible reports {0}.", label.lower())
             )
             self.notification_sound(entry, label)
 
     def notification_sound(self, entry, label):
         sounds = [*self.frame.sounds().items(), ("system", tr("System default") if LINUX else tr("Windows default")), ("custom", tr("Custom Sound"))]
         custom_index = len(sounds) - 1
-        choice = self.choice(entry, "sound", f"{label} sound", sounds)
+        choice = self.choice(entry, "sound", tr("{0} sound", label), sounds)
         choice.SetToolTip(tr("Choose a sound to hear a preview. Select Custom Sound to use an audio file."))
         choose = labeled(wx.Button(self, label=tr("Choose Audio…")), tr("Choose a sound for {0}", label))
         choice.GetContainingSizer().Add(choose, 0, wx.LEFT | wx.ALIGN_CENTER_VERTICAL, self.FromDIP(6))

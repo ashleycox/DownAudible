@@ -214,6 +214,9 @@ final class HelpCapture {
         model.downloadOptions.convert = false
 
         try capture("converter", title: "Convert Files", size: (900, 380)) { workspace(.convert) }
+        model.outputNaming.saveBesideSource = true
+        try capture("converter-source", title: "Convert Files", size: (900, 380)) { workspace(.convert) }
+        model.outputNaming.saveBesideSource = false
         try capture("converter-options", title: "Convert Files", size: (900, 550), sheet: true) {
             workspace(.convert, conversionOptions: true)
         }
@@ -360,7 +363,8 @@ final class HelpCapture {
             if pane == .files { model.outputDirectory = URL(filePath: "/Volumes/Books/Audiobooks") }
             defer { if pane == .files { model.outputDirectory = directory } }
             if pane == .general { model.seedHelpScreenshotTitleRules(suppressedConfirmations: [.hidden]) }
-            try capture("settings-" + name, title: "DownAudible Settings", size: (908, name == "general" ? 890 : 600)) {
+            let height: CGFloat = ["general": 890, "files": 740, "notifications": 700][name] ?? 600
+            try capture("settings-" + name, title: "DownAudible Settings", size: (908, height)) {
                 PreferencesView(model: model, softwareUpdater: updater, selection: pane)
             }
             if pane == .general { model.seedHelpScreenshotTitleRules() }
@@ -447,6 +451,7 @@ final class HelpCapture {
         try capture("jobs-log", size: (680, 600), scrollToBottom: true) {
             SettingsPane.jobs.content(for: model, softwareUpdater: updater)
         }
+        model.setTransferDelivery(.soundOnly, for: .bookFinished)
         model.setTransferDelivery(.soundOnly, for: .downloadCompleted)
         try capture("notifications-sound", title: "DownAudible Settings", size: (908, 600), scrollToBottom: true) {
             PreferencesView(model: model, softwareUpdater: updater, selection: .notifications)

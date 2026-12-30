@@ -138,6 +138,8 @@ See [Converting Audio](help-05-conversion.md) for chapter repair and the conditi
 
 | Filename control | How to choose |
 | --- | --- |
+| **Save output beside the source file** | In **Convert Files**, save each conversion in its source folder and skip the folder template. Off by default. |
+| **Keep the source filename** | In **Convert Files**, use the source name with the output extension and a number for each separate chapter. Off by default. |
 | **Filename template** | Leave blank to use **Name files by**. Enter a pattern such as `{author} - {title}` for a custom name. |
 | **Chapter filename template** | Include `{chapterNumber}` to keep chapters in order. For example, use `{title} - {chapterNumber} - {chapter}`. |
 | **Name files by** | Choose a title, an ASIN and title, or the ASIN alone. An ASIN distinguishes editions with the same title. ASCII title options help with older devices. |
@@ -206,9 +208,10 @@ Choose **Open Notification Settings** to check how Windows displays banners and 
 | --- | --- |
 | **Download Completed** and **Conversion Completed** | Successful jobs of each type. |
 | **Download Failed** and **Conversion Failed** | Jobs that need attention. Open **Downloads** to read the error. |
+| **Book Finished** | Choose **Sound Only** to hear one sound as each book finishes, including jobs that finish with a warning. The default is **Off**. |
 | **Queue Finished** | A single sound when the queue finishes. Choose **Off** for silence. |
 
-For each completion or failure event, select **Off**, **Notification Only**, **Sound Only** or **Both**. The app groups notices at the end of a batch. Select a notification to open the corresponding batch. Automatic transfers use the same choices.
+For each download or conversion event, select **Off**, **Notification Only**, **Sound Only** or **Both**. The app groups notices at the end of a batch. Select a notification to open the corresponding batch. Automatic transfers use the same choices.
 
 Choose a sound to hear a preview. Select **Custom Sound** and then **Choose Audio…** to import a WAV, AIFF, M4A, MP3, AAC or FLAC file. DownAudible keeps its own copy. You can choose a different sound for each event.
 

@@ -12,6 +12,14 @@ from downaudible_windows.media import BookSection, LocalAudio
 
 @skipUnless(find_spec("wx"), "Convert Files requires wxPython")
 class ConverterWorkflowTests(TestCase):
+    def test_changing_source_folder_mode_refreshes_the_open_converter(self):
+        from downaudible_windows.settings_views import save_settings_changes
+
+        frame = SimpleNamespace(settings={"save_beside_source": False}, converter=Mock(), save_settings=Mock())
+        with save_settings_changes(frame):
+            frame.settings["save_beside_source"] = True
+        frame.converter.sync_settings.assert_called_once_with()
+
     def test_changes_are_saved_with_archive_settings_and_restore_on_failure(self):
         from downaudible_windows.media_views import ConverterPanel
 

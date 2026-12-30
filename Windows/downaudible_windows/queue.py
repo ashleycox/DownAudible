@@ -120,9 +120,10 @@ def interrupt_jobs(batch):
 
 
 class BatchQueue:
-    def __init__(self, path: Path, execute, changed, finished, *, has_partial=None, clock=time, timer=Timer):
+    def __init__(self, path: Path, execute, changed, finished, *, has_partial=None, book_finished=None, clock=time, timer=Timer):
         self.path, self.execute, self.changed, self.finished = path, execute, changed, finished
         self.has_partial = has_partial
+        self.book_finished = book_finished
         self.lock = RLock()
         self.workers = ThreadPoolExecutor(max_workers=24, thread_name_prefix="DownAudible")
         self.running: dict[str, Event] = {}
@@ -566,6 +567,9 @@ class BatchQueue:
                         if waiting["status"] == "Waiting":
                             self._clear_pacing(waiting)
                             waiting.update(status="Stopped", detail=tr("An earlier job failed."))
+            if (status in {"Completed", "Warning"} and not stop.is_set() and not self.closing
+                    and self.book_finished is not None):
+                self.book_finished()
             self._write_log(active, settings)
             self._dispatch()
             self._publish()

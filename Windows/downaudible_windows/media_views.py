@@ -177,7 +177,7 @@ class ConverterPanel(WorkspacePanel):
         self.destination.SetMinSize((self.FromDIP(100), -1))
         fields.Add(target_label, 0, wx.ALIGN_CENTER_VERTICAL)
         fields.Add(self.destination, 1, wx.EXPAND)
-        choose = wx.Button(self, label=tr('&Choose…'))
+        choose = self.choose_button = wx.Button(self, label=tr('&Choose…'))
         choose.SetToolTip(tr('Choose the folder for converted audiobooks.'))
         choose.Bind(wx.EVT_BUTTON, lambda _event: self.choose_destination())
         fields.Add(choose, 0, wx.ALIGN_CENTER_VERTICAL)
@@ -217,7 +217,9 @@ class ConverterPanel(WorkspacePanel):
         (self.list if self.files else self.files_button).SetFocus()
 
     def sync_settings(self):
-        self.destination.ChangeValue(str(self.frame.settings['archive_root']))
+        beside = self.frame.settings.get("save_beside_source", False)
+        self.destination.ChangeValue(tr("Beside each source file") if beside else str(self.frame.settings['archive_root']))
+        self.choose_button.Enable(not beside)
         profile = self.frame.settings["conversion"]
         multiple = len(conversion_outputs(profile)) > 1
         self.format.Set([output_formats(profile)] if multiple else ["M4B", "M4A", "MP3"])

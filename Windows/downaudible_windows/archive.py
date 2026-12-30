@@ -233,12 +233,18 @@ class ArchiveLayout:
                 and not windows_reserved(original_name))
 
     def destination(self, book, format, chapter_number=None, chapter_title=None, part_number=None,
-                    original_name=None, occupied=(), edited=False, *, folder_format=None, name_suffix='', preview=False) -> Path:
+                    original_name=None, occupied=(), edited=False, *, folder_format=None, name_suffix='', preview=False,
+                    use_root=False, source_stem=None) -> Path:
         values = self._substitutions(book, format, chapter_number, chapter_title, part_number)
-        directory = self._directory(values if folder_format is None else dict(values, format=folder_format))
+        folder_values = values if folder_format is None else dict(values, format=folder_format)
+        directory = self.root if use_root else self._directory(folder_values)
         keep_original = format == 'aax' and self._keep_original(original_name)
         original_fits = os.name != 'nt' or not keep_original or windows_path_units(directory / original_name) <= WINDOWS_PATH_UNITS
-        if keep_original and original_fits:
+        if source_stem is not None:
+            stem = source_stem
+            if chapter_number is not None:
+                name_suffix += f' - {chapter_number:02d}'
+        elif keep_original and original_fits:
             stem = original_name[:-4]
         else:
             template = self.filename_template if chapter_number is None else self.chapter_filename_template

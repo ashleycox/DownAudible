@@ -42,6 +42,8 @@ Use **General** to start at login or keep DownAudible running in the background.
 
 In **Library**, choose whether to refresh automatically. **Downloads** uses **Auto** for the Audible source. Choose **Set Default Preset** for your usual downloads, or use **Manage Presets** to [save your own choices](help-04-downloads.md). Use **Add Conversion** in **Conversion** to make another copy of each book. In **Files**, choose **Save to** and whether to **Keep library data with audiobooks**. If you already have audiobooks there, select a loaded account and choose [Re-scan Files for Changes](help-06-files.md) to review matches. You can change these choices in Settings.
 
+Under **Files > Convert Files**, you can turn on **Save output beside the source file** or **Keep the source filename** independently. To hear a sound after each book, set **Book Finished** to **Sound Only** in **Notifications**. All three options are off by default.
+
 ## Your first download
 
 Open **Library** with **Ctrl+1**. If you have no account connected, choose **Sign In…** or **Import Account…**. Select your account and choose **Refresh Library**.

@@ -33,7 +33,7 @@ DYNAMIC = {
     "Storage", "Preset", "Trash", "Recycle Bin", "File Manager", "File Explorer", "desktop keyring",
     "Windows account", "forward slash", "backslash", "Download", "Edit", "Waiting", "Running", "Stopped",
     "Interrupted", "Failed", "Completed", "Cancelled", "Warning", "Uploading", "Sent", "Already in library",
-    "Download Completed", "Conversion Completed", "Download Failed", "Conversion Failed", "Queue Finished",
+    "Download Completed", "Conversion Completed", "Download Failed", "Conversion Failed", "Book Finished", "Queue Finished",
     "No valid ISBN or ASIN", "Duplicate edition", "Unmatched", "download", "conversion",
     "Restarting audio from the beginning", "Audio downloaded", "Preparing conversion", "Conversion completed",
     "Saved files", "Downloading an AAXC copy for conversion", "Downloading companion files",

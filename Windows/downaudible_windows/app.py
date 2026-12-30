@@ -174,7 +174,8 @@ class MainFrame(ArchiveFiles, wx.Frame):
                                 widevine_enabled=self.library.widevine_enabled_for)
         self.queue = BatchQueue(data_dir / "Queue.json", self.runner.run, self.queue_changed,
                                 lambda batch, events, settings: wx.CallAfter(self.finish_batch, batch, events, settings),
-                                has_partial=self.runner.has_partial)
+                                has_partial=self.runner.has_partial,
+                                book_finished=lambda: wx.CallAfter(self.finish_book))
         self.runner.pacer.configure(self.settings.get("daily_download_limit"))
         self.transfers.refresh()
         self.layout = wx.BoxSizer(wx.VERTICAL)
@@ -577,7 +578,7 @@ class MainFrame(ArchiveFiles, wx.Frame):
         player_ready = any(audio.format in {"m4a", "m4b", "mp3"} for audio in selected)
         entries = (
             (tr("Conversion Options…"), converter.conversion_options, True),
-            (tr("Choose Destination…"), converter.choose_destination, True),
+            (tr("Choose Destination…"), converter.choose_destination, not self.settings.get("save_beside_source")),
             (tr("Convert Selected") if selected else tr("Convert All"), converter.convert_selection, converter.convert_button.IsEnabled()),
             (tr("Edit Book…"), converter.edit, converter.edit_button.IsEnabled()),
             (tr("Show in {0}", tr(FILE_MANAGER)), converter.reveal_selection, bool(selected)),
@@ -1004,6 +1005,15 @@ class MainFrame(ArchiveFiles, wx.Frame):
             self.set_status(tr("The transfer queue could not be saved."))
         if self._restart_for_update and not self.queue.pending and not self._exit_pending:
             self.Close()
+
+    def finish_book(self):
+        if self._closed:
+            return
+        config = self.settings["notifications"].get("bookFinished", {})
+        if config.get("delivery") == "soundOnly":
+            self._feedback_sounds.append((config.get("sound", "softBell"), config.get("custom_sound", "")))
+            if self._feedback_timer is None:
+                self._play_next_feedback()
 
     def finish_batch(self, batch_id, events, _settings):
         if self._closed:

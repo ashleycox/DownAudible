@@ -29,9 +29,13 @@ struct ConverterView: View {
             Divider()
 
             Form {
-                DestinationPicker(directory: Binding(get: { model.outputDirectory }, set: { folder in
-                    Task { await model.changeDestination(folder) }
-                }))
+                if model.outputNaming.saveBesideSource {
+                    LabeledContent(tr("Save to"), value: tr("Beside each source file"))
+                } else {
+                    DestinationPicker(directory: Binding(get: { model.outputDirectory }, set: { folder in
+                        Task { await model.changeDestination(folder) }
+                    }))
+                }
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 12) {
                         formatPicker

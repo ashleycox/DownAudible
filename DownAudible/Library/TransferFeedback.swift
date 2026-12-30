@@ -2,9 +2,11 @@ import Foundation
 import UserNotifications
 
 nonisolated enum TransferFeedbackEvent: String, Codable, CaseIterable, Identifiable, Sendable {
-    case downloadCompleted, conversionCompleted, downloadFailed, conversionFailed, queueFinished
+    case downloadCompleted, conversionCompleted, downloadFailed, conversionFailed, bookFinished, queueFinished
 
     var id: Self { self }
+
+    var soundOnly: Bool { self == .queueFinished || self == .bookFinished }
 
     var displayName: String {
         switch self {
@@ -12,6 +14,7 @@ nonisolated enum TransferFeedbackEvent: String, Codable, CaseIterable, Identifia
         case .conversionCompleted: tr("Conversion Completed")
         case .downloadFailed: tr("Download Failed")
         case .conversionFailed: tr("Conversion Failed")
+        case .bookFinished: tr("Book Finished")
         case .queueFinished: tr("Queue Finished")
         }
     }
@@ -155,7 +158,7 @@ nonisolated enum TransferNotificationContent {
     private static let transferIDsKey = "transferIDs"
 
     static func batch(_ event: TransferFeedbackEvent, jobs: [TransferNotificationJob]) -> UNMutableNotificationContent? {
-        guard let firstJob = jobs.first, event != .queueFinished else { return nil }
+        guard let firstJob = jobs.first, !event.soundOnly else { return nil }
         return make(
             title: event.displayName,
             body: jobs.count == 1 ? firstJob.title : tr("{0} jobs. Open Downloads for details.", jobs.count.formatted()),

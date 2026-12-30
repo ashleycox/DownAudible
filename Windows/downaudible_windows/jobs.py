@@ -630,13 +630,13 @@ class JobRunner:
                 update(f"{label} saved", files=receipt.files, milestone="downloadCompleted")
         return warnings
 
-    def _convert(self, sources, layout, book, options, stop, update, **kwargs):
+    def _convert(self, sources, layout, book, options, stop, update, *, use_root=False, source_stem=None, **kwargs):
         reserved = []
 
         def destinations(specs):
             with self.output_lock:
                 paths = [
-                    self._reserve(layout, book, spec, reserved)
+                    self._reserve(layout, book, spec, reserved, use_root, source_stem)
                     for spec in specs
                 ]
             return paths
@@ -651,10 +651,11 @@ class JobRunner:
                 for path in reserved:
                     self.reserved_outputs.discard(path)
 
-    def _reserve(self, layout, book, specification, reserved):
+    def _reserve(self, layout, book, specification, reserved, use_root, source_stem):
         path = layout.destination(book, specification.format, specification.chapter_number,
                                   specification.chapter_title, occupied=self.reserved_outputs,
-                                  edited=specification.edited, name_suffix=specification.name_suffix)
+                                  edited=specification.edited, name_suffix=specification.name_suffix,
+                                  use_root=use_root, source_stem=source_stem)
         self.reserved_outputs.add(path)
         reserved.append(path)
         return path
@@ -719,6 +720,12 @@ class JobRunner:
             if cleanup and not warnings and not stop.is_set() and paths and all(path.is_file() for path in paths):
                 warnings.extend(self.retry_cleanup(self.data_dir / "Conversion Results" / f"{job['id']}.json", paths, cleanup))
             return paths, warnings
+        # Convert Files (including its editor) has a stable source. Library jobs keep the archive layout.
+        local = not job.get("book") and not job.get("destination")
+        beside = local and settings.get("save_beside_source", False)
+        stem = source.stem if local and settings.get("keep_source_filename") else None
+        layout = ArchiveLayout.from_settings(settings, source.parent if beside else job.get("destination"))
+        root = layout.root
         if association:
             options["move_aax_to_trash"] = False
             known_outputs = saved_output_group(self.data_dir, job["id"], association, edited=edited)
@@ -729,9 +736,8 @@ class JobRunner:
         previous = [Path(file) for file in saved.get("files", [])]
         if previous and all(path.is_file() for path in previous):
             if association:
-                root = Path(job["destination"]).resolve() if job.get("destination") else ArchiveLayout.from_settings(settings).root
                 try:
-                    save_output_group(self.data_dir, job["id"], association, root, previous, edited=edited)
+                    save_output_group(self.data_dir, job["id"], association, root, previous, edited=edited, external=beside)
                 except (OSError, ValueError) as error:
                     return previous, [tr("The audio was saved, but could not be linked to the book. {0}", error)]
             else:
@@ -793,16 +799,14 @@ class JobRunner:
         }
         with self.transfer_slot("conversion", settings, stop, update):
             if job.get("destination"):
-                root = Path(job["destination"]).resolve()
                 paths = self.tools.convert(inputs, root, options, metadata=book,
                                            progress=lambda fraction: update("Converting audio", fraction), cancel=stop, **edit)
             else:
-                layout = ArchiveLayout.from_settings(settings)
-                root = layout.root
-                paths = self._convert(inputs, layout, book, options, stop, update, **edit)
+                paths = self._convert(inputs, layout, book, options, stop, update,
+                                      use_root=beside, source_stem=stem, **edit)
         if association:
             try:
-                save_output_group(self.data_dir, job["id"], association, root, paths, edited=edited)
+                save_output_group(self.data_dir, job["id"], association, root, paths, edited=edited, external=beside)
             except (OSError, ValueError) as error:
                 try:
                     write_json(receipt, {"files": [str(path) for path in paths], "cleanup": []})

@@ -48,14 +48,12 @@ struct TransferFeedbackSettingsView: View {
                     model.setTransferDelivery(delivery, for: event)
                 }) {
                     ForEach(TransferFeedbackPreferences.Delivery.allCases) { delivery in
-                        if event != .queueFinished || !delivery.postsNotification {
+                        if !event.soundOnly || !delivery.postsNotification {
                             Text(delivery.displayName).tag(delivery)
                         }
                     }
                 }
-                .appHelp(event == .queueFinished
-                    ? tr("Play a sound when the whole queue finishes, or keep it silent.")
-                    : tr("Choose a sound, a silent macOS notification, both, or neither for this event."))
+                .appHelp(deliveryHelp)
             }
             .disabled(importingFile)
 
@@ -87,6 +85,14 @@ struct TransferFeedbackSettingsView: View {
         }
     }
 
+    private var deliveryHelp: String {
+        switch event {
+        case .bookFinished: tr("Play a sound once per book when all its outputs are ready.")
+        case .queueFinished: tr("Play a sound when the whole queue finishes, or keep it silent.")
+        default: tr("Choose a sound, a silent macOS notification, both, or neither for this event.")
+        }
+    }
+
     private var eventList: some View {
         List(selection: Binding<TransferFeedbackEvent?> {
             event
@@ -107,7 +113,7 @@ struct TransferFeedbackSettingsView: View {
             }
         }
         .listStyle(.inset)
-        .frame(height: 140)
+        .frame(height: 168)
         .accessibilityLabel(tr("Transfer Events"))
         .appHelp(tr("Select a transfer event to change its delivery or sound."))
     }

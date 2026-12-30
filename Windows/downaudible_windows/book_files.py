@@ -304,7 +304,7 @@ def saved_output_group(data_dir, job_id, association, *, edited=False):
                  if group.kind == kind and group.is_available), ())
 
 
-def save_output_group(data_dir, job_id, association, root, paths, *, edited=False):
+def save_output_group(data_dir, job_id, association, root, paths, *, edited=False, external=False):
     owner, asin = association.get("account_id"), association.get("asin")
     if not isinstance(owner, str) or not owner or not isinstance(asin, str) or not asin:
         raise ValueError(tr("Choose an existing library book for this output."))
@@ -315,12 +315,12 @@ def save_output_group(data_dir, job_id, association, root, paths, *, edited=Fals
     names = [str(path) for path in paths]
     path = output_receipt_path(data_dir, job_id)
     write_json(path, {
-        "account_id": owner, "asin": asin, "root": str(root), "origin": "book-output",
+        "account_id": owner, "asin": asin, "root": str(root), "origin": "linked" if external else "book-output",
         "groups": {"edited" if edited else "conversion": names},
         "complete_backup": bool(association.get("complete")) and not edited,
         "saved_at": datetime.now().astimezone().isoformat(),
         "sizes": {name: item.stat().st_size for name, item in zip(names, paths, strict=True)},
-        "managed_files": names,
+        "managed_files": [] if external else names,
     })
 
 

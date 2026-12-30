@@ -54,6 +54,34 @@ class BatchQueueTests(TestCase):
         self.addCleanup(self.convert.set)
         return queue
 
+    def test_book_finished_fires_once_per_success_before_the_batch_ends(self):
+        completed = Mock()
+
+        def run(job, settings, stop, update):
+            if job["title"] == "Failed":
+                raise ValueError("No audio")
+            if job["title"] == "Cancelled":
+                stop.set()
+                raise InterruptedError
+            if job["title"] == "Warning":
+                self.started.set()
+                self.release.wait(5)
+                return [], ["Couldn't send the completed copy"]
+            update("Saved", milestone="downloadCompleted")
+            update("Converted", milestone="conversionCompleted")
+            return [], []
+
+        queue = self.create(run, book_finished=completed)
+        queue.submit([request(title) for title in ("Success", "Warning", "Failed", "Cancelled")], SETTINGS)
+        self.assertTrue(self.started.wait(5))
+        self.assertFalse(self.finished.is_set())
+        completed.assert_called_once_with()
+        self.release.set()
+        self.assertTrue(self.finished.wait(5))
+        self.assertEqual(completed.call_count, 2)
+        self.assertEqual([job["status"] for job in queue.snapshot()["current"]["jobs"]],
+                         ["Completed", "Warning", "Failed", "Cancelled"])
+
     def test_current_automation_limits_and_disabled_jobs(self):
         run = Mock(return_value=([], []))
         queue = self.create(run)

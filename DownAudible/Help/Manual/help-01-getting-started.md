@@ -50,6 +50,8 @@ In **Conversion**, use **Add Conversion** to make another copy of each book. For
 
 In **Files**, choose **Save to** and whether to **Keep library data with audiobooks**. If you already have audiobooks there, select a loaded account and choose [Re-scan Files for Changes](help-06-files.md) to review matches. You can change these choices in Settings.
 
+Under **Files > Convert Files**, you can turn on **Save output beside the source file** or **Keep the source filename** independently. To hear a sound after each book, set **Book Finished** to **Sound Only** in **Notifications**. All three options are off by default.
+
 ![Files settings showing the demo archive destination, folder template, and filename controls.](images/settings-files.png)
 
 ## Your first download

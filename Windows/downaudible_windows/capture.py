@@ -168,7 +168,7 @@ DETAILS = {
     "files-naming": ("Files", "Filename rules", "If a file is already saved"),
     "jobs-limits": ("Jobs", "Limits and progress", "Request timeout (seconds)"),
     "jobs-log": ("Jobs", "Log", "Use Default Location"),
-    "notifications-sound": ("Notifications", "Transfer Events", "Conversion Completed sound"),
+    "notifications-sound": ("Notifications", "Transfer Events", "Queue Finished sound"),
 }
 
 
@@ -533,6 +533,16 @@ def run_capture(frame, directory, smoke=None):
         frame.converter.add_paths([synthetic_audio])
         return frame
 
+    def converter_source():
+        frame.settings["save_beside_source"] = True
+        frame.show_converter()
+        frame.converter.sync_settings()
+        return select_output()
+
+    def restore_destination():
+        frame.settings["save_beside_source"] = False
+        frame.converter.sync_settings()
+
     def book_editor():
         book = frame.library.books[2]
         return BookEditor(frame, [synthetic_audio], book=book)
@@ -815,7 +825,8 @@ def run_capture(frame, directory, smoke=None):
             previous = frame.settings["notifications"]
             try:
                 frame.settings["notifications"] = dict(previous, downloadCompleted={"delivery": "both", "sound": "custom"},
-                                                       conversionCompleted={"delivery": "soundOnly", "sound": "softBell"})
+                                                       conversionCompleted={"delivery": "soundOnly", "sound": "softBell"},
+                                                       bookFinished={"delivery": "soundOnly", "sound": "brightPing"})
                 return SettingsDialog(frame, page)
             finally:
                 frame.settings["notifications"] = previous
@@ -907,7 +918,7 @@ def run_capture(frame, directory, smoke=None):
         ("transfers-active", active_transfers, restore_active, 400),
         ("transfer-history", history, restore_history, 400),
     ]
-    setup_heights = {"General": 710, "Downloads": 920, "Conversion": 810, "Files": 810, "Jobs": 820, "Library": 450}
+    setup_heights = {"General": 710, "Downloads": 920, "Conversion": 810, "Files": 905, "Jobs": 820, "Library": 450}
 
     def setup_page(page):
         dialog = SetupDialog(frame, PAGES.index(page))
@@ -970,6 +981,7 @@ def run_capture(frame, directory, smoke=None):
         ("library-goodreads-export", goodreads, None, 450),
         ("converter", converter, None, 800),
         ("converter-selected", select_output, None, 350),
+        ("converter-source", converter_source, restore_destination, 400),
         ("converter-cue", converter_cue, restore_cue, 750),
         ("converter-aax", converter_aax, restore_converter, 350),
         ("book-editor", book_editor, None, 900),
@@ -1019,7 +1031,9 @@ def run_capture(frame, directory, smoke=None):
             window = create()
             if window is not frame:
                 if wx.Platform == "__WXGTK__" and isinstance(window, SettingsDialog) and name != "settings-general":
-                    place_dialog(window, frame, (1100, 830), (460, 320))
+                    place_dialog(window, frame, (1100, 900 if name == "settings-files" else 830), (460, 320))
+                if not LINUX and name in {"settings-notifications", "notifications-sound", "settings-files"}:
+                    place_dialog(window, frame, (850, 820), (460, 320))
                 if name == "download-restart":
                     place_dialog(window, frame, (790, 940 if LINUX else 760), (460, 320))
                 _in_front(window, work)

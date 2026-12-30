@@ -372,6 +372,16 @@ actor ArchiveWorker {
         }
     }
 
+    private func localRecordKey(_ layout: ArchiveLayout, source: URL) -> String {
+        // Changing either local output option must not reuse a copy made under the old rules.
+        let beside = layout.naming.saveBesideSource
+        let destination = beside ? layout.moved(to: source.deletingLastPathComponent()) : layout
+        var identifier = source.standardizedFileURL.path
+        if beside { identifier = "beside:" + identifier }
+        if layout.naming.keepSourceFilename { identifier = "source-name:" + identifier }
+        return recordKey(destination, "Local file", identifier)
+    }
+
     func convert(
         _ file: LocalAudioFile,
         audible: AudibleClient,
@@ -401,7 +411,7 @@ actor ArchiveWorker {
             guard let first = files.first else { throw ArchiveError.noAudio }
             var result = ExportReceipt(url: first, converted: files, addedConverted: added, outputGroups: groups)
             if let original, !added.isEmpty {
-                let key = recordKey(layout, "Local file", file.url.standardizedFileURL.path)
+                let key = localRecordKey(layout, source: file.url)
                 var record = existingRecord(key)
                 let recipe = try conversion.outputs.map(Self.recipeKey).joined(separator: "+")
                 record.aaxCleanup = AAXCleanup(recipe: recipe, sources: [original], converted: files)
@@ -413,7 +423,7 @@ actor ArchiveWorker {
             }
             return result
         }
-        let key = recordKey(layout, "Local file", file.url.standardizedFileURL.path)
+        let key = localRecordKey(layout, source: file.url)
         guard activeRecords.insert(key).inserted else { throw WorkError.alreadyRunning }
         defer { activeRecords.remove(key) }
 
@@ -452,7 +462,7 @@ actor ArchiveWorker {
         )
         let converted = try await convertAudio(
             [MediaInput(url: file.url, credentials: credentials)], audible: activationBytes == nil ? audible : nil,
-            title: ArchiveTitle(file), layout: layout, preferences: conversion, progress: progress
+            title: ArchiveTitle(file), layout: layout, preferences: conversion, localSource: file.url, progress: progress
         )
         guard let first = converted.first else { throw ArchiveError.noAudio }
         record.aaxCleanup = original.map { AAXCleanup(recipe: recipe, sources: [$0], converted: converted) }
@@ -557,7 +567,7 @@ actor ArchiveWorker {
         let converted = try await convertAudio(
             inputs, audible: activationBytes == nil ? audible : nil, title: work.origin.archiveTitle,
             layout: layout, preferences: conversion, metadata: metadata, bookEdit: work.edit,
-            filenameSuffix: suffix, progress: progress
+            filenameSuffix: suffix, localSource: work.origin.book == nil ? inputs.first?.url : nil, progress: progress
         )
         guard let first = converted.first else { throw ArchiveError.noAudio }
         record.addConversion(converted, key: recipe, output: conversion)
@@ -676,7 +686,7 @@ actor ArchiveWorker {
     func convertAudio(
         _ inputs: [MediaInput], audible: AudibleClient?, title: ArchiveTitle, layout: ArchiveLayout,
         preferences: ConversionPreferences, metadata: MediaMetadata = .init(), artwork: URL? = nil,
-        bookEdit: BookEdit? = nil, filenameSuffix: String = "",
+        bookEdit: BookEdit? = nil, filenameSuffix: String = "", localSource: URL? = nil,
         progress: @escaping Progress
     ) async throws -> [URL] {
         let conversionID = UUID()
@@ -707,7 +717,8 @@ actor ArchiveWorker {
             inputs, preferences: preferences, metadata: metadata, artwork: artwork,
             refreshActivation: refreshActivation, bookEdit: bookEdit
         ) { outputs in
-            try await self.reserve(outputs, for: title, layout: layout, format: format, suffix: filenameSuffix, id: conversionID)
+            try await self.reserve(outputs, for: title, layout: layout, format: format, suffix: filenameSuffix,
+                                   localSource: localSource, id: conversionID)
         } progress: { fraction in
             await progress(converting, fraction)
         }
@@ -715,15 +726,23 @@ actor ArchiveWorker {
 
     private func reserve(
         _ outputs: [ConversionOutput], for title: ArchiveTitle, layout: ArchiveLayout, format: String,
-        suffix: String, id: UUID
+        suffix: String, localSource: URL?, id: UUID
     ) throws -> [URL] {
-        try outputs.map { output in
-            let directory = try layout.directory(
-                for: title, format: format, chapterNumber: output.chapterNumber, chapterTitle: output.chapterTitle
-            )
-            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        let stem = layout.naming.keepSourceFilename ? localSource?.deletingPathExtension().lastPathComponent : nil
+        return try outputs.map { output in
+            let directory: URL
+            if layout.naming.saveBesideSource, let localSource {
+                directory = localSource.deletingLastPathComponent().standardizedFileURL.resolvingSymlinksInPath()
+            } else {
+                directory = try layout.directory(
+                    for: title, format: format, chapterNumber: output.chapterNumber, chapterTitle: output.chapterTitle
+                )
+                try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            }
+            var ending = suffix
+            if stem != nil, let number = output.chapterNumber { ending += " - " + ArchiveLayout.number(number) }
             let url = try availableURL(
-                in: directory, title: title, layout: layout, extension: format, suffix: suffix,
+                in: directory, title: title, layout: layout, extension: format, suffix: ending, sourceStem: stem,
                 chapterNumber: output.chapterNumber, chapterTitle: output.chapterTitle
             )
             let reservation = Self.reservationKey(url)
@@ -1171,10 +1190,11 @@ actor ArchiveWorker {
 
     private func availableURL(
         in directory: URL, title: ArchiveTitle, layout: ArchiveLayout, extension ext: String, suffix: String = "",
-        chapterNumber: Int? = nil, chapterTitle: String? = nil, partNumber: Int? = nil, originalFilename: String? = nil
+        sourceStem: String? = nil, chapterNumber: Int? = nil, chapterTitle: String? = nil,
+        partNumber: Int? = nil, originalFilename: String? = nil
     ) throws -> URL {
         let original = ext == "aax" ? layout.originalAAXFilename(originalFilename) : nil
-        let base = original.map { String($0.dropLast(4)) } ?? layout.filenameStem(
+        let base = sourceStem ?? original.map { String($0.dropLast(4)) } ?? layout.filenameStem(
             for: title, format: ext, chapterNumber: chapterNumber, chapterTitle: chapterTitle, partNumber: partNumber
         )
         let extensionPart = original.map { String($0.suffix(4)) } ?? (ext.isEmpty ? "" : ".\(ext)")

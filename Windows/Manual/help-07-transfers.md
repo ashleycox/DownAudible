@@ -110,13 +110,17 @@ If Audible explicitly reports too many requests, a throttled licence, or tempora
 
 ## Set transfer sounds and notifications
 
+To hear each book finish, open **Settings > Notifications**, select **Book Finished** and choose **Sound Only**. Pick a sound. DownAudible plays it once after the book’s last output, even if the job finishes with a warning. Failed, cancelled and waiting jobs stay silent for this event.
+
+**Book Finished** is off by default. To hear only this sound, leave **Queue Finished** and the other event sounds off. If you enable them, you can hear additional sounds at the end of the batch.
+
 In **Notifications**, choose the delivery and sound for each transfer event. **Send Test Notification** posts a sample notice. See [Notifications](help-12-settings.md#notifications) for desktop controls. Select **Custom Sound**, then **Choose Audio…** to use your own sound. DownAudible groups completed and failed jobs at the end of each batch. Clicking a transfer notification opens its batch.
 
 ![Notifications settings with choices for delivery, sounds and a test notification.](images/settings-notifications.png)
 
 Choose the sound for each event separately. For example, choose a different sound for a failed conversion and a finished queue so you can tell them apart while working in another app.
 
-![Transfer Events with separate delivery, sound and Choose Audio controls for completed downloads and conversions.](images/notifications-sound.png)
+![Transfer Events with Book Finished set to Sound Only and Bright Ping selected.](images/notifications-sound.png)
 
 ## Keep a log
 

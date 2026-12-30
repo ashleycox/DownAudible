@@ -44,13 +44,63 @@ class LibraryJobTests(TestCase):
     def run_job(self):
         return self.runner.run(self.job, self.settings, Event(), Mock())
 
+    def test_local_output_options_are_independent_and_preserve_existing_files(self):
+        source = self.root / "My Book.Part.1.m4b"
+        source.write_bytes(b"original")
+        self.tools.scan.return_value = []
+        self.settings.update(folder_template="{format}", filename_template="{title}", filename_case="uppercase")
+        for beside in (False, True):
+            for keep in (False, True):
+                with self.subTest(beside=beside, keep=keep):
+                    self.settings.update(save_beside_source=beside, keep_source_filename=keep)
+                    self.job = {"kind": "Conversion", "title": "Book", "id": f"local-{beside}-{keep}", "grouped": True,
+                                "source": str(source), "metadata": {"title": "Different"}}
+                    files, warnings = self.run_job()
+                    self.assertEqual(warnings, [])
+                    parent = self.root if beside else self.root / "Audiobooks" / "M4B"
+                    name = "My Book.Part.1 (2).m4b" if beside else source.name
+                    self.assertEqual(files, [parent / (name if keep else "DIFFERENT.m4b")])
+                    self.assertEqual(self.run_job()[0], files)
+                    self.assertEqual(source.read_bytes(), b"original")
+
+    def test_source_named_chapters_keep_their_numbers_and_are_linked_outside_the_archive(self):
+        source = self.root / "First Edition.m4a"
+        source.write_bytes(b"original")
+        self.tools.scan.return_value = []
+        self.settings.update(save_beside_source=True, keep_source_filename=True)
+        association = {"account_id": "example", "asin": self.book["asin"], "complete": True}
+        self.job = {"id": "local", "source": str(source), "title": "Book", "kind": "Conversion",
+                    "book_file": association}
+        existing = self.root / "First Edition - 01.mp3"
+        existing.write_bytes(b"existing")
+
+        def chapters(inputs, directory, options, *, destinations, **kwargs):
+            outputs = destinations([OutputSpec("mp3", chapter_number=i) for i in (1, 2)])
+            for file in outputs:
+                file.write_bytes(b"chapter")
+            return outputs
+
+        self.tools.convert.side_effect = chapters
+        files, warnings = self.run_job()
+        self.assertEqual(warnings, [])
+        self.assertEqual(files, [self.root / "First Edition - 01 (2).mp3", self.root / "First Edition - 02.mp3"])
+        self.assertEqual(existing.read_bytes(), b"existing")
+        self.assertEqual(self.run_job()[0], files)
+        self.tools.convert.assert_called_once()
+        group, = inventory(self.runner.data_dir, {}, "example", self.book["asin"])
+        self.assertFalse(group.managed)
+
     def test_existing_matched_audio_converts_without_downloading_again(self):
         audio = self.root / "Matched Audio.m4a"
         audio.write_bytes(b"synthetic original")
+        self.settings.update(save_beside_source=True, keep_source_filename=True)
         self.job["matched_sources"] = [str(audio)]
         result, warnings = self.run_job()
         self.assertEqual(self.sources, [audio])
         self.assertEqual(warnings, [])
+        output, = [file for file in result if file.suffix == ".m4b"]
+        self.assertTrue(output.is_relative_to(self.root / "Audiobooks"))
+        self.assertNotEqual(output.stem, audio.stem)
         self.assertEqual(set(path.suffix for path in result), {".m4a", ".m4b"})
         self.assertEqual(audio.read_bytes(), b"synthetic original")
         self.client.run.assert_not_called()

@@ -348,6 +348,11 @@ struct ArchiveChecks {
         check(batch?.title == TransferFeedbackEvent.conversionFailed.displayName && batch?.sound == nil)
         check(TransferNotificationContent.transferIDs(in: batch?.userInfo ?? [:]) == [first.id, second.id])
         check(TransferNotificationContent.batch(.conversionFailed, jobs: []) == nil)
+        var preferences = TransferFeedbackPreferences()
+        check(preferences[.bookFinished].delivery == .off)
+        preferences[.bookFinished].setDelivery(.soundOnly)
+        check(preferences[.bookFinished].sound.source == .builtIn && preferences[.queueFinished].delivery == .off)
+        check(TransferNotificationContent.batch(.bookFinished, jobs: [first]) == nil)
         check(TransferNotificationContent.batch(.queueFinished, jobs: [first]) == nil)
         let test = TransferNotificationContent.test()
         check(test.sound == nil && TransferNotificationContent.transferIDs(in: test.userInfo).isEmpty)
@@ -513,6 +518,26 @@ struct ArchiveChecks {
         let reused = try await convert(disabled, preferences: cleanup)
         check(reused.converted == saved.converted && reused.removedAAX.isEmpty)
         check(FileManager.default.fileExists(atPath: disabled.url.path))
+
+        var local = layout
+        var previous = try JSONSerialization.jsonObject(with: JSONEncoder().encode(local.naming)) as! [String: Any]
+        previous.removeValue(forKey: "saveBesideSource")
+        previous.removeValue(forKey: "keepSourceFilename")
+        let oldData = try JSONSerialization.data(withJSONObject: previous)
+        check(try JSONDecoder().decode(OutputNaming.self, from: oldData) == local.naming)
+        local.naming.saveBesideSource = true
+        local.naming.keepSourceFilename = true
+        local.naming.chapterFilenameTemplate = "Other - {chapterNumber}"
+        let firstChapter = workspace.appending(path: "Keep - 01.mp3")
+        try Data("existing".utf8).write(to: firstChapter)
+        let beside = try await worker.convert(
+            disabled, audible: AudibleClient(), layout: local, activationBytes: "12345678", existingFiles: .reuse,
+            conversion: defaultsOnly, requestID: UUID(), progress: { _, _ in }
+        )
+        check(beside.converted.map(\.lastPathComponent) == ["Keep - 01 (2).mp3", "Keep - 02.mp3"])
+        check(beside.converted.allSatisfy { $0.deletingLastPathComponent().path == workspace.resolvingSymlinksInPath().path })
+        check(try Data(contentsOf: firstChapter) == Data("existing".utf8))
+        check(try Data(contentsOf: disabled.url) == Data("source".utf8))
 
         let incomplete = try source("Incomplete")
         do {

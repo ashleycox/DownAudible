@@ -28,7 +28,7 @@ If an AAX download cannot be unlocked, DownAudible tries the account’s activat
 
 Open **Convert Files**. Choose **Add Files…** or **Add Folder…**, or drag audio from File Explorer into the list. DownAudible reads AAX, AAXC, AA, M4B, M4A and MP3. You can also use **File > Add Audio Files…** or **File > Add Audio Folder…**. DownAudible keeps the supported files if some of the items you selected cannot be opened.
 
-Choose the destination and format below the list. These are the same settings DownAudible uses for other conversions and downloads. The archive’s folder and filename templates apply to the output.
+Choose the format below the list. By default, **Destination** shows your archive folder. Click **Choose…** to change it for conversions and downloads.
 
 ![Convert Files with a demo audiobook, an output destination and format, and the Convert Selected button.](images/converter-selected.png)
 
@@ -51,6 +51,17 @@ When the list includes an AAX file, **Activation bytes (optional)** appears belo
 ![Retry with Activation Bytes shows a masked field and explains how to use the job’s saved Audible account.](images/retry-activation.png)
 
 An AAXC file needs its saved licence. For a compatible `.voucher` file, keep it in the same folder with the same base name as the audio file. Keep multipart audio and its companion files together when you move them.
+
+## Use the source folder or filename
+
+Open **Settings > Files**. Under **Convert Files**, you can use either option on its own or turn on both.
+
+- **Save output beside the source file** puts each conversion in the folder that contains its source. The destination reads **Beside each source file**. To choose a single destination again, turn this option off.
+- **Keep the source filename** keeps the name before the extension. For example, converting `My Book.m4b` to MP3 gives you `My Book.mp3`. With **Separate chapter files**, you get `My Book - 01.mp3`, `My Book - 02.mp3` and so on.
+
+![Convert Files with Beside each source file as the destination and a book selected for conversion.](images/converter-source.png)
+
+When you edit several local parts as one book, the first part supplies the folder and name. DownAudible adds a suffix if a file already has the same name. Library downloads keep their [archive folders and filenames](help-06-files.md).
 
 ## Edit a book before conversion
 

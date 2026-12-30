@@ -86,7 +86,11 @@ Audiobookshelf uploads run in a separate queue. To see their status or retry fai
 
 ## Set transfer sounds and notifications
 
-Open **Settings > Notifications**. Under **Transfer Events**, select **Download Completed**, **Conversion Completed**, **Download Failed**, **Conversion Failed**, or **Queue Finished**. The list shows each event’s current delivery mode. Set **Delivery** to **Off**, **Notification Only**, **Sound Only**, or **Both**. **Queue Finished** offers **Off** or **Sound Only**.
+To hear each book finish, open **Settings > Notifications**, select **Book Finished** and choose **Sound Only**. Pick a sound. DownAudible plays it once after the book’s last output, even if the job finishes with a warning. Failed, cancelled and waiting jobs stay silent for this event.
+
+**Book Finished** is off by default. To hear only this sound, leave **Queue Finished** and the other event sounds off. If you enable them, you can hear additional sounds at the end of the batch.
+
+Open **Settings > Notifications**. Under **Transfer Events**, select **Download Completed**, **Conversion Completed**, **Download Failed**, **Conversion Failed**, **Book Finished**, or **Queue Finished**. The list shows each event’s current delivery mode. Set **Delivery** to **Off**, **Notification Only**, **Sound Only**, or **Both**. **Book Finished** and **Queue Finished** offer **Off** or **Sound Only**.
 
 Check **macOS Notifications** at the top of the pane. Choose **Enable Notifications** to ask macOS for permission. If macOS blocks alerts or has turned off Notification Center entries, choose **Open Notification Settings** and review DownAudible’s settings there. The status updates when you return to the app. Use **Send Test Notification** to check Notification Center delivery silently. **Sound Only** works independently of macOS notification permission.
 
@@ -94,7 +98,7 @@ Check **macOS Notifications** at the top of the pane. Choose **Enable Notificati
 
 When delivery includes sound, focus the **Sound** list and use Up or Down Arrow to move between built-in chimes and macOS sounds. Each sound plays as you select it. Use **Choose Sound File…** to add or replace your own sound, then find it in the list under **Custom Sound**. Use **Play Sound** to hear the selected sound again.
 
-![Notifications settings with a demo event selected and the Sound list and preview controls.](images/notifications-sound.png)
+![Notifications with Book Finished set to Sound Only and the sound preview controls visible.](images/notifications-sound.png)
 
 At the end of a batch, DownAudible groups jobs by outcome and reports each outcome once. A title can finish downloading and then fail conversion. Click a transfer notification to open **Downloads** and select its jobs in the current or an earlier batch. **Queue Finished** plays after the separate event sounds. Cancelling the whole batch or reopening the app with a saved queue stays silent.
 
