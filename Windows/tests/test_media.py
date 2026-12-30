@@ -377,11 +377,13 @@ class MediaTests(unittest.TestCase):
         self.assertEqual(probe.chapters(1), [Chapter(0, 3042, 'Chapter 2')])
 
     def test_multipart_concat_creates_continuous_chapters(self):
-        paths = [self.source, self.source]
-        combined, = self.tools.convert(paths, self.root / 'Combined')
-        probe = self.tools.probe(combined)
-        self.assertLess(abs(probe.duration_ms - 8000), 150)
-        self.assertEqual([chapter.start_ms for chapter in probe.chapters(1)], [0, 1000, 4000, 5000])
+        for count in (2, 6):
+            with self.subTest(parts=count):
+                combined, = self.tools.convert([self.source] * count, self.root / f'Combined {count}')
+                probe = self.tools.probe(combined)
+                self.assertLess(abs(probe.duration_ms - 4000 * count), 150)
+                self.assertEqual([chapter.start_ms for chapter in probe.chapters(1)],
+                                 [4000 * part + offset for part in range(count) for offset in (0, 1000)])
 
     def test_whole_book_cover_attachment(self):
         def chunk(kind, data):

@@ -603,9 +603,10 @@ extension MediaTools {
             let part = directory.appending(path: filename)
             var args = source.arguments + [
                 "-map", "0:a:0", "-map_metadata", "-1", "-map_chapters", "-1",
-                "-c:a", "copy", "-avoid_negative_ts", "make_zero"
+                "-c:a", "copy"
             ]
-            if format != .mp3 { args += ["-use_editlist", "0"] }
+            // Skip negative AAC priming packets and keep the edit list for end padding.
+            args += format == .mp3 ? ["-avoid_negative_ts", "make_zero"] : ["-ss", "0"]
             args += ["-f", format.muxer, part.path]
             try await encode(
                 ffmpeg, arguments: args, directory: directory, duration: source.probe.durationSeconds,
@@ -614,6 +615,10 @@ extension MediaTools {
                 }
             )
             lines.append("file '\(filename)'")
+            if format != .mp3, let duration = source.probe.durationMilliseconds, duration > 0 {
+                // Align the next part with the original chapter timeline despite muxer padding.
+                lines.append("duration \(Double(duration) / 1_000)")
+            }
         }
         let url = directory.appending(path: "parts.ffconcat")
         try Data((lines.joined(separator: "\n") + "\n").utf8).write(to: url)

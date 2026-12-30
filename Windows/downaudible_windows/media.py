@@ -789,14 +789,14 @@ class MediaTools:
             copy_parts = encoding.copy and not segments
             extension = ('mp3' if profile.format == 'mp3' else 'm4a') if copy_parts else 'flac'
             pieces = segments or [(index, 0, source.probe.duration_ms) for index, source in enumerate(sources)]
-            filenames = []
+            lines = ['ffconcat version 1.0']
             for index, (source_index, start, end) in enumerate(pieces):
                 source = sources[source_index]
                 part = workspace / f'part-{index}.{extension}'
                 if copy_parts:
-                    arguments = [*source.arguments, *AUDIO_MAPPING, '-c:a', 'copy', '-avoid_negative_ts', 'make_zero']
-                    if extension == 'm4a':
-                        arguments += ['-use_editlist', '0']
+                    arguments = [*source.arguments, *AUDIO_MAPPING, '-c:a', 'copy']
+                    # Skip negative AAC priming packets and keep the edit list for end padding.
+                    arguments += ['-ss', '0'] if extension == 'm4a' else ['-avoid_negative_ts', 'make_zero']
                     arguments += ['-f', profile.muxer]
                 else:
                     arguments = [*self._section_arguments(source, start, end), '-c:a', 'flac', '-sample_fmt', 's32',
@@ -804,10 +804,12 @@ class MediaTools:
                                  str(encoding.channel_count), '-f', 'flac']
                 self._encode([*arguments, str(part)], workspace, cancel, end - start,
                              _scale_progress(progress, index / len(pieces), 1 / len(pieces)))
-                filenames.append(part.name)
+                lines.append(f"file '{part.name}'")
+                if copy_parts and extension == 'm4a' and end:
+                    # Start the next part at the original boundary even if a muxer padded the last frame.
+                    lines.append(f'duration {_seconds(end)}')
             manifest = workspace / 'parts.ffconcat'
-            manifest.write_text('ffconcat version 1.0\n' + ''.join(f"file '{name}'\n" for name in filenames),
-                                encoding='ascii', newline='\n')
+            manifest.write_text('\n'.join(lines) + '\n', encoding='ascii', newline='\n')
             return ['-f', 'concat', '-safe', '1', '-i', str(manifest)], [], 1, False
         if len(sources) == 1:
             source = sources[0]
