@@ -2,7 +2,7 @@
 
 <img src="AppAssets/DownAudible.png" alt="DownAudible icon showing a mint-green arrow pointing into an open book" width="80" height="80" align="right">
 
-DownAudible backs up your Audible library on a Mac, or a Windows PC. Keep the original DRM-protected Audible files, which can still be played in Apple's Books app, or convert them to M4B, M4A, or MP3 and play them on any device, with support for embedded and split chapters and embedded cover art.
+DownAudible backs up your Audible library on macOS, Windows and Linux. Keep the original DRM-protected Audible files, which can still be played in Apple's Books app, or convert them to M4B, M4A, or MP3 and play them on any device, with support for embedded and split chapters and embedded cover art.
 
 ## Why I built DownAudible
 
@@ -12,15 +12,17 @@ I refuse to use the Audible app. It is an atrocity, especially on macOS. We must
 
 ## Download
 
+### MacOS
+
 [**Download DownAudible for Mac (.zip)**](https://github.com/ashleycox/DownAudible/releases/latest/download/DownAudible.zip)
 
 DownAudible runs on Apple silicon and Intel Macs, running MacOS 15 Catalina or later. Unzip the download and drag DownAudible to your Applications folder.
 
 Choose **DownAudible → Check for Updates…** to check for a new release. Enable automatic updates in **Settings → General** or on the General page during setup.
 
-### Windows Version
+### Windows
 
-After a lot of requests, I built a Windows version of DownAudible. Choose the latest installer or portable ZIP for your PC architecture.
+Choose the latest installer or portable ZIP for your PC architecture.
 
 | Windows PC | Installer | Portable ZIP |
 | --- | --- | --- |
@@ -29,41 +31,49 @@ After a lot of requests, I built a Windows version of DownAudible. Choose the la
 
 See the [Windows README](Windows/README.md) for setup and help related to the Windows version.
 
-## Languages
+### Linux
 
-The macOS, Windows and Linux interfaces are available in English (US), English (UK), French (Français), Spanish (Español), German (Deutsch) and Italian (Italiano).
+Choose the package for your Linux distribution and processor. If you’re unsure which processor you have, run `uname -m` in a terminal. Choose **x64** for `x86_64` or **ARM64** for `aarch64`.
 
-DownAudible follows your system language by default. To choose a language, open **General > App language** in setup or Settings, then quit and reopen the app. The Windows installer has its own language selector. The offline manual and screenshots are in English.
+| Linux computer | Debian, Ubuntu and Linux Mint | Fedora | AppImage | Portable archive |
+| --- | --- | --- | --- | --- |
+| ARM64 | [Download ARM64 DEB](https://github.com/ashleycox/DownAudible/releases/latest/download/DownAudible-Linux-ARM64.deb) | [Download ARM64 RPM](https://github.com/ashleycox/DownAudible/releases/latest/download/DownAudible-Linux-ARM64.rpm) | [Download ARM64 AppImage](https://github.com/ashleycox/DownAudible/releases/latest/download/DownAudible-Linux-ARM64.AppImage) | [Download ARM64 tar.gz](https://github.com/ashleycox/DownAudible/releases/latest/download/DownAudible-Linux-ARM64.tar.gz) |
+| x64 (Intel or AMD) | [Download x64 DEB](https://github.com/ashleycox/DownAudible/releases/latest/download/DownAudible-Linux-x64.deb) | [Download x64 RPM](https://github.com/ashleycox/DownAudible/releases/latest/download/DownAudible-Linux-x64.rpm) | [Download x64 AppImage](https://github.com/ashleycox/DownAudible/releases/latest/download/DownAudible-Linux-x64.AppImage) | [Download x64 tar.gz](https://github.com/ashleycox/DownAudible/releases/latest/download/DownAudible-Linux-x64.tar.gz) |
 
-## Manual and keyboard shortcuts
+- **DEB or RPM** — Open the file with your software installer, then launch DownAudible from the applications menu.
+- **AppImage** — Save the file where you want to keep it. In its properties, allow it to run as a program, then double-click it.
+- **Portable archive** — Extract the `.tar.gz` file and run `DownAudible` inside the extracted folder. Keep the folder together.
 
-Start with the [DownAudible manual](DownAudible/Help/Manual/README.md). The Windows manual is [here](Windows/Manual/README.md)
-
-Open **Help → DownAudible Help** for the manual, or choose **Settings Reference**, **Keyboard Shortcuts**, **Widevine Stereo**, or **Audiobookshelf** to go straight to that chapter. **Settings → General → Show Tooltips** controls the tips shown when you point to DownAudible controls. [Settings reference](DownAudible/Help/Manual/help-12-settings.md) · [Keyboard shortcuts](DownAudible/Help/Manual/help-10-keyboard-shortcuts.md) · [Windows Settings reference](Windows/Manual/help-12-settings.md) · [Windows Keyboard shortcuts](Windows/Manual/help-10-keyboard-shortcuts.md)
+Choose **Help → View Releases…** to check for updates. Close DownAudible before installing a new package or replacing the AppImage or portable folder.
 
 ## Features
 
-### Library and accounts
+### Accounts
 
 - Multiple Audible accounts and marketplaces
-- Audible CLI and OpenAudible account import, and password-protected account export
-- Web browser sign-in with a field in DownAudible for pasting the final page address
+- Audible CLI and OpenAudible account import, password-protected account export, browser-based or in-app authentication with 2FA support
 - Advanced Android browser sign-in, with options to reconnect an existing profile or add a separate profile for the same Audible account
-- Look up and copy Audible activation bytes
+- Browse and search Audible bookmarks and notes, and export them as Markdown or CSV
+- Audible catalogue search and wish list management
+- Read-only title diagnostics and confirmed deregistration of a saved Audible device
+
+### Library
+
 - Library search, sorting and filters
+- Smart collections for missing formats and a No Longer Listed view with removal dates
+- Archive completeness checks for originals, conversions, companion PDFs and Audiobookshelf editions
 - Saved library views, local book tags, and filters for access type and listening progress
 - Hide books from the library or skip their audio in future downloads with hidden and ignored library filters and simple restoration
 - Browse the last saved library offline, see titles from all accounts together, review changes, and optionally refresh accounts in the background
 - Automatic and manual matching for audio files you already have
 - Library and wish list export as JSON, CSV, TSV or Excel (`.xlsx`)
 - Goodreads CSV export for selected or filtered library titles, with an edition preview
-- Browse and search Audible bookmarks and notes, and export them as Markdown or CSV
-- Audible catalogue search and wish list management
 - Monthly listening statistics with account, year and month filters and JSON, CSV, TSV or Excel export
-- Read-only title diagnostics and confirmed deregistration of a saved Audible device
 
 ### Downloads
 
+- Choose when DownAudible downloads new purchases and converts saved books to formats you’re missing. You can include new Audible Plus titles and set how much disk space must be free before either task starts.
+- Start at login and check progress, open settings or quit from the macOS menu bar, the Windows system tray or a supported Linux desktop tray
 - Download selected books, new titles, missing books or the entire library
 - Create download and conversion presets. Defaults are M4B only, Original + M4B, MP3 by chapter, or a custom preset
 - Save, rename or remove custom download presets, and restore the default download and conversion settings
@@ -76,32 +86,48 @@ Open **Help → DownAudible Help** for the manual, or choose **Settings Referenc
 - Show when Audible-refused titles can be retried and defer repeated bulk attempts
 - Set limits for simultaneous downloads, conversions and bandwidth per download
 - Optional rolling 24-hour download limits by book count or data size for all titles or Audible Plus only
-- Transfer sounds and macOS notifications
+- Transfer sounds and desktop notifications
 
 ### Conversion and editing
 
-- Convert downloads or local audio to M4B, M4A or MP3. Automatic download conversion is opt-in, and the **Downloads** settings show the selected format. M4B is the default conversion format.
-- Convert local audio without signing in to Audible
+- Convert downloads or local audio to M4B, M4A or MP3, including local audio without signing in to Audible
+- Convert books to several formats at once and select the conversion to upload to Audiobookshelf
+- Edit book information and artwork locally and optionally apply changes to existing saved conversions
+- Look up and copy Audible activation bytes for AAX conversions
 - Save one file with chapter markers or separate files with chapter titles and track numbers
 - Repair chapter markers from Audible chapter data and separate Audible’s intro and outro when identified in the metadata
 - Export CUE sheets from saved M4B, M4A or MP3 files with chapter markers
 - Join multipart books into one file
-- Copy compatible AAC audio without re-encoding, including separate M4A or M4B chapter files
+- Copy compatible AAC audio directly without re-encoding, including separate M4A or M4B chapter files
 - Preview parts and chapters and choose which sections to include in a new M4B while keeping the source files intact
-- Keep later conversions and edits with the same library title, including both a single-file M4B and a set of MP3 chapters
-- Keep available book metadata and cover art
+- Find all versions of a book under one library entry, including edited copies, a single M4B file and a separate MP3 for each chapter
+- Include the book’s title, author, narrator and cover art in converted files when available
 
-### Files and playback
+### Files
 
+- Review DownAudible storage by format, check duplicates and clean up abandoned partial downloads
+- After changing your folder or filename template, preview which files DownAudible will move or rename. You can undo the last reorganisation.
 - Custom folder and filename templates with optional sections for details such as series names
 - Manage book files showing originals, converted and edited copies, linked files and companions for one book, including files saved in earlier archive folders. Open, reveal, edit, convert or repair a selected copy from the same window.
 - Unlink external files or confirm moving app-managed copies to the Trash or Recycle Bin
-- Export an archive index with optional SHA-256 checksums and reopen a copied or moved archive on macOS or Windows
+- Export an archive index with optional SHA-256 checksums and reopen a copied or moved archive on macOS, Windows or Linux
 - Find missing or damaged files and repair the archive. Restore from an indexed backup and keep any files the repair replaces.
 - Preview and copy the selected playable version of a book to a USB device, drive or folder. Chapter files stay in order and identical files are skipped.
 - Compare saved audio with Audible’s available quality and queue selected upgrades as new copies
-- Import original Audible files or M4Bs into Apple Books
+- Import original Audible files or M4Bs into Apple Books on macOS
 - Send saved books to Audiobookshelf or upload new playable downloads automatically, with saved cover art and optional companion PDFs. [macOS guide](DownAudible/Help/Manual/help-14-audiobookshelf.md) · [Windows guide](Windows/Manual/help-14-audiobookshelf.md)
+
+## Manual and keyboard shortcuts
+
+Read the [macOS manual](DownAudible/Help/Manual/README.md) or the [Windows manual](Windows/Manual/README.md) online. On Windows or Linux, press **F1** in DownAudible to open the offline manual for your desktop. The Linux and Windows manuals are mostly the same.
+
+Open **Help → DownAudible Help** for the manual, or choose **Settings Reference**, **Keyboard Shortcuts**, **Widevine Stereo**, or **Audiobookshelf** to go straight to that chapter. **Settings → General → Show Tooltips** controls the tips shown when you point to DownAudible controls. [Settings reference](DownAudible/Help/Manual/help-12-settings.md) · [Keyboard shortcuts](DownAudible/Help/Manual/help-10-keyboard-shortcuts.md) · [Windows Settings reference](Windows/Manual/help-12-settings.md) · [Windows Keyboard shortcuts](Windows/Manual/help-10-keyboard-shortcuts.md)
+
+## Languages
+
+The interface is currently available in English (US), English (UK), French (Français), Spanish (Español), German (Deutsch) and Italian (Italiano). These are machine translations, with human corrections in some cases. I welcome corrections and additional languages by pull request.
+
+DownAudible follows your system language by default. To choose a language, open **General > App language** in setup or Settings, then quit and reopen the app. The Windows installer has its own language selector. The manual and screenshots are in English.
 
 ## Build and run
 
@@ -147,10 +173,13 @@ PYTHONPATH=Scripts/Audible \
 
 Windows build instructions are in [Windows/BUILD.md](Windows/BUILD.md). It is possible to build windows assets on MacOS and an Apple SIlicon Mac, or on a Windows host. See that file for further instructions. The Windows packages are currently unsigned. Windows SmartScreen may show a warning, and some security policies may block them.
 
+### Linux
+
+Follow the [Linux build guide](Linux/BUILD.md) to install wxGTK, set up the Audible helper, build the media tools and run the [offline checks](Linux/BUILD.md#offline-verification).
+
 ### Contributing
 
 I welcome contributions to any of my open source projects. For guidance, see [CONTRIBUTING.md](CONTRIBUTING.md)
-
 
 ## Credits
 
