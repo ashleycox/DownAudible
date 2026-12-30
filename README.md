@@ -12,11 +12,11 @@ I refuse to use the Audible app. It is an atrocity, especially on macOS. We must
 
 ## Download
 
-### MacOS
+### macOS
 
 [**Download DownAudible for Mac (.zip)**](https://github.com/ashleycox/DownAudible/releases/latest/download/DownAudible.zip)
 
-DownAudible runs on Apple silicon and Intel Macs, running MacOS 15 Catalina or later. Unzip the download and drag DownAudible to your Applications folder.
+DownAudible requires macOS 15 Sequoia or later. The same download works on Apple silicon and Intel Macs. Unzip the download and drag DownAudible to your Applications folder.
 
 Choose **DownAudible → Check for Updates…** to check for a new release. Enable automatic updates in **Settings → General** or on the General page during setup.
 
@@ -148,9 +148,9 @@ DownAudible follows your system language by default. To choose a language, open 
 
 ## Build and run
 
-### MacOS
+### macOS
 
-To build from source, you’ll need an Apple silicon Mac with Xcode 27.2, uv, and Rosetta. The build produces a universal app for macOS 15 and later. The first build downloads the Audible helper’s dependencies and compiles FFmpeg and LAME for both architectures. Later builds reuse the tools. [Xcode](https://developer.apple.com/xcode/) · [Install uv](https://docs.astral.sh/uv/getting-started/installation/) · [Install Rosetta](https://support.apple.com/en-gb/102527)
+To build from source, you’ll need an Apple silicon Mac with Xcode 27.2, uv, and Rosetta. The build produces a universal app for macOS 15 Sequoia or later. The first build downloads the Audible helper’s dependencies and compiles FFmpeg and LAME for both architectures. Later builds reuse the tools. [Xcode](https://developer.apple.com/xcode/) · [Install uv](https://docs.astral.sh/uv/getting-started/installation/) · [Install Rosetta](https://support.apple.com/en-gb/102527)
 
 Xcode resolves the pinned Sparkle update framework through Swift Package Manager.
 
