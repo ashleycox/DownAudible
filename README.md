@@ -125,7 +125,24 @@ Open **Help → DownAudible Help** for the manual, or choose **Settings Referenc
 
 ## Languages
 
-The interface is currently available in English (US), English (UK), French (Français), Spanish (Español), German (Deutsch) and Italian (Italiano). These are machine translations, with human corrections in some cases. I welcome corrections and additional languages by pull request.
+The DownAudible interface is available in the following languages on macOS, Windows and Linux.
+
+- English (US)
+- English (UK)
+- Danish (Dansk)
+- Dutch (Nederlands)
+- French (Français)
+- German (Deutsch)
+- Italian (Italiano)
+- Japanese (日本語)
+- Norwegian Bokmål (Norsk bokmål)
+- Polish (Polski)
+- Portuguese (Brazil) — Português (Brasil)
+- Portuguese (Portugal) — Português (Portugal)
+- Spanish (Español)
+- Swedish (Svenska)
+
+The translations are machine-generated, with human corrections in some cases. Thank you to Mathieu for [reviewing and correcting the French translation](https://github.com/ashleycox/DownAudible/pull/4), including the accessibility labels and screen reader announcements. I welcome corrections and additional languages by pull request.
 
 DownAudible follows your system language by default. To choose a language, open **General > App language** in setup or Settings, then quit and reopen the app. The Windows installer has its own language selector. The manual and screenshots are in English.
 

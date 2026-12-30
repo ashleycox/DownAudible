@@ -9,6 +9,9 @@ from pathlib import Path
 LANGUAGES = {
     "en-US": "English (US)", "en-GB": "English (UK)", "fr": "Français",
     "es": "Español", "de": "Deutsch", "it": "Italiano",
+    "pt-BR": "Português (Brasil)", "pt-PT": "Português (Portugal)",
+    "ja": "日本語", "nl": "Nederlands", "pl": "Polski", "sv": "Svenska",
+    "da": "Dansk", "nb": "Norsk bokmål",
 }
 LOCALES = Path(__file__).with_name("locales")
 current = "en-US"
@@ -20,6 +23,10 @@ def match(preferences):
         parts = preference.split(".")[0].split("@")[0].lower().replace("_", "-").split("-")
         if parts[0] == "en":
             return "en-GB" if "gb" in parts else "en-US"
+        if parts[0] == "pt":
+            return "pt-BR" if len(parts) == 1 or "br" in parts else "pt-PT"
+        if parts[0] == "no":
+            return "nb"
         if parts[0] in LANGUAGES:
             return parts[0]
     return "en-US"

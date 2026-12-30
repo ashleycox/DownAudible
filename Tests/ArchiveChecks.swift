@@ -4,10 +4,24 @@ import UserNotifications
 @main
 struct ArchiveChecks {
     static func main() async throws {
-        check(AppLanguage.match(["ja", "fr-CA", "de"]) == .french)
+        check(AppLanguage.match(["fi", "fr-CA", "de"]) == .french)
         check(AppLanguage.match(["en_GB"]) == .uk)
         check(AppLanguage.match(["en-US"]) == .us)
-        check(AppLanguage.match(["ja"]) == .us)
+        check(AppLanguage.match(["fi"]) == .us)
+        for language in AppLanguage.allCases where language != .system {
+            check(AppLanguage.match([language.rawValue]) == language)
+        }
+        check(AppLanguage.match(["pt_BR", "pt-PT"]) == .brazilianPortuguese)
+        check(AppLanguage.match(["pt-PT", "pt-BR"]) == .europeanPortuguese)
+        check(AppLanguage.match(["pt"]) == .brazilianPortuguese)
+        check(AppLanguage.match(["pt-AO"]) == .europeanPortuguese)
+        check(AppLanguage.match(["ja-JP", "fr"]) == .japanese)
+        check(AppLanguage.match(["nl-BE"]) == .dutch)
+        check(AppLanguage.match(["pl-PL"]) == .polish)
+        check(AppLanguage.match(["sv-FI"]) == .swedish)
+        check(AppLanguage.match(["da-DK"]) == .danish)
+        check(AppLanguage.match(["nb_NO"]) == .norwegianBokmal)
+        check(AppLanguage.match(["no-NO"]) == .norwegianBokmal)
         check(tr("{1} · {0}", "50%", "{0}") == "{0} · 50%")
         let manager = FileManager.default
         let workspace = manager.temporaryDirectory.appending(path: UUID().uuidString)

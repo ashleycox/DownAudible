@@ -10,10 +10,13 @@ import textwrap
 ROOT = Path(__file__).resolve().parent.parent
 DESKTOP = ROOT / "Windows/downaudible_windows"
 LOCALES = DESKTOP / "locales"
-LANGUAGES = ("fr", "es", "de", "it")
+LANGUAGES = ("fr", "es", "de", "it", "pt-BR", "pt-PT", "ja", "nl", "pl", "sv", "da", "nb")
 ENGLISH = ("en-US", "en-GB")
 MENUS = ("&File", "&View", "&Audiobooks", "&Downloads", "&Tools", "&Help")
-INSTALLER_LANGUAGES = ("English", "French", "Spanish", "German", "Italian")
+INSTALLER_LANGUAGES = (
+    "English", "French", "Spanish", "German", "Italian", "PortugueseBR", "Portuguese",
+    "Japanese", "Dutch", "Polish", "Swedish", "Danish", "Norwegian",
+)
 # Stable enum values, queue states and other labels translated only for display.
 DYNAMIC = {
     "Library", "Downloads", "Convert Files", "Sort Library", "Filter Library", "Visibility",
@@ -44,6 +47,11 @@ DYNAMIC = {
 }
 SWIFT_LITERAL = re.compile(r'\btr\(\s*("""[\s\S]*?"""|"(?:[^"\\\n]|\\.)*")')
 TOKEN = re.compile(r"\{[^{}]*\}|\*\*|\n")
+INSTALLER_TOKEN = re.compile(r"\$\{\w+\}|\$\w+|\$\\[rn]|&")
+LITERALS = (
+    "DownAudible", "Audiobookshelf", "OpenAudible", "Widevine", "FFmpeg", "GitHub",
+    "AAXC", "M4B", "MP3", "config.toml", ".voucher", "Linux/downaudible --setup",
+)
 
 
 def keys():
@@ -96,9 +104,9 @@ def check():
             if not isinstance(value, str) or not value.strip() or sorted(TOKEN.findall(key)) != sorted(TOKEN.findall(value)):
                 errors.append(f"{code} invalid text or placeholders in {key!r}")
                 continue
-            for name in ("DownAudible", "Audiobookshelf"):
-                if name in key and name not in value:
-                    errors.append(f"{code} missing product name {name} in {key!r}")
+            for literal in LITERALS:
+                if literal in key and literal not in value:
+                    errors.append(f"{code} missing {literal} in {key!r}")
             if key.count("&") != value.count("&") or "\t" in value:
                 errors.append(f"{code} invalid menu shortcut in {key!r}")
 
@@ -113,10 +121,18 @@ def check():
     languages = re.findall(r'!insertmacro MUI_LANGUAGE "(\w+)"', wizard)
     if sorted(languages) != sorted(INSTALLER_LANGUAGES):
         errors.append("Installer language selector is out of sync")
+
+    def installer_messages(language):
+        return re.findall(r'^LangString (DA_\w+) \$\{LANG_' + language.upper() + r'\} "(.+)"$', strings, re.M)
+
+    english = dict(installer_messages("English"))
     for language in languages:
-        available = re.findall(r"LangString (DA_\w+) \$\{LANG_" + language.upper() + r"\}", strings)
-        if set(available) != names or len(available) != len(names):
+        available = installer_messages(language)
+        if set(dict(available)) != names or len(available) != len(names):
             errors.append(f"{language} installer strings do not match")
+        for name, message in available:
+            if sorted(INSTALLER_TOKEN.findall(message)) != sorted(INSTALLER_TOKEN.findall(english.get(name, ""))):
+                errors.append(f"{language} invalid installer variables, line breaks or shortcut in {name}")
     if errors:
         sys.exit("\n".join(errors))
     print(f"Checked {len(expected)} messages, {len(codes)} localisations and {len(names)} installer messages.")

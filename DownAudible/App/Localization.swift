@@ -4,6 +4,8 @@ import Foundation
 /// user's ordered system languages, including for native menus and panels.
 enum AppLanguage: String, CaseIterable, Identifiable {
     case system, us = "en-US", uk = "en-GB", french = "fr", spanish = "es", german = "de", italian = "it"
+    case brazilianPortuguese = "pt-BR", europeanPortuguese = "pt-PT", japanese = "ja", dutch = "nl"
+    case polish = "pl", swedish = "sv", danish = "da", norwegianBokmal = "nb"
 
     var id: Self { self }
 
@@ -16,6 +18,14 @@ enum AppLanguage: String, CaseIterable, Identifiable {
         case .spanish: "Español"
         case .german: "Deutsch"
         case .italian: "Italiano"
+        case .brazilianPortuguese: "Português (Brasil)"
+        case .europeanPortuguese: "Português (Portugal)"
+        case .japanese: "日本語"
+        case .dutch: "Nederlands"
+        case .polish: "Polski"
+        case .swedish: "Svenska"
+        case .danish: "Dansk"
+        case .norwegianBokmal: "Norsk bokmål"
         }
     }
 
@@ -24,11 +34,12 @@ enum AppLanguage: String, CaseIterable, Identifiable {
             let parts = preference.lowercased().split(whereSeparator: { $0 == "-" || $0 == "_" })
             switch parts.first {
             case "en": return parts.contains("gb") ? .uk : .us
-            case "fr": return .french
-            case "es": return .spanish
-            case "de": return .german
-            case "it": return .italian
-            default: continue
+            case "pt": return parts.count == 1 || parts.contains("br") ? .brazilianPortuguese : .europeanPortuguese
+            case "no": return .norwegianBokmal
+            default:
+                if let code = parts.first, let language = Self(rawValue: String(code)), language != .system {
+                    return language
+                }
             }
         }
         return .us

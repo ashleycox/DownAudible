@@ -128,6 +128,14 @@
 				es,
 				de,
 				it,
+				"pt-BR",
+				"pt-PT",
+				ja,
+				nl,
+				pl,
+				sv,
+				da,
+				nb,
 				Base,
 			);
 			mainGroup = DA0000000000000000000003;

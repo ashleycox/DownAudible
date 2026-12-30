@@ -2,7 +2,7 @@
 
 ## General
 
-**App language** defaults to **Follow system language**. DownAudible uses the first supported language in your system preferences, or English (US) if none match. You can choose English (US), English (UK), Français, Español, Deutsch or Italiano. Choose **OK** in Settings or **Continue** in setup to save your choice.
+**App language** defaults to **Follow system language**. DownAudible uses the first supported language in your system preferences, or English (US) if none match. You can choose English (US), English (UK), Français, Español, Deutsch, Italiano, Português (Brasil), Português (Portugal), 日本語, Nederlands, Polski, Svenska, Dansk or Norsk bokmål. Choose **OK** in Settings or **Continue** in setup to save your choice.
 
 Quit and reopen DownAudible to change languages. If it keeps running in the background, choose **Quit DownAudible** from its system tray icon. Your choice applies across accounts and libraries. It does not change your Audible marketplace, book language or filenames. The manual and screenshots are in English.
 
