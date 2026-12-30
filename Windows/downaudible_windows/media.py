@@ -768,6 +768,9 @@ class MediaTools:
                     target.unlink(missing_ok=True)
                 seek = ['-ss', _seconds(bounds[0])] if bounds and bounds[0] else []
                 duration_args = ['-t', _seconds(bounds[1] - bounds[0])] if bounds else []
+                if encoding.copy and profile.format != 'mp3' and all(s.probe.duration_ms for s in sources):
+                    # Preserve a shortened last AAC packet when the muxer would add a full frame.
+                    duration_args = ['-bsf:a', f"setts=duration='max(1,min(DURATION,round({_seconds(duration)}/TB)-PTS))'"]
                 self._render(target, profile, [*seek, *audio], filter_arguments, inputs,
                              [*encoding.arguments, *duration_args], clip_metadata, covers, workspace, cancel,
                              bounds[1] - bounds[0] if bounds else duration, report)

@@ -571,6 +571,9 @@ extension MediaTools {
                 args += audioFilter(for: audio, encoding: encoding) + encoding.arguments
                 if let clip = clip.range {
                     args += ["-t", String(Double(clip.count) / 1_000)]
+                } else if encoding.copiesAudio, format != .mp3, let duration, duration > 0 {
+                    // Preserve a shortened last AAC packet when the muxer would add a full frame.
+                    args += ["-bsf:a", "setts=duration='max(1,min(DURATION,round(\(duration)/TB)-PTS))'"]
                 }
             }
             if let stream = cover.stream {
