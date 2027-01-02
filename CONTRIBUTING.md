@@ -1,6 +1,6 @@
 # Contributing to DownAudible
 
-##Quick Start
+## Quick start
 
 ### Build and run
 
@@ -10,7 +10,7 @@ To build from source, you’ll need an Apple silicon Mac with Xcode 27.2, uv, an
 
 Xcode resolves the pinned Sparkle update framework through Swift Package Manager.
 
-Open `DownAudible.xcodeproj`, choose the **DownAudible** scheme, and choose product>run or press Command-R. To build from Terminal, run
+Open `DownAudible.xcodeproj` and select the **DownAudible** scheme. Choose **Product > Run** or press Command-R. To build from Terminal, run
 
 ```sh
 xcodebuild -scheme DownAudible \
@@ -44,7 +44,7 @@ PYTHONPATH=Scripts/Audible \
 
 #### Windows
 
-Windows build instructions are in [Windows/BUILD.md](Windows/BUILD.md). It is possible to build windows assets on MacOS and an Apple SIlicon Mac, or on a Windows host. See that file for further instructions. The Windows packages are currently unsigned. Windows SmartScreen may show a warning, and some security policies may block them.
+Follow the [Windows build guide](Windows/BUILD.md) to build Windows packages on an Apple silicon Mac or on Windows using Ubuntu under WSL 2. The Windows packages are currently unsigned. Windows SmartScreen may show a warning, and some security policies may block them.
 
 #### Linux
 
@@ -60,9 +60,9 @@ cd DownAudible
 git switch -c fix/describe-your-change
 ```
 
-- [macOS build and run](README.md#build-and-run) and [shared checks](README.md#checks)
+- [macOS build and run](#build-and-run) and [shared checks](#checks)
 - [Windows build guide](Windows/BUILD.md) and [Windows checks](Windows/BUILD.md#verify-changes)
-- [Linux Setup Guide](Linux/BUILD.md) and [offline checks](Linux/BUILD.md#offline-verification)
+- [Linux setup guide](Linux/BUILD.md) and [offline checks](Linux/BUILD.md#offline-verification)
 
 ## Develop on Linux
 
@@ -82,7 +82,7 @@ This runs the desktop tests and an offline download and conversion with syntheti
 
 Carry user-facing features and fixes through macOS, Windows and Linux in the same change. Check the equivalent workflow on each platform and use native controls that provide the same outcome. Describe any platform differences in the pull request.
 
-Run the checks relevant to the change. Use sample media and accounts to exercise the affected workflows in the running apps. For interface changes, check visual layout at small and large window sizes, keyboard navigation, focus order, and control names and states. Accessibility checks should be carried out using VoiceOver or TUrnover on macOS, Narrator or NVDA on Windows and Orca, Gorca or Linda on Linux.
+Run the checks relevant to the change. Use sample media and accounts to exercise the affected workflows in the running apps. For interface changes, check visual layout at small and large window sizes, keyboard navigation, focus order, and control names and states. Accessibility checks should be carried out using VoiceOver or TurnOver on macOS, Narrator or NVDA on Windows and Orca, Gorca or Linda on Linux.
 
 Update the affected help chapters and screenshots when a control, label, layout, default, or workflow changes. Use the labels shown in the app, capture screenshots with sample data, and give each screenshot descriptive alt text. Check the images and instructions in **Help > DownAudible Help** on each platform.
 
@@ -123,7 +123,7 @@ File groups identify a title, kind, ordered paths, expected byte counts, ownersh
 
 ### Migration
 
-Libraries made with DownAudible V1.1.0 or earlier were ina. JSON format and are now considered legacy libraries. On the first writable open of a legacy library, validate the JSON document, populate a temporary database, check it, publish it and preserve the JSON under a unique name. The database takes precedence if both files exist. Opening another library preserves the original location and its local account mapping. Sign-in data, credentials and transfer queues stay on the device.
+DownAudible 1.1.0 and earlier stored libraries in JSON format. These are now considered legacy libraries. On the first writable open of a legacy library, validate the JSON document, populate a temporary database, check it, publish it and preserve the JSON under a unique name. The database takes precedence if both files exist. Opening another library preserves the original location and its local account mapping. Sign-in data, credentials and transfer queues stay on the device.
 
 ### Local data and checks
 
