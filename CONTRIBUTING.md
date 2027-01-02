@@ -1,5 +1,55 @@
 # Contributing to DownAudible
 
+##Quick Start
+
+### Build and run
+
+#### macOS
+
+To build from source, you’ll need an Apple silicon Mac with Xcode 27.2, uv, and Rosetta. The build produces a universal app for macOS 15 Sequoia or later. The first build downloads the Audible helper’s dependencies and compiles FFmpeg and LAME for both architectures. Later builds reuse the tools. [Xcode](https://developer.apple.com/xcode/) · [Install uv](https://docs.astral.sh/uv/getting-started/installation/) · [Install Rosetta](https://support.apple.com/en-gb/102527)
+
+Xcode resolves the pinned Sparkle update framework through Swift Package Manager.
+
+Open `DownAudible.xcodeproj`, choose the **DownAudible** scheme, and choose product>run or press Command-R. To build from Terminal, run
+
+```sh
+xcodebuild -scheme DownAudible \
+  -configuration Debug \
+  -derivedDataPath DerivedData build
+open DerivedData/Build/Products/Debug/DownAudible.app
+```
+
+Automatic signing is enabled. The checked-in settings sign builds to run locally. To use your Apple development team, sign in under **Xcode > Settings > Accounts**, then create `Signing.local.xcconfig` beside `App.xcconfig` with your Team ID.
+
+```xcconfig
+DEVELOPMENT_TEAM = YOUR_TEAM_ID
+CODE_SIGN_IDENTITY = Apple Development
+```
+
+Git ignores this file. Set the team here so Xcode leaves the shared project file free of team-specific settings. Xcode uses the signing identities in your Keychain or Apple’s signing service.
+
+#### Checks
+
+Run the archive checks and the Audible helper’s mocked network tests without signing in.
+
+```sh
+Scripts/check-archive.sh
+PYTHONPATH=Scripts/Audible \
+  UV_PROJECT_ENVIRONMENT=.build/audible-tests \
+  uv run --project Scripts/Audible \
+  --locked --python 3.13 \
+  python -m unittest discover \
+  -s Scripts/Audible/tests
+```
+
+#### Windows
+
+Windows build instructions are in [Windows/BUILD.md](Windows/BUILD.md). It is possible to build windows assets on MacOS and an Apple SIlicon Mac, or on a Windows host. See that file for further instructions. The Windows packages are currently unsigned. Windows SmartScreen may show a warning, and some security policies may block them.
+
+#### Linux
+
+Follow the [Linux build guide](Linux/BUILD.md) to install wxGTK, set up the Audible helper, build the media tools and run the [offline checks](Linux/BUILD.md#offline-verification).
+
 ## Set up a local checkout
 
 Fork DownAudible on GitHub and clone your fork. Replace `YOUR-USERNAME` with your GitHub username. [DownAudible on GitHub](https://github.com/ashleycox/DownAudible)
@@ -10,11 +60,9 @@ cd DownAudible
 git switch -c fix/describe-your-change
 ```
 
-Follow the build guide for your platform. The Windows guide includes steps for running the app and its tests in a Windows VM.
-
 - [macOS build and run](README.md#build-and-run) and [shared checks](README.md#checks)
 - [Windows build guide](Windows/BUILD.md) and [Windows checks](Windows/BUILD.md#verify-changes)
-- [Linux setup on Ubuntu 24.04](Linux/BUILD.md) and [offline checks](Linux/BUILD.md#offline-verification)
+- [Linux Setup Guide](Linux/BUILD.md) and [offline checks](Linux/BUILD.md#offline-verification)
 
 ## Develop on Linux
 
@@ -34,7 +82,7 @@ This runs the desktop tests and an offline download and conversion with syntheti
 
 Carry user-facing features and fixes through macOS, Windows and Linux in the same change. Check the equivalent workflow on each platform and use native controls that provide the same outcome. Describe any platform differences in the pull request.
 
-Run the checks relevant to the change. Use sample media and accounts to exercise the affected workflows in the running apps. For interface changes, check visual layout at small and large window sizes, keyboard navigation, focus order, and control names and states with VoiceOver on macOS, Narrator or NVDA on Windows and Orca on Linux.
+Run the checks relevant to the change. Use sample media and accounts to exercise the affected workflows in the running apps. For interface changes, check visual layout at small and large window sizes, keyboard navigation, focus order, and control names and states. Accessibility checks should be carried out using VoiceOver or TUrnover on macOS, Narrator or NVDA on Windows and Orca, Gorca or Linda on Linux.
 
 Update the affected help chapters and screenshots when a control, label, layout, default, or workflow changes. Use the labels shown in the app, capture screenshots with sample data, and give each screenshot descriptive alt text. Check the images and instructions in **Help > DownAudible Help** on each platform.
 
@@ -75,7 +123,7 @@ File groups identify a title, kind, ordered paths, expected byte counts, ownersh
 
 ### Migration
 
-On the first writable open of a legacy library, validate the JSON document, populate a temporary database, check it, publish it and preserve the JSON under a unique name. The database takes precedence if both files exist. Opening another library preserves the original location and its local account mapping. Sign-in data, credentials and transfer queues stay on the device.
+Libraries made with DownAudible V1.1.0 or earlier were ina. JSON format and are now considered legacy libraries. On the first writable open of a legacy library, validate the JSON document, populate a temporary database, check it, publish it and preserve the JSON under a unique name. The database takes precedence if both files exist. Opening another library preserves the original location and its local account mapping. Sign-in data, credentials and transfer queues stay on the device.
 
 ### Local data and checks
 

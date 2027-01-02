@@ -146,57 +146,13 @@ The translations are machine-generated, with human corrections in some cases. Th
 
 DownAudible follows your system language by default. To choose a language, open **General > App language** in setup or Settings, then quit and reopen the app. The Windows installer has its own language selector. The manual and screenshots are in English.
 
-## Build and run
-
-### macOS
-
-To build from source, you’ll need an Apple silicon Mac with Xcode 27.2, uv, and Rosetta. The build produces a universal app for macOS 15 Sequoia or later. The first build downloads the Audible helper’s dependencies and compiles FFmpeg and LAME for both architectures. Later builds reuse the tools. [Xcode](https://developer.apple.com/xcode/) · [Install uv](https://docs.astral.sh/uv/getting-started/installation/) · [Install Rosetta](https://support.apple.com/en-gb/102527)
-
-Xcode resolves the pinned Sparkle update framework through Swift Package Manager.
-
-Open `DownAudible.xcodeproj`, choose the **DownAudible** scheme, and choose product>run or press Command-R. To build from Terminal, run
-
-```sh
-xcodebuild -scheme DownAudible \
-  -configuration Debug \
-  -derivedDataPath DerivedData build
-open DerivedData/Build/Products/Debug/DownAudible.app
-```
-
-Automatic signing is enabled. The checked-in settings sign builds to run locally. To use your Apple development team, sign in under **Xcode > Settings > Accounts**, then create `Signing.local.xcconfig` beside `App.xcconfig` with your Team ID.
-
-```xcconfig
-DEVELOPMENT_TEAM = YOUR_TEAM_ID
-CODE_SIGN_IDENTITY = Apple Development
-```
-
-Git ignores this file. Set the team here so Xcode leaves the shared project file free of team-specific settings. Xcode uses the signing identities in your Keychain or Apple’s signing service.
-
-### Checks
-
-Run the archive checks and the Audible helper’s mocked network tests without signing in.
-
-```sh
-Scripts/check-archive.sh
-PYTHONPATH=Scripts/Audible \
-  UV_PROJECT_ENVIRONMENT=.build/audible-tests \
-  uv run --project Scripts/Audible \
-  --locked --python 3.13 \
-  python -m unittest discover \
-  -s Scripts/Audible/tests
-```
-
-### Windows
-
-Windows build instructions are in [Windows/BUILD.md](Windows/BUILD.md). It is possible to build windows assets on MacOS and an Apple SIlicon Mac, or on a Windows host. See that file for further instructions. The Windows packages are currently unsigned. Windows SmartScreen may show a warning, and some security policies may block them.
-
-### Linux
-
-Follow the [Linux build guide](Linux/BUILD.md) to install wxGTK, set up the Audible helper, build the media tools and run the [offline checks](Linux/BUILD.md#offline-verification).
-
 ### Contributing
 
 I welcome contributions to any of my open source projects. For guidance, see [CONTRIBUTING.md](CONTRIBUTING.md)
+
+## Support DownAudible
+
+If you like DownAudible and you’d like to support my work, you can [make a donation](https://www.paypal.com/donate/?hosted_button_id=WMLX4PLED9PRE). There’s no pressure or hard sell. DownAudible is and always will be free.
 
 ## Credits
 
@@ -207,7 +163,3 @@ The Audible helper uses mkb79’s Audible and Audible CLI libraries. Libation an
 The build script pins and builds the bundled FFmpeg and LAME sources. [FFmpeg](https://ffmpeg.org/) · [LAME](https://lame.sourceforge.io/) · [Build script](Scripts/prepare-media.sh)
 
 [Credits and licences](DownAudible/Help/Manual/help-11-credits.md)
-
-## Support DownAudible
-
-If you like DownAudible and you’d like to support my work, you can [make a donation](https://www.paypal.com/donate/?hosted_button_id=WMLX4PLED9PRE). There’s no pressure or hard sell. DownAudible is and always will be free.
